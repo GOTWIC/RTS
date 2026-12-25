@@ -100,7 +100,7 @@ namespace Rts.Client.Editor
             foreach (ModelVariants structure in set.Structures)
             {
                 if (structure.Designs.Length == 0) { continue; }
-                Shot("levels_" + structure.Designs[0].Name, new Vector3(0, 4, 0), 62, 30, () =>
+                Shot("levels_" + structure.Designs[0].Name, new Vector3(0, 4, 0), 84, 30, () =>
                 {
                     for (int i = 0; i < structure.Designs.Length; i++) { Add(structure.Designs[i], new Vector3((i - 2) * 19, 0, 0), Quaternion.Euler(0, 200, 0), 1, new Color(0.1f, 0.45f, 1f), new Vector3(0, 1, 0), 0, 0); }
                 });
