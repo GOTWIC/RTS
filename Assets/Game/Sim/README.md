@@ -3,7 +3,8 @@
 The authoritative game simulation: plain C# 9, no Unity types, no networking. The server owns a `World`, feeds it
 commands, steps it, and sends each client what that client's faction may see.
 
-Status: the signatures below are the contract. The implementation behind them is still being finished.
+Tests: `dotnet test Tools/SimTests`, or RTS.Sim.Tests in Unity's Test Runner.
+Benchmark: `dotnet run -c Release --project Tools/SimTests/Bench`.
 
 ```csharp
 var world = new World(new WorldConfig { Seed = 42, FactionCount = 8 }); // generates a map
@@ -67,8 +68,10 @@ Build commands with the static methods of `Command`: `Move`, `AttackMove`, `Patr
 - Units in the list that are dead or not the sender's are skipped. `NoValidUnits` if none remain.
 - Positions outside the map are clamped to it. NaN and infinity are rejected.
 - `InvalidTarget` covers "does not exist", "is hidden from you" and "wrong side" on purpose.
-- `Queued = true` appends behind the current order (up to `MaxQueuedOrders`). Follow, Capture and Idle-like orders:
-  Hold and Patrol give way to the queue, Follow ends when its target is gone, Capture when the base is taken.
+- `Queued = true` appends behind the current order (up to `MaxQueuedOrders`). Hold and Patrol give way to the queue,
+  Follow ends when its target is gone, Capture when the base is taken.
+- Attack skips unarmed units and Capture skips everything but Conquerors. `WrongUnitType` if none are left.
+- Nothing limits how many commands a client sends per second. The network layer has to.
 
 ### Units and projectiles
 
@@ -107,6 +110,7 @@ Base ids are fixed: `EntityId.ForBase(baseIndex)`.
 | `int FogWidth`, `float FogCellSize` | The fog is a square grid of FogWidth x FogWidth cells, starting at (-half, -half), row by row along X |
 | `int CopyFog(int viewer, Span<byte> results)` | `FogState` per cell. Returns cells written, or 0 if the buffer is smaller than FogWidth² |
 
+The unit of vision is the fog cell (50 x 50 by default), so sight ends up to about half a cell off the exact circle.
 Fog is refreshed every `VisionInterval` ticks (default 5, so up to 0.25 s old).
 
 ### Events
@@ -148,6 +152,31 @@ Free and unchecked: never reachable from a client.
 | `ulong ComputeStateHash()` | Hash of everything that is saved. Reuses a buffer after the first call. Takes about as long as Save |
 
 A loaded world continues exactly like the original. Save between Steps. Not saved: `Events`, `Config`, `Data`.
+
+## Rules worth knowing
+
+All numbers are in `GameData`.
+
+- **Capture.** A base without a finished turret is conquerable. A Conqueror inside `CaptureRadius` takes it after
+  `CaptureTime`, if it is parked there or has a Capture order for that base. Passing through on another order does not
+  count, because a capture uses the Conqueror up. Any hostile unit in the circle contests: progress decays. A turret
+  finished in time cancels the capture. The new owner gets one free turret; queue, upgrade and rally point are cleared
+  without a refund.
+- **Turrets under construction** can be shot, and do not protect the base until finished.
+- **Counters.** Frigates beat fighters, fighters beat artillery, artillery beats frigates and turrets.
+- **Vision matters for shooting.** A side only targets what it (or an ally) sees. Artillery outranges its own sight,
+  so it needs a spotter.
+- **Resources.** Income stops at the storage cap. Refunds may go above it. The population cap counts queued units.
+- **Movement.** Moving units pass through each other softly; resting units spread out until they no longer overlap.
+- **Elimination.** No bases and no Conquerors. The remaining units are removed.
+- **Alliances** win LastStanding and Domination together.
+
+## Files
+
+`World.cs` holds the state and the tick order. The other `World.*.cs` files each hold one system: Units (orders and
+targets), Movement, Combat, Bases, Factions (economy, alliances, victory), Vision, Commands, Queries, Persistence.
+Whoever adds state must add it to `SyncState` in `World.Persistence.cs` and raise `SaveVersion`; saving, loading and
+hashing then all follow.
 
 ## Other types
 

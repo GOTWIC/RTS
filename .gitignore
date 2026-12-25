@@ -75,3 +75,8 @@ crashlytics-build.properties
 /Tools/**/obj/
 !/Tools/**/*.csproj
 __pycache__/
+/Server/bin/
+/Server/obj/
+!/Server/*.csproj
+*.save
+*.save.old

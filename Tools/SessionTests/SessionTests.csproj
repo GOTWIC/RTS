@@ -5,12 +5,16 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <IsPackable>false</IsPackable>
     <Optimize>true</Optimize>
-    <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS0649;CS0168;CS0219</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Game/Protocol/*.cs" />
     <Compile Include="../../Assets/Game/Sim/**/*.cs" Exclude="../../Assets/Game/Sim/Tests/**" />
     <Compile Include="../../Assets/Game/Session/**/*.cs" />
+    <Compile Include="../../Assets/Game/Ai/**/*.cs" />
+    <Compile Include="../../Assets/Game/Net/**/*.cs" />
+    <Compile Include="../../Assets/Mirror/Transports/KCP/kcp2k/**/*.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />

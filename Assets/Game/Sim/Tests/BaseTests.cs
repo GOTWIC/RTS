@@ -321,6 +321,21 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void AConquerorPassingThroughIsNotUsedUp()
+        {
+            WorldConfig config = TestWorld.Config(2, new BaseSpawn(Vec2.Zero));
+            config.Data.CaptureTime = 1f;
+            var world = new World(config);
+            EntityId id = world.Spawn(UnitType.Conqueror, 1, -200f, 60f);
+            world.Accept(1, Command.Move(new[] { id }, 1, new Vec2(200f, 60f)));
+            world.Run(16f);
+            Assert.AreEqual(OrderType.Idle, world.Unit(id).Order);
+            Assert.AreEqual(0, world.Base(2).Owner);
+            world.Accept(1, Command.Move(new[] { id }, 1, new Vec2(60f, 40f)));
+            world.RunUntil(() => world.Base(2).Owner == 1, 15f, "a parked Conqueror capturing");
+        }
+
+        [Test]
         public void ProgressOfOneFactionIsNotInheritedByAnother()
         {
             World world = TestWorld.WithNeutralMiddle();

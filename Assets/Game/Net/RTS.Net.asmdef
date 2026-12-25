@@ -1,0 +1,7 @@
+{
+    "name": "RTS.Net",
+    "rootNamespace": "Rts.Net",
+    "references": ["RTS.Sim", "RTS.Protocol", "RTS.Session", "RTS.Ai", "kcp2k"],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

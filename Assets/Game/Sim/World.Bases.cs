@@ -265,7 +265,7 @@ namespace Rts.Sim
             for (int k = 0; k < found; k++)
             {
                 int i = _scratch[k];
-                if (!_unitStats[_uType[i]].CanCapture || AreAllied(owner, _uFaction[i])) continue;
+                if (!IsCapturing(i, b) || AreAllied(owner, _uFaction[i])) continue;
                 bool claim = _bCapture[b] > 0f && _uFaction[i] == _bCapturer[b];
                 float distance = Vec2.DistanceSquared(_uPos[i], _bPos[b]);
                 if (hasClaim && !claim) continue;
@@ -307,6 +307,15 @@ namespace Rts.Sim
                 Type = SimEventType.BaseCaptured, Faction = (ushort)faction, OtherFaction = (ushort)owner,
                 Source = EntityId.ForBase(b), Position = _bPos[b]
             });
+        }
+
+        // A Conqueror is used up by a capture, so one that is only passing through on other orders does not count.
+        private bool IsCapturing(int i, int b)
+        {
+            if (!_unitStats[_uType[i]].CanCapture) return false;
+            OrderType order = _uOrder[i].Type;
+            return order == OrderType.Idle || order == OrderType.HoldPosition ||
+                   (order == OrderType.Capture && _uOrder[i].Target.Index == b);
         }
 
         // Turrets stay as they are; the caller decides about them.
