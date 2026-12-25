@@ -13,7 +13,7 @@ namespace Rts.Client
     /// Checks a finished build without a person: RTS.exe -selftest [folder]. Watches a battle, plays a few seconds,
     /// saves pictures and a report, and ends with exit code 0 if everything worked.
     /// </summary>
-    internal sealed class SelfTest : MonoBehaviour
+    internal sealed partial class SelfTest : MonoBehaviour
     {
         private string folder;
         private StreamWriter report;
@@ -50,6 +50,7 @@ namespace Rts.Client
             yield return new WaitForSecondsRealtime(4f);
             yield return Picture("menu");
             string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-hands") >= 0) { yield return Hands(app); yield return End(); yield break; }
             int join = Array.IndexOf(args, "-join");
             if (join >= 0) { yield return Network(app, ushort.Parse(args[join + 1])); yield return End(); yield break; }
 
