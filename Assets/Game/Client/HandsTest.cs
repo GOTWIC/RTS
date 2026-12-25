@@ -59,7 +59,9 @@ namespace Rts.Client
             yield return Hold(Key.LeftCtrl, () => Tap(Key.Digit1));
             uint first = ships[0].Id;
             Vector3 start = ships[0].Position, home = Home(match).Info.Position.ToWorld();
-            Vector3 target = middle + (middle - home).normalized * 45f;
+            // To the side: below the ships would be the selection panel, and clicks on that are not orders
+            Vector3 right = match.Camera.transform.right;
+            Vector3 target = middle + right * (Vector3.Dot(middle - home, right) < 0f ? -45f : 45f);
             yield return ClickAt(OnScreen(match, target), MouseButton.Right);
             yield return Picture("hands_order");
             yield return Until(() => match.Units.TryGet(first, out UnitView now) && Vector3.Distance(now.Position, start) > 15f, 10f, "a right click sends them");

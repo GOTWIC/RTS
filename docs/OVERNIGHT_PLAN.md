@@ -54,9 +54,11 @@ Trust and performance
 
 ## Phase 2: Safety net
 
-- [x] Tests for the simulation (122), networking, sessions, AI and clans (34): `dotnet test` in `Tools/SimTests` and `Tools/SessionTests`
+- [x] Tests for the simulation (122), networking, sessions, AI and clans (48): `dotnet test` in `Tools/SimTests` and `Tools/SessionTests`
 - [x] The real game plays itself in the editor and takes pictures: `Tools/unity.sh run Rts.Client.Editor.PlayTest.Run`
 - [x] The finished build tests itself: `Tools/selftest.sh` (menu, battles, 2,000 ships, own match, capture, chat) and `Tools/nettest.sh` (server goes down and comes back)
+- [x] The finished build is also played with a simulated mouse and keyboard (`Tools/selftest.sh "" -hands`), and plays 12 matches in a row to look for leaks (`-soak`)
+- [x] Second look over all new code, and the bugs found there fixed
 
 ## Phase 3: Core RTS loop
 
@@ -88,6 +90,8 @@ Trust and performance
 - [x] Keyboard camera movement, smooth zoom
 - [x] Fire, smoke, beams, trails, wrecks, battle damage on hulls
 - [x] Sound effects and music that follows the action
+- [x] Planets in the background, made from maps of real ones
+- [x] Ships slide out of their station when built; turrets and upgrades rise as a frame that gets its plates, with welding sparks
 
 ## Phase 6: Towards the MMO
 
@@ -97,10 +101,10 @@ Trust and performance
 - [x] The game reconnects by itself, and players get their bases back
 - [x] Open matches on the local network show up in the join page (tested on one PC only)
 - [x] Load test: 60 network players and 12 AIs, 2 to 2.5 ms per tick
-- [~] More and better ships (`Tools/Blender`)
+- [x] More and better ships (`Tools/Blender`): two designs for each of the six ship types, three stations, three turrets
 
 ## Phase 7: Social (last priority)
 
 - [x] Chat window: all, clan, private
 - [x] AI players that chat like people: small local language model, with prewritten lines as fallback (220 tests, `Tools/ChatLab/README.md` compares nine models)
-- [x] Clans: create, join, invite, lead; AI players answer
+- [x] Clans: create, join, invite, lead; AI players answer, and found clans among themselves in larger matches
