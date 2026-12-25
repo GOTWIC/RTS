@@ -88,7 +88,7 @@ namespace Rts.Chatter
             {
                 char c = text[i];
                 bool ends = i == text.Length - 1;
-                if (c == ',' || c == ';') { continue; }
+                if (c == ';' || c == ',' && random.NextFloat() < 0.55f) { continue; }
                 if (c == '.')
                 {
                     bool dots = i > 0 && text[i - 1] == '.' || !ends && text[i + 1] == '.';

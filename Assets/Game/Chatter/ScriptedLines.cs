@@ -22,6 +22,8 @@ namespace Rts.Chatter
             public string Who;
             public string Side;
             public string Unit;
+            /// <summary>The opponent in advice about ships.</summary>
+            public string Target;
         }
 
         private static readonly Dictionary<Topic, Line[]> Lines = new Dictionary<Topic, Line[]>();
@@ -100,7 +102,7 @@ namespace Rts.Chatter
                 if ((line.Who & persona.Character) == 0) { continue; }
                 if (line.Mood > 0 && mood < 0.15f || line.Mood < 0 && mood > -0.15f) { continue; }
                 bool names = line.Text.Contains("{who}");
-                if (names && slots.Who == null || line.Text.Contains("{side}") && slots.Side == null || line.Text.Contains("{unit}") && slots.Unit == null) { continue; }
+                if (names && slots.Who == null || line.Text.Contains("{side}") && slots.Side == null || line.Text.Contains("{unit}") && slots.Unit == null || line.Text.Contains("{target}") && slots.Target == null) { continue; }
                 float weight = line.Who == Character.All ? 0.8f : line.Mood != 0 ? 4f : 2.5f;
                 if (names && isPrivate) { weight *= 0.35f; }
                 if (brief && line.Text.Length > 32) { weight *= 0.3f; }
@@ -142,12 +144,13 @@ namespace Rts.Chatter
                         case "who": result.Append(slots.Who); break;
                         case "side": result.Append(slots.Side); break;
                         case "unit": result.Append(slots.Unit); break;
+                        case "target": result.Append(slots.Target); break;
                     }
                     i = end;
                 }
                 else { result.Append(c); }
             }
-            return result.ToString().Replace("  ", " ").Replace(" ?", "?").Trim();
+            return result.ToString().Replace("  ", " ").Replace(" ?", "?").Replace("middle side", "middle").Trim();
         }
     }
 }

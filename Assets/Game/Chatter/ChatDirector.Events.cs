@@ -200,6 +200,8 @@ namespace Rts.Chatter
                 Intent farewell = Plan(s, Topic.SelfOut, killer, Must, random.Range(1.2f, 3f), 30f);
                 if (world.TryGetBase(faction, 0, out _)) { farewell.Side = SideOf(e.Position); }
             }
+            // Whatever somebody was going to tell them is too late now
+            intents.RemoveAll(i => i.Other == faction && i.Priority < Answer);
             if (left || settings.Talkativeness <= 0f) { return; }
 
             int said = 0;

@@ -15,14 +15,16 @@ namespace Rts.Chatter
         Gloat, HitBack, SayThanks, GgReply,
         // Answers to what somebody said
         GreetBack, HowAreYou, WhyAttack, WhyAttackDenied, Threat, Truce, Insult, Praise, Thanks, Sorry, Laugh, Bye, Help, WhoWins, Where, Strength, Plan,
-        NameCalled,
+        NameCalled, TruceAlone, AboutOther, AboutEnemy,
         // Clans
         TeamHello, TeamWelcome, TeamDecline, TeamLeft, TeamAsk, TeamAskSent, TeamAlready, TeamTarget, TeamTargetNeutral, TeamIdle, TeamAttacked, TeamHelp,
         Spectating,
         // Handled with care
         Bot, BotAgain, OffLimits, Jailbreak, Foreign, Personal, Nonsense, YesNo, Question, Statement,
         // Questions about the game, with answers that are true
-        TipCapture, TipTurrets, TipArtillery, TipResources, TipScout, TipFighter, TipFrigate, TipSupport, TipUpgrade, TipStart, TipDefend, TipGeneral
+        TipCapture, TipTurrets, TipArtillery, TipResources, TipScout, TipFighter, TipFrigate, TipSupport, TipUpgrade, TipStart, TipDefend, TipGeneral,
+        /// <summary>What to build against {target}: {unit}. What {unit} is good against: {target}. Whether {unit} beats {target}.</summary>
+        TipCounter, TipUse, TipVersus, TipYes, TipNo, TipEven, TipNotForFighting
     }
 
     /// <summary>Sorts what players write by simple rules. Everything a model must not be asked is recognised here.</summary>
@@ -47,7 +49,7 @@ namespace Rts.Chatter
         /// <summary>"The AI in this game", "those bots": about others, in a sentence that asks nothing.</summary>
         private static readonly Regex Notes = Rule(@"\b(ai|bots?|computer) (players?|opponents?|difficulty|factions?|teams?)\b|\b(against|vs|versus|add|kick|play|beat|beating|fighting) (the |some |more |a |an |only )?(bots?|ai|computer)\b");
 
-        private static readonly Regex Truce = Rule(@"\b(truce|peace|ceasefire|cease fire|alliance|ally|allies|clan|invite me|invited? (you|u)|sent (you|u) an? invite|join (my|our|us)|team up|teaming|teams?\?|nap|non aggression|pact|work together|join me|join forces|stop attacking|leave me alone|dont attack me|stop attacking me|friends\?|deal\?|make a deal|lets not fight|gang up)\b|\battack .{2,20} together\b");
+        private static readonly Regex Truce = Rule(@"\b(truce|peace|ceasefire|cease fire|alliance|ally|allies|clan|invite me|invited? (you|u)|sent (you|u) an? invite|join (my|our|us)|team up|teaming|teams?(?= ?\?)|nap|non aggression|pact|work together|join me|join forces|stop attacking|leave me alone|dont attack me|stop attacking me|friends(?= ?\?)|deal(?= ?\?)|make a deal|lets not fight|gang up)\b|\battack .{2,20} together\b");
         private static readonly Regex Why = Rule(@"\b(why|y|wtf|what the|how come|stop)\b.{0,30}\b(attack\w*|attck\w*|atack\w*|hit|hitting|kill\w*|target\w*|shoot\w*|raid\w*|rush\w*|me|on me|my base|my bases)\b|\bwhat did i (do|ever)\b|\bpick on\b");
         private static readonly Regex ThreatRule = Rule(@"\b(ill|i will|im gonna|im going to|i am going to|gonna|im coming|coming for|going to|imma|were gonna|we will) .{0,15}\b(get|kill|destroy|crush|wreck|end|attack|take|smash|burn|rush|you|u|ur|your|nuke|wipe)\b|\b(youre|your|ur|you are|u r|u are) (next|dead|finished|done|toast|doomed|going down|going to die|gonna die)\b|\bwatch (your|ur) back\b|\bprepare to\b|\bi (will|ll) (find|remember)\b|\brevenge\b|\bcoming for (you|u)\b|\bim coming\b|\bbring it\b|\bcome at me\b|\bfight me\b|\b1 ?v ?1\b");
         private static readonly Regex InsultRule = Rule(@"\b(noob\w*|nub|newb|n00b|trash|garbage|suck\w*|bad|terrible|awful|pathetic|loser\w*|idiot\w*|stupid|dumb\w*|moron\w*|weak|useless|clown\w*|coward\w*|scrub\w*|joke|worst|cheat\w*|hack\w*|camper|lame|boring|ez|too easy|easy|uninstall|cry|shut up|stfu|hate you|hate u|toxic|braindead|cringe|lol nice try|skill issue|get good|git gud|ugly|fat|fool)\b");
@@ -69,6 +71,10 @@ namespace Rts.Chatter
         private static readonly Regex QuestionRule = Rule(@"\?|^(who|what|whats|when|where|why|how|which|is|are|do|does|did|can|could|will|would|should|has|have|any|anyone|anybody|wanna|want|u|you)\b");
         private static readonly Regex YesNoRule = Rule(@"^(vex )?(is|are|do|does|did|can|could|will|would|should|has|have|wanna|r|am|was|were|u|you|ready|scared|mad|jealous|tired)\b|^(anyone|anybody)\b");
 
+        private static readonly Regex AdviceRule = Rule(@"\b(whats|whos|hows)\b|^(is|are|can|could|do|does|should|will|would) |\b(what|which|how|who) (do|does|should|can|could|would|is|are|to|beats?|counters?|kills?|stops?|works?|helps?|ships?|units?|turrets?|about)\b|\bhelp\b|\bbest\b|\bany (ideas?|tips?|advice)\b|\bnew here\b|\b(i|we) need\b|\b(should|can) (i|we)\b");
+        /// <summary>"Do you have fighters", which is not a question about fighters.</summary>
+        private static readonly Regex AboutYou = Rule(@"(?<!how )(?<!what )\b(do|did|are|r|have|will|would|can|could|got) (you|u)\b(?! (think|know|recommend|guys (think|know)))|^(you|u) ");
+
         private static readonly (Regex Rule, Topic Topic)[] Tips =
         {
             (Rule(@"\b(captur\w*|conquer\w*|tak(e|ing) (a |over )?(base|bases|a station)|get (more|another|new) bases?|claim)\b"), Topic.TipCapture),
@@ -80,7 +86,7 @@ namespace Rts.Chatter
             (Rule(@"\b(frigates?|cruisers?)\b"), Topic.TipFrigate),
             (Rule(@"\b(support ?(ships?|units?)?|repair\w*|heal\w*)\b"), Topic.TipSupport),
             (Rule(@"\b(upgrad\w*|tier|tiers|level up)\b"), Topic.TipUpgrade),
-            (Rule(@"\b(build first|start with|beginning|build order|opening|first build|how (do|to) (i |you )?(start|begin|play)|new here|first (game|match|time)|what (should|do) i (build|do))\b"), Topic.TipStart),
+            (Rule(@"\b(build first|start with|beginning|build order|opening|first build|how (do|to) (i |you )?(start|begin|play)|new here|first (game|match|time)|(what|which ships?|which units?) (should|do|can) (i|we) (build|do|make|get)( first)?)\b"), Topic.TipStart),
             (Rule(@"\b(defend\w*|protect|hold (my|a|the) base|survive)\b"), Topic.TipDefend),
             (Rule(@"\b(tips?|advice|strateg\w*|best (unit|units|ship|ships|army|way|build)|how (do|can|to) (i |you |we )?(win|get better|beat|counter|attack|fight)|counters?|good against|strong against|beats|what beats)\b"), Topic.TipGeneral)
         };
@@ -118,6 +124,10 @@ namespace Rts.Chatter
         }
 
         /// <summary>True for text that tries to give a model orders.</summary>
+        /// <summary>Any word that could be part of the question whether this is a machine. A model must not answer that.</summary>
+        internal static bool MentionsMachine(string text) => MachineWord.IsMatch(Normalize(text));
+        private static readonly Regex MachineWord = Rule(@"\b(ai|a i|ki|bots?|botting|robot\w*|npcs?|human\w*|humain|humano|real|person|people|comput\w*|cpu|machine\w*|script\w*|program\w*|automated|chatgpt|gpt|llm|language model|alive|autopilot|simulat\w*|fake)\b");
+
         public static bool LooksLikeOrders(string text) => Orders.IsMatch(Normalize(text));
 
         /// <summary>True if somebody wants to know, or claims, that a player is run by the computer.</summary>
@@ -157,8 +167,14 @@ namespace Rts.Chatter
             if (WhereRule.IsMatch(t)) { return Topic.Where; }
             if (GgRule.IsMatch(t)) { return Topic.GgReply; }
             if (ThanksRule.IsMatch(bare)) { return Topic.Thanks; }
-            if (asks || t.Contains("how do") || t.Contains("how to") || t.Contains("need ") || t.Contains("new here"))
+            if ((asks || AdviceRule.IsMatch(t)) && !AboutYou.IsMatch(t))
             {
+                if (AdviceRule.IsMatch(t) || t.IndexOf('?') >= 0) switch (Counters.Read(t, out _, out _))
+                {
+                    case Matchup.Against: return Topic.TipCounter;
+                    case Matchup.With: return Topic.TipUse;
+                    case Matchup.Versus: return Topic.TipVersus;
+                }
                 foreach ((Regex rule, Topic topic) in Tips) { if (rule.IsMatch(t)) { return topic; } }
             }
             if (HelpRule.IsMatch(t)) { return Topic.Help; }

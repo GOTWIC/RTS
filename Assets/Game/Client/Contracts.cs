@@ -77,6 +77,8 @@ namespace Rts.Client
         public static bool ShowHealthBars { get => Get("view.bars", 0f) > 0.5f; set => Set("view.bars", value ? 1f : 0f); }
         public static int Quality { get => (int)Get("view.quality", 2f); set => Set("view.quality", value); }
         public static bool Fullscreen { get => Get("view.fullscreen", 1f) > 0.5f; set => Set("view.fullscreen", value ? 1f : 0f); }
+        /// <summary>Show the list of first steps in a match. Turns itself off when all are done.</summary>
+        public static bool FirstSteps { get => Get("help.steps", 1f) > 0.5f; set => Set("help.steps", value ? 1f : 0f); }
         /// <summary>Do computer players talk? 0 no, 1 prewritten lines, 2 with the language model if it is installed.</summary>
         public static int AiChat { get => (int)Get("chat.ai", 2f); set => Set("chat.ai", value); }
         public static string PlayerName { get => PlayerPrefs.GetString("rts.name", "Commander"); set { PlayerPrefs.SetString("rts.name", value); Changed?.Invoke(); } }

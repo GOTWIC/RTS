@@ -713,6 +713,56 @@ J:my lawyer needs to see the contract first
 J:only if we get matching colours
 J:do I get my own parking spot"),
 
+            (Topic.TruceAlone, @"
+everyone for themselves in this one
+no teams in this match I think
+nah, no clans here
+C:would be nice but it's everyone for himself here
+T:nope, you're on your own {who}
+T:can't, and wouldn't anyway
+V:I am afraid there are no teams in this match, {who}
+N:can you even do that here?
+Q:no teams here
+H:no clans in this one, so no
+J:I'm in a team with my turrets, sorry"),
+
+            (Topic.AboutOther, @"
+{who} is ok I guess
+no problems with {who} so far
+haven't really met {who} yet
+don't know {who} that well
+C:{who}? seems chill
+C:{who} is alright
+T:{who}? free bases
+T:not worried about {who}
+V:{who} has been a fair opponent so far
+V:I have no quarrel with {who}
+N:{who} scares me a bit
+N:I think {who} is nice?
+Q:{who} is ok
+Q:no opinion
+H:watching {who}, that's all I'll say
+H:{who} is one to keep an eye on
+J:{who} and I communicate only in explosions
+J:nice hair. at least I imagine it that way"),
+
+            (Topic.AboutEnemy, @"
+{who} keeps coming at me
+not a fan of {who} right now
+{who} and I have some unfinished business
+C:{who} is kinda annoying man
+C:eh, {who} won't leave me alone
+T:{who} is next on my list
+T:{who} got lucky, that's all
+V:{who} attacked me first, so you can guess
+V:I will not turn my back on {who}
+N:{who} is so mean to me
+N:{who} keeps attacking and I don't know why
+Q:not a friend
+Q:{who} started it
+H:aggressive. guard your border with {who}
+J:{who} visits a lot. never brings cake"),
+
             // Clans: said to clan mates on the team channel, or in private
             (Topic.TeamHello, @"
 thanks for the invite {who}
@@ -1015,7 +1065,16 @@ probably {who}
 {who} has the most bases I think
 not sure, haven't scouted much
 hard to say
+ask me again in ten minutes
+nobody yet, everyone's still building
+my money is on {who}
+depends who you ask
 C:no clue man, {who} maybe
+C:does it matter? having fun here
+Q:no idea
+Q:not you
+H:whoever upgrades the most bases, so {who} I guess
+J:whoever is not typing right now
 C:not me, that's for sure
 T:me, obviously
 T:me, give it ten minutes
@@ -1312,28 +1371,36 @@ J:let me ask my scouts. they don't know either"),
             (Topic.Statement, @"
 ok
 fair enough
-true
-yeah
+good to know
 interesting
 if you say so
-C:haha yeah
-C:yeah man
-C:makes sense
+C:haha nice
+C:cool man
+C:haha alright
+C:all good man
 T:if you say so {who}
-T:sure buddy
+T:good for you {who}
+T:and? want a medal?
 T:cool story
-V:Fair point
+V:Good to know
 V:I see
-V:So it seems
+V:Noted, {who}
+V:We shall see how that goes
 N:oh ok
-N:really?
+N:oh nice
+N:wait really?
+N:is that good or bad
 Q:ok
-Q:yeah
+Q:k
+Q:cool
 Q:mhm
 H:noted
-H:makes sense actually
+H:thanks for the intel
+H:I'll keep that in mind
 J:wise words
-J:I'll write that on my hull"),
+J:I'll write that on my hull
+J:somebody write that down
+J:big if true"),
 
             (Topic.TipCapture, @"
 you need a conqueror ship, but kill all the turrets first
@@ -1439,7 +1506,78 @@ T:step one, don't be next to me
 V:Scout, expand, and never fight under enemy turrets
 H:fighters beat artillery, artillery beats frigates and turrets, frigates beat fighters
 Q:more bases
-J:have more ships than the other guy")
+J:have more ships than the other guy"),
+
+            (Topic.TipCounter, @"
+{unit}
+{unit} against {target}
+get some {unit} for that
+build {unit}, that works best against {target}
+C:{unit} man, easy
+C:just go {unit}
+T:{unit}. everyone knows that {who}
+T:{unit}, but it won't save you
+V:Build {unit} against {target}
+V:I would use {unit} against {target}
+N:I think {unit}?
+N:someone told me {unit}
+Q:{unit}
+H:{unit}, best damage against {target}
+H:{unit} for {target}, always
+J:{unit}. or insults, but mostly {unit}"),
+
+            (Topic.TipUse, @"
+{unit} against {target}
+mostly {target}
+use {unit} against {target}
+C:I use {unit} against {target}
+C:{target} mostly
+T:{target}, if you can aim
+V:Use {unit} against {target}
+V:Best against {target}
+N:I think against {target}?
+Q:{target}
+H:best damage is against {target}
+H:send {unit} at {target}
+J:{target}, and my nerves"),
+
+            (Topic.TipYes, @"
+yes, {unit} against {target} works
+yeah, that's a good matchup
+yes
+C:yeah works great
+T:yes. shocking, I know
+V:Yes, {unit} against {target} is a good choice
+N:I think so, yeah
+Q:yes
+H:yes, extra damage against {target}
+J:yes, ask my last fleet of {target}"),
+
+            (Topic.TipNo, @"
+no, get {unit} against {target}
+nope, you want {unit} for that
+not really, {unit} would be better
+C:nah man, go {unit} for that
+T:lol no. {unit}
+V:I would not. {unit} against {target}
+N:I tried that, didn't work. {unit} I think?
+Q:no, {unit}
+H:bad matchup, use {unit} against {target}
+J:only if you want to lose them. {unit} instead"),
+
+            (Topic.TipEven, @"
+about even, go {unit} against {target} if you want to be safe
+it's ok, but {unit} would be better against {target}
+C:kinda even, I'd bring {unit}
+V:It is an even fight. {unit} would be better against {target}
+Q:even
+H:even matchup, the real answer to {target} is {unit}"),
+
+            (Topic.TipNotForFighting, @"
+not for fighting
+nothing really, keep them out of fights
+V:They are not meant for fighting
+Q:nothing")
         };
 
         /// <summary>What a new player asks, and what the answer is about.</summary>

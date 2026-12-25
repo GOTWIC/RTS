@@ -544,3 +544,20 @@
 .servers .button { flex-direction: row; align-items: center; height: 44px; padding: 0 14px; margin-bottom: 4px; }
 .servers__name { flex-grow: 1; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .servers__count { color: var(--text-dim); margin-left: 16px; flex-shrink: 0; }
+
+/* First steps */
+.side--left { position: absolute; left: 14px; top: 60px; width: 300px; }
+.steps { padding: 8px 8px 10px 12px; }
+.steps__head { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.steps__head .heading { margin-bottom: 0; color: var(--text); font-size: var(--size-body); }
+.steps__close { width: 24px; height: 24px; background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.steps__row { flex-direction: row; align-items: flex-start; padding: 3px 0; }
+.steps__mark { width: 14px; height: 14px; margin: 4px 9px 0 0; border-width: 1px; border-color: var(--line-bright); border-radius: 2px; align-items: center; justify-content: center; }
+.steps__mark .icon { width: 10px; height: 10px; visibility: hidden; }
+.steps__words { flex-shrink: 1; flex-grow: 1; }
+.steps__text { color: var(--text-dim); }
+.steps__how { color: var(--text-dim); font-size: 14px; white-space: normal; margin-top: 1px; }
+.steps__row--next .steps__text { color: var(--text); }
+.steps__row--next .steps__mark { border-color: var(--accent); }
+.steps__row--done .steps__text { color: var(--text-faint); }
+.steps__row--done .steps__mark .icon { visibility: visible; color: var(--good); }

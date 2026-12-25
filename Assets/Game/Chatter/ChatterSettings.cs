@@ -13,8 +13,11 @@ namespace Rts.Chatter
         public string Language = "en";
         /// <summary>The personality of a faction. Null uses the same ones as RTS.Net's host: from the world seed.</summary>
         public Func<int, Personality> Personality;
-        /// <summary>Share of the remarks nobody asked for that the model writes. The rest are prewritten.</summary>
-        public float ModelRemarks = 0.3f;
+        /// <summary>
+        /// Share of the remarks nobody asked for ("my north base is under attack") that the model writes. 0 because the small
+        /// models tried so far are clearly worse at these than the prewritten lines. Worth a try with a better one.
+        /// </summary>
+        public float ModelRemarks;
         /// <summary>Share of the free answers that the model writes. The rest are prewritten.</summary>
         public float ModelAnswers = 0.85f;
         /// <summary>Seconds a line waits for the model before a prewritten one takes its place.</summary>

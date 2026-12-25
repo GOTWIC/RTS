@@ -93,6 +93,8 @@ namespace Rts.Chatter
             }
 
             Topic topic = Understanding.Classify(text);
+            // "good luck" right after a question looks as if nobody had read it
+            if (topic != Topic.GreetBack && topic != Topic.Laugh) { intents.RemoveAll(i => i.Topic == Topic.Greeting && !i.Writing); }
             Speaker partner = PartnerOf(from, channel);
             bool honest = topic == Topic.Bot;
             if (!honest && !HasPatience(from, false)) { return; }
@@ -116,7 +118,12 @@ namespace Rts.Chatter
                 case Topic.WhyAttack:
                     first = Best(from, channel, (s, r) => now - r.IAttackedAt < 180f ? 200f + r.IAttackedAt - now : 0f);
                     break;
-                case Topic.Threat: case Topic.Insult: case Topic.Praise: case Topic.Sorry: case Topic.Truce:
+                case Topic.Truce:
+                    // An open offer hangs in the air until somebody says something to it
+                    first = Any(from, channel);
+                    if (Chance() < 0.35f) { second = Any(from, channel, first); }
+                    break;
+                case Topic.Threat: case Topic.Insult: case Topic.Praise: case Topic.Sorry:
                     // Whoever is fighting them takes it personally
                     first = Best(from, channel, (s, r) =>
                     {
@@ -205,9 +212,10 @@ namespace Rts.Chatter
                     waiting.Topic = topic;
                     waiting.About = 0;
                     waiting.Side = null;
+                    if (fit) { waiting.Heard = text; }
                     Detail(waiting, from);
                 }
-                if (fit) { waiting.Heard = text; }
+                else if (fit && waiting.Topic < Topic.TipCapture) { waiting.Heard = text; }
                 waiting.Priority = Math.Max(waiting.Priority, priority);
                 waiting.Due = Math.Min(now + s.Persona.Reaction, waiting.Due + 2f);
                 return;
@@ -258,14 +266,28 @@ namespace Rts.Chatter
                     case Topic.Threat: case Topic.Truce: case Topic.Plan: case Topic.Strength: case Topic.Where: case Topic.Help: case Topic.WhyAttack: return Topic.Spectating;
                 }
             }
+            if ((topic == Topic.Question || topic == Topic.YesNo) && Opinion.IsMatch(Understanding.Normalize(text)))
+            {
+                int about = OtherIn(text, s.Faction, from);
+                if (about != 0) { return s.With(about).BasesTheyTook > 0 || now - s.With(about).AttackedMeAt < 300f ? Topic.AboutEnemy : Topic.AboutOther; }
+            }
             switch (topic)
             {
                 case Topic.WhyAttack: return allied || now - relation.IAttackedAt > 240f ? Topic.WhyAttackDenied : topic;
-                case Topic.Truce: return allied ? Topic.TeamAlready : topic;
+                case Topic.Truce: return allied ? Topic.TeamAlready : settings.ClanInvitations ? topic : Topic.TruceAlone;
                 case Topic.Help: return allied ? Topic.TeamHelp : topic;
                 case Topic.Plan: return allied ? Topic.TeamIdle : topic;
                 default: return topic;
             }
+        }
+
+        private static readonly Regex Opinion = new Regex(@"\b(think|like|trust|about|opinion|know|friends?|good|strong|weak|dangerous|scared)\b", RegexOptions.CultureInvariant);
+
+        /// <summary>A third player who is named in the text, or 0.</summary>
+        private int OtherIn(string text, int speaker, int from)
+        {
+            foreach (Speaker other in Named(text)) { if (other.Faction != speaker && other.Faction != from) { return other.Faction; } }
+            return 0;
         }
 
         /// <summary>Fills in what the answer needs to know.</summary>
@@ -274,6 +296,12 @@ namespace Rts.Chatter
             Speaker s = intent.By;
             switch (intent.Topic)
             {
+                case Topic.AboutOther: case Topic.AboutEnemy:
+                    intent.About = OtherIn(intent.Heard ?? "", s.Faction, from);
+                    break;
+                case Topic.TipCounter: case Topic.TipUse: case Topic.TipVersus:
+                    Advise(intent);
+                    break;
                 case Topic.Where:
                 case Topic.GreetBack:
                     intent.Side = KnownSideOf(s.Faction, s.Faction);
@@ -295,6 +323,34 @@ namespace Rts.Chatter
                         intent.Side = side;
                     }
                     break;
+            }
+        }
+
+        /// <summary>Works out the answer to a question about who beats whom.</summary>
+        private void Advise(Intent intent)
+        {
+            Matchup matchup = Counters.Read(Understanding.Normalize(intent.Heard ?? ""), out int first, out int second);
+            switch (matchup)
+            {
+                case Matchup.Against:
+                    intent.Topic = Topic.TipCounter;
+                    intent.Unit = Counters.NameOf(first == Counters.Turret ? counters.BestTurret(second) : counters.BestShip(second));
+                    intent.Target = Counters.NameOf(second);
+                    break;
+                case Matchup.With:
+                    intent.Unit = Counters.NameOf(first);
+                    intent.Target = counters.GoodAgainst(first);
+                    intent.Topic = first == Counters.Turret ? Topic.TipTurrets : intent.Target != null ? Topic.TipUse :
+                        first == Counters.Conqueror ? Topic.TipCapture : first == Counters.Support ? Topic.TipSupport : first == Counters.Scout ? Topic.TipScout : Topic.TipNotForFighting;
+                    break;
+                case Matchup.Versus:
+                    int result = counters.Compare(first, second);
+                    intent.Topic = result > 0 ? Topic.TipYes : result < 0 ? Topic.TipNo : Topic.TipEven;
+                    // For a no, the answer names what does work
+                    intent.Unit = Counters.NameOf(result > 0 ? first : first >= Counters.Turret ? counters.BestTurret(second) : counters.BestShip(second));
+                    intent.Target = Counters.NameOf(second);
+                    break;
+                default: intent.Topic = Topic.TipGeneral; break;
             }
         }
 
@@ -370,9 +426,10 @@ namespace Rts.Chatter
             {
                 case Topic.AskTip:
                     said.By.QuestionAt = now;
-                    Topic answer = ScriptedLines.AnswerTo(said.Template);
+                    Topic answer = Understanding.Classify(said.Meant ?? said.Text);
+                    if (answer != Topic.TipCounter && answer != Topic.TipUse && answer != Topic.TipVersus) { answer = ScriptedLines.AnswerTo(said.Template); }
                     Speaker expert = Expert(said.By);
-                    if (expert != null && answer != Topic.None && Chance() < 0.8f) { Reply(expert, answer, said, 3f); }
+                    if (expert != null && answer != Topic.None && Chance() < 0.8f) { Detail(Reply(expert, answer, said, 3f), said.By.Faction); }
                     break;
                 case Topic.Attacked:
                 case Topic.AttackedAgain:
@@ -408,9 +465,9 @@ namespace Rts.Chatter
         {
             by.LastRemark = now;
             Intent intent = Plan(by, topic, to.By.Faction, FollowUp, by.Persona.Reaction + delay * random.Range(0.5f, 1.2f), 15f);
-            intent.Heard = to.Text;
+            intent.Heard = to.Meant ?? to.Text;
             intent.Depth = to.Depth + 1;
-            by.With(to.By.Faction).Remember(false, false, to.Text);
+            by.With(to.By.Faction).Remember(false, false, to.Meant ?? to.Text);
             return intent;
         }
 

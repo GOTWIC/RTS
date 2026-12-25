@@ -28,6 +28,7 @@ namespace Rts.Chatter
         {
             // At a higher speed than normal the match may be over before the model has read the question
             if (worker == null || !worker.IsReady || worker.Waiting >= 2 || modelSeconds * Speed > settings.ModelPatience * 0.6f) { return false; }
+            if (intent.Heard != null && Understanding.MentionsMachine(intent.Heard)) { return false; }
             switch (intent.Topic)
             {
                 // Remarks about what just happened
@@ -35,8 +36,9 @@ namespace Rts.Chatter
                 case Topic.Gloat: case Topic.HitBack:
                     return IsPlayer(intent.Other) && Chance() < settings.ModelRemarks;
                 // Free talk. Everything that needs a true or a careful answer is prewritten
-                case Topic.HowAreYou: case Topic.WhyAttack: case Topic.Threat: case Topic.Insult: case Topic.Praise: case Topic.Plan: case Topic.Sorry:
-                    return intent.Heard != null && Chance() < settings.ModelAnswers * 0.8f;
+                case Topic.HowAreYou: case Topic.WhyAttack: case Topic.Threat: case Topic.Insult:
+                    // The prewritten ones are good here, the model only adds variety
+                    return intent.Heard != null && Chance() < settings.ModelAnswers * 0.45f;
                 case Topic.YesNo: case Topic.Question: case Topic.Statement:
                     return intent.Heard != null && Chance() < settings.ModelAnswers;
                 default: return false;
@@ -46,18 +48,20 @@ namespace Rts.Chatter
         private void WriteScripted(Intent intent)
         {
             Speaker s = intent.By;
-            var slots = new ScriptedLines.Slots { Who = Call(intent.About != 0 ? intent.About : intent.Other), Side = intent.Side, Unit = intent.Unit };
+            var slots = new ScriptedLines.Slots { Who = Call(intent.About != 0 ? intent.About : intent.Other), Side = intent.Side, Unit = intent.Unit, Target = intent.Target };
             bool isPrivate = intent.Channel == ChatChannel.Private;
             string template = null, text = null, correction = null;
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 template = ScriptedLines.Pick(intent.Topic, s.Persona, s.Mood, slots, s.InFight(now), isPrivate, line => memory.Penalty(line, s.Faction, now), ref random);
                 if (template == null) { break; }
-                text = Styler.Apply(ScriptedLines.Fill(template, slots, ref random), s.Persona, ref random, slots.Who, IsCareful(intent.Topic), out correction);
+                intent.Meant = ScriptedLines.Fill(template, slots, ref random);
+                text = Styler.Apply(intent.Meant, s.Persona, ref random, slots.Who, IsCareful(intent.Topic), out correction);
                 if (!memory.IsRepeat(text, s.Faction, now)) { break; }
                 text = null;
             }
-            if (text == null && intent.Priority >= Answer) { text = Oldest(intent, slots, out template); correction = null; }
+            // In public, silence is better than the same line again
+            if (text == null && intent.Priority == Must) { text = Oldest(intent, slots, out template); correction = null; }
             if (text == null || text.Length == 0) { intent.Writing = false; return; }
             Finish(intent, text, template, correction);
         }
@@ -110,6 +114,7 @@ namespace Rts.Chatter
                     if (text != null && memory.IsSimilar(text)) { text = null; reason = "repeats"; }
                     if (text != null)
                     {
+                        intent.Meant = text;
                         text = Styler.Apply(text, intent.By.Persona, ref random, Call(intent.Other), false, out string correction);
                         if (memory.IsRepeat(text, intent.By.Faction, now)) { text = null; reason = "repeats"; }
                         else { Finish(intent, text, null, correction); }

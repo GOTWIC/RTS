@@ -83,6 +83,7 @@ Trust and performance
 - [x] HUD: resources, selection panel, production queue, alerts, player list
 - [x] Main menu: solo, host, join, watch, continue, settings
 - [x] Minimap
+- [x] List of first steps for new players
 - [x] Fog of war
 - [x] Keyboard camera movement, smooth zoom
 - [x] Fire, smoke, beams, trails, wrecks, battle damage on hulls
@@ -101,5 +102,5 @@ Trust and performance
 ## Phase 7: Social (last priority)
 
 - [x] Chat window: all, clan, private
-- [~] AI players that chat like people: small local language model, with prewritten lines as fallback
+- [x] AI players that chat like people: small local language model, with prewritten lines as fallback (220 tests, `Tools/ChatLab/README.md` compares nine models)
 - [x] Clans: create, join, invite, lead; AI players answer

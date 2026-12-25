@@ -43,7 +43,7 @@ if [ "$system" = windows ]; then
     if [ ! -f "$target/llama-windows/llama-server.exe" ]; then
         fetch "$work/llama.zip" "$llama/llama-b13368-bin-win-cpu-x64.zip" "$windows_sum"
         if command -v unzip > /dev/null; then unzip -q "$work/llama.zip" -d "$work/files"
-        else mkdir "$work/files"; tar -xf "$work/llama.zip" -C "$work/files"; fi
+        else mkdir "$work/files"; (cd "$work" && tar -xf llama.zip -C files); fi
         for name in llama-server.exe llama-server-impl.dll llama-common.dll llama.dll mtmd.dll libomp.dll ggml.dll ggml-base.dll 'ggml-cpu-*.dll' LICENSE-LLVM-OpenMP; do
             find "$work/files" -name "$name" -exec cp {} "$target/llama-windows/" \;
         done
@@ -51,7 +51,12 @@ if [ "$system" = windows ]; then
 elif [ ! -f "$target/llama-linux/llama-server" ]; then
     fetch "$work/llama.tar.gz" "$llama/llama-b13368-bin-ubuntu-x64.tar.gz" "$linux_sum"
     mkdir "$work/files"
-    tar -xzf "$work/llama.tar.gz" -C "$work/files"
+    # From inside, because a path like C:/... would look like another computer to tar. Git Bash turns links into copies,
+    # which works only once the files they point to are there, so it may take a few rounds
+    cd "$work"
+    for round in 1 2 3 4; do if tar -xzf llama.tar.gz -C files 2> /dev/null; then break; fi; done
+    test -n "$(find files -name llama-server)"
+    cd - > /dev/null
     find "$work/files" \( -name 'llama-server' -o -name '*.so*' -o -name 'LICENSE*' \) -exec cp -P {} "$target/llama-linux/" \;
 fi
 echo "ready in $target:"; du -sh "$target"/*

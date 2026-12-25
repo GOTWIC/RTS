@@ -60,7 +60,7 @@ namespace Rts.Chatter
             public int Priority;
             /// <summary>Who the line talks about when that is somebody else.</summary>
             public int About;
-            public string Side, Unit, Heard;
+            public string Side, Unit, Target, Heard;
             public float Due, Expires;
             /// <summary>How many lines this exchange between computer players already has.</summary>
             public int Depth;
@@ -70,10 +70,13 @@ namespace Rts.Chatter
             public int Request;
             public float StartedAt, SpeakAt, ModelUntil;
             public string Text, Template, Correction;
+            /// <summary>The text without typing errors, or a model copies them.</summary>
+            public string Meant;
         }
 
         private readonly ServerGame game;
         private readonly World world;
+        private readonly Counters counters;
         private readonly ChatterSettings settings;
         private readonly ModelWorker worker;
         private readonly Dictionary<int, Speaker> speakers = new Dictionary<int, Speaker>();
@@ -104,6 +107,9 @@ namespace Rts.Chatter
         public bool IsModelReady => worker != null && worker.IsReady;
         /// <summary>Speaker, channel, addressee, text and whether the model wrote it. For tools and tests.</summary>
         public event Action<int, ChatChannel, int, string, bool> Said;
+        /// <summary>What the last line with this text was about. For tests.</summary>
+        internal Topic TopicOf(string text) => topics.TryGetValue(text, out Topic topic) ? topic : Topic.None;
+        private readonly Dictionary<string, Topic> topics = new Dictionary<string, Topic>();
         /// <summary>What the model wrote and why it was refused.</summary>
         public event Action<string, string> Refused;
 
@@ -113,6 +119,7 @@ namespace Rts.Chatter
             this.game = game;
             this.settings = settings ?? new ChatterSettings();
             world = game.World;
+            counters = new Counters(world.Data);
             startedAt = world.Time;
             ulong seed = this.settings.Seed != 0 ? this.settings.Seed : world.Config.Seed;
             random = new SimRandom(seed * 31 + 7, 77);
@@ -121,6 +128,14 @@ namespace Rts.Chatter
             joinedLate = world.Time > 20;
             game.ChatReceived += OnChat;
             game.InvitationDeclined += OnInvitationDeclined;
+            // Lines and expressions are prepared on first use. Better now than in the middle of a fight
+            Understanding.AsksIfMachine("zorp blarg");
+            Understanding.Classify("zorp blarg", new[] { "zorp" });
+            Understanding.LooksLikeOrders("zorp");
+            Doubt.IsMatch("zorp");
+            Yes.IsMatch("zorp");
+            ChatFilter.CheckModel("hello there", "Jo", null, PromptBuilder.Secret, out _);
+            ScriptedLines.AnswerTo("");
             FindSpeakers();
             if (!joinedLate) { PlanGreetings(); }
             quietUntil = random.Range(50f, 90f);
@@ -287,6 +302,7 @@ namespace Rts.Chatter
             finally { speaking = false; }
 
             LinesSaid++;
+            topics[intent.Text] = intent.Topic;
             if (fromModel) { LinesFromModel++; }
             s.LastSaid = now;
             if (intent.Channel != ChatChannel.Private) { lastPublic = now; quietUntil = now + random.Range(55f, 120f) / Math.Max(0.4f, settings.Talkativeness); }
@@ -299,7 +315,7 @@ namespace Rts.Chatter
                 relation.LastTopic = intent.Topic;
                 if (intent.Heard != null) { relation.LastAnswered = now; }
                 if (intent.Channel == ChatChannel.Private) { relation.LastPrivate = now; }
-                relation.Remember(true, intent.Channel == ChatChannel.Private, intent.Text);
+                relation.Remember(true, intent.Channel == ChatChannel.Private, intent.Meant ?? intent.Text);
             }
             Said?.Invoke(s.Faction, intent.Channel, intent.To, intent.Text, fromModel);
 

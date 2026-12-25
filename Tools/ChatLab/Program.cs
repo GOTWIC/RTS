@@ -36,6 +36,8 @@ internal static class Program
                 Console.Out.Flush();
                 System.Threading.Thread.Sleep(60000);
                 return 0;
+            case "classify": foreach (string line in args.Skip(1)) { Console.WriteLine($"{Understanding.Classify(line)}: {line}"); } return 0;
+            case "count": Console.WriteLine(ScriptedLines.Count); return 0;
             case "personas":
                 for (int f = 1; f <= 16; f++)
                 {

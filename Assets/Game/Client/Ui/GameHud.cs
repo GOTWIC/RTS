@@ -27,6 +27,7 @@ namespace Rts.Client.Ui
         private AlertStack alerts;
         private ChatPanel chat;
         private PlayerList players;
+        private FirstSteps steps;
         private PauseMenu pause;
         private SettingsWindow settings;
         private HelpWindow help;
@@ -77,6 +78,7 @@ namespace Rts.Client.Ui
             alerts.Dispose();
             chat.Dispose();
             players.Dispose();
+            steps.Dispose();
             clans.Dispose();
             hud.Dispose();
             ui.Destroy();
@@ -107,6 +109,8 @@ namespace Rts.Client.Ui
             alerts = new AlertStack(hud, minimap.AddPing, () => clans.Open());
             players = new PlayerList(hud, faction => chat.Whisper(faction), TogglePlayers);
 
+            steps = new FirstSteps(hud);
+
             notice = Ui.Text("", "notice__text");
             noticeBox = Ui.Box("notice").With(new IconView(Icon.Warning), notice);
             modeText = Ui.Text("", "notice__text");
@@ -122,6 +126,7 @@ namespace Rts.Client.Ui
 
             root.With(
                 top,
+                Ui.Box("side side--left").With(steps),
                 Ui.Box("side side--right").With(players, alerts),
                 Ui.Box("bottom").With(
                     Ui.Box("bottom__left").With(chat, minimap),
@@ -160,6 +165,7 @@ namespace Rts.Client.Ui
             chat.Refresh();
             players.Refresh();
             clans.Refresh();
+            steps.Refresh();
         }
 
         private void RefreshSelection()

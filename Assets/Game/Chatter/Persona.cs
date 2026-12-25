@@ -126,7 +126,7 @@ namespace Rts.Chatter
             KeepsPunctuation = random.NextFloat() < punctuation;
             KeepsApostrophes = random.NextFloat() < apostrophes;
             Abbreviates = SimMath.Clamp(abbreviates + random.Range(-0.2f, 0.2f), 0f, 1f);
-            Typos = typos * random.Range(0.5f, 1.4f);
+            Typos = typos * random.Range(0.3f, 1f);
             Corrects = random.Range(0.2f, 0.7f);
             CharactersPerSecond = random.Range(4.5f, 8.5f);
             Reaction = random.Range(0.8f, 2.2f);

@@ -36,12 +36,18 @@ namespace Rts.Chatter
             @"|my (mom|mum|dad|wife|husband|girlfriend|boyfriend|kids?|boss|teacher|address|phone|email|number)|school|homework|years old|irl|discord|twitch|youtube|instagram|snapchat|whatsapp|telegram" +
             @"|password|credit card)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        // Things from other games, and the helpful tone of an assistant
+        private static readonly Regex Foreign = new Regex(
+            @"\b(fuel|ammo|ammunition|cruisers?|destroyers?|carriers?|battleships?|bombers?|tanks?|soldiers?|infantry|troops|army|loot|gold|wood|tiles|arena|boats?|cards?|dragons?|swords?|castles?|villages?|xp|level up|next round" +
+            @"|let me know|here to help|happy to help|feel free|how can i|assist|remember to|make sure)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
         /// <summary>Promises that the computer player's strategy would not keep.</summary>
         private static readonly Regex Promise = new Regex(
             @"\b(truce|alliance|allies|ally|allied|peace|ceasefire|deal|promise|i (will not|won't|wont) (attack|touch|hit)|team up|join forces|work together|i surrender|i resign|i quit|i give up)\b",
             RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private static readonly Regex Link = new Regex(@"https?:|www\.|\w\.(com|net|org|gg|io|ru|tv|me|xyz|co|de|info)\b|@|\d{4,}|#\w", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex Stretched = new Regex(@"([a-z0-9])\1\1+", RegexOptions.CultureInvariant);
         private static readonly Regex Count = new Regex(@"\d\d|\d\s*(%|x\b|bases?|ships?|units?|fighters?|frigates?|scouts?|turrets?|artiller|conquerors?|metal|energy|minutes?|seconds?|hours?|days?|to\b)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private static HashSet<string> Decode(string text)
@@ -57,7 +63,7 @@ namespace Rts.Chatter
             string lower = text.ToLowerInvariant();
             if (Link.IsMatch(lower)) { return false; }
             // Once as written, once with digits and signs read as letters and with stretched letters shortened
-            return CleanWords(lower) && CleanWords(Unmask(lower));
+            return CleanWords(lower) && CleanWords(Unmask(lower)) && (!Stretched.IsMatch(lower) || CleanWords(Stretched.Replace(Unmask(lower), "$1")) && CleanWords(Stretched.Replace(lower, "$1")));
         }
 
         private static bool CleanWords(string text)
@@ -184,6 +190,7 @@ namespace Rts.Chatter
             if (text.Length > MaxLength) { reason = "too long"; return null; }
             string lower = text.ToLowerInvariant();
             if (Broken.IsMatch(lower)) { reason = "out of role"; return null; }
+            if (Foreign.IsMatch(lower)) { reason = "not this game"; return null; }
             // Somebody who talks to themselves has mixed up who is who
             foreach (string name in Split(speaker)) { if (name.Length > 2 && !Titles.Contains(name) && Array.IndexOf(Split(lower), name) >= 0) { reason = "own name"; return null; } }
             if (Promise.IsMatch(lower)) { reason = "promise"; return null; }

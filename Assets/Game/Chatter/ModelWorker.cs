@@ -62,6 +62,7 @@ namespace Rts.Chatter
             {
                 // Whatever a model does wrong, the match goes on with prewritten lines
                 ready = false;
+                Volatile.Write(ref waiting, 0);
             }
         }
 
