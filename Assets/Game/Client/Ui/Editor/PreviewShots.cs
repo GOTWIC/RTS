@@ -97,6 +97,7 @@ namespace Rts.Client.Ui.Editor
             Shot("menu-solo", () => InMenu(MainMenu.Page.Solo));
             Shot("menu-host", () => InMenu(MainMenu.Page.Host));
             Shot("menu-watch", () => InMenu(MainMenu.Page.Watch));
+            Shot("menu-join", () => InMenu(MainMenu.Page.Join), 60);
             Shot("menu-join-error", () => InMenu(MainMenu.Page.Join, "Could not connect to play.example.net:7777. The host did not answer. Check the address, and that the match is open."));
             Shot("menu-settings", () => InMenu(MainMenu.Page.Settings));
             Shot("menu-credits", () => InMenu(MainMenu.Page.Credits));

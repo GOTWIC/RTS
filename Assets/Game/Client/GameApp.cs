@@ -107,6 +107,7 @@ namespace Rts.Client
             return new HostOptions
             {
                 Port = options.Port,
+                Name = open ? (string.IsNullOrWhiteSpace(options.PlayerName) ? "Commander" : options.PlayerName.Trim()) + "'s match" : null,
                 HumanSlots = humans,
                 Difficulty = options.Difficulty,
                 Session = new ServerGame.Settings { AllowSpectators = options.Spectate, AllowLateJoin = open, MaxConnections = open ? 64 : 2 },

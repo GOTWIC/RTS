@@ -39,6 +39,46 @@ namespace Rts.Net.Tests
         }
 
         [Test]
+        public void ServersOnTheLocalNetworkAreFound()
+        {
+            HostOptions open = Options(17894), second = Options(17895), hidden = Options(17896);
+            open.Name = "Ann's match\n";
+            second.Name = new string('x', 300);
+            using (var a = new ServerHost(open))
+            using (new ServerHost(second))
+            using (new ServerHost(hidden))
+            using (var search = new ServerSearch())
+            {
+                bool Both() { search.Update(); return search.Found.Any(s => s.Port == 17894) && search.Found.Any(s => s.Port == 17895); }
+                Assert.IsTrue(Wait(Both, 8));
+                FoundServer found = search.Found.Single(s => s.Port == 17894);
+                Assert.AreEqual("Ann's match", found.Name);
+                Assert.AreEqual(16, found.Bases);
+                Assert.IsTrue(found.Matches);
+                Assert.AreEqual(40, search.Found.Single(s => s.Port == 17895).Name.Length);
+                Assert.IsFalse(search.Found.Any(s => s.Port == 17896));
+                using (ILink link = new NetworkLink(found.Address, found.Port))
+                {
+                    ClientGame game = Play(link, "Bob", "token-bob-2");
+                    Assert.IsTrue(Wait(() => { search.Update(); return game.IsReady && search.Found.Any(s => s.Port == 17894 && s.Players == 1); }, 8, link));
+                }
+                a.Dispose();
+                Assert.IsTrue(Wait(() => { search.Update(); return search.Found.All(s => s.Port != 17894); }, 10));
+            }
+        }
+
+        [Test]
+        public void BrokenAnswersAreIgnored()
+        {
+            byte[] good = Discovery.Answer(7, new FoundServer { Id = 1, Name = "Test", Port = 5, Slots = 4 });
+            Assert.IsTrue(Discovery.TryReadAnswer(good, good.Length, 7, out _));
+            Assert.IsFalse(Discovery.TryReadAnswer(good, good.Length, 8, out _));
+            for (int length = 0; length < good.Length; length++) { Assert.IsFalse(Discovery.TryReadAnswer(good.Take(length).ToArray(), length, 7, out _)); }
+            for (int length = 0; length < 200; length++) { if (length != Discovery.QuestionSize) { Assert.IsFalse(Discovery.IsQuestion(new byte[length], length, out _)); } }
+            Assert.Less(good.Length, Discovery.QuestionSize);
+        }
+
+        [Test]
         public void LocalAndNetworkPlayersShareAMatch()
         {
             const ushort port = 17893;

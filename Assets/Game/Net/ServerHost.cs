@@ -16,6 +16,8 @@ namespace Rts.Net
         public WorldConfig World = new WorldConfig();
         /// <summary>0 accepts only local players.</summary>
         public ushort Port;
+        /// <summary>What players see when they search the local network. Null stays out of searches.</summary>
+        public string Name;
         /// <summary>Factions 1..HumanSlots wait for people, the others get an AI.</summary>
         public int HumanSlots = 1;
         /// <summary>0 easy to 3 brutal, -1 mixed.</summary>
@@ -61,6 +63,8 @@ namespace Rts.Net
         private readonly HashSet<int> remotes = new HashSet<int>();
         private readonly ServerGame game;
         private readonly KcpServer network;
+        private readonly DiscoveryResponder responder;
+        private readonly FoundServer about;
         private volatile bool stopping, paused;
         private volatile float speed = 1f;
         private int nextLocal = LocalIds;
@@ -104,6 +108,12 @@ namespace Rts.Net
                     (id, code, reason) => this.log($"connection {id}: {code} {reason}"),
                     Kcp.Config());
                 network.Start(options.Port);
+                if (options.Name != null)
+                {
+                    about = new FoundServer { Id = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0), Name = options.Name, Port = options.Port, Slots = options.Session.MaxConnections, Bases = game.World.BaseCount };
+                    try { responder = new DiscoveryResponder(); }
+                    catch (System.Net.Sockets.SocketException e) { this.log("not visible in searches on the local network: " + e.Message); }
+                }
             }
             extension = options.Extension?.Invoke(game);
             thread = new Thread(Run) { Name = "RTS server", IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -137,7 +147,7 @@ namespace Rts.Net
                 log("server stopped: " + e);
                 foreach (LocalLink link in locals.Values) { link.Error = "The match stopped because of an internal error."; link.Closed = true; }
             }
-            finally { network?.Stop(); extension?.Dispose(); }
+            finally { network?.Stop(); responder?.Dispose(); extension?.Dispose(); }
         }
 
         private void Loop()
@@ -206,6 +216,7 @@ namespace Rts.Net
                 game.OnConnected(id);
             }
             network?.TickIncoming();
+            if (responder != null) { about.Players = game.ConnectedPlayers; responder.Update(about); }
             gone.Clear();
             foreach (KeyValuePair<int, LocalLink> pair in locals)
             {

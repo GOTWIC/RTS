@@ -119,17 +119,17 @@ MonoBehaviour:
         - {fileID: 4300000, guid: bcfa8a182037cce46b39c57c087b304f, type: 2}
         Materials:
         - {fileID: 2100000, guid: 7648dd12b2067de45b016685b22e7df1, type: 2}
-      Radius: 13.848606
+      Radius: 13.8570795
       Muzzles:
-      - {x: 0, y: 1.507195, z: 7.9339957}
-      - {x: 0, y: 1.555021, z: 3.533995}
-      - {x: -5.356522, y: 1.1006732, z: 2.6731253}
-      - {x: 5.356522, y: 1.1006732, z: 2.6731253}
+      - {x: 0, y: 1.5082878, z: 7.910529}
+      - {x: 0, y: 1.5561138, z: 3.5105286}
+      - {x: -5.356522, y: 1.101766, z: 2.649659}
+      - {x: 5.356522, y: 1.101766, z: 2.649659}
       Grips: []
       Engines:
-      - {x: -2.4391305, y: -0.07106594, z: -9.5703535}
-      - {x: 2.4391305, y: -0.07106594, z: -9.5703535}
-      - {x: 0, y: -0.07106594, z: -9.689919}
+      - {x: -2.4391305, y: -0.06997314, z: -9.593821}
+      - {x: 2.4391305, y: -0.06997314, z: -9.593821}
+      - {x: 0, y: -0.06997314, z: -9.713386}
   - Designs:
     - Name: Ship_Artillery
       Parts:
@@ -479,7 +479,7 @@ MonoBehaviour:
       Grips: []
       Engines: []
   - Designs:
-    - Name: Station2
+    - Name: Station_T2
       Parts:
       - Name: Body
         Motion: 0
@@ -502,23 +502,17 @@ MonoBehaviour:
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: 7a840f96a20deb9439e5665290acb1e9, type: 2}
-        - {fileID: 4300000, guid: 0864531af1f23f44fbb4f416a42fa464, type: 2}
-        - {fileID: 4300000, guid: 2005ffedec0977b438079cce84865d23, type: 2}
-        - {fileID: 4300000, guid: d0308265edd7cb941a647e91b6764e44, type: 2}
+        - {fileID: 4300000, guid: 0e6a26d577ba6fe4da5a121fc18452a6, type: 2}
+        - {fileID: 4300000, guid: cebe694a8d8b8c245aa2cb89220220b1, type: 2}
+        - {fileID: 4300000, guid: f9cc95ad86ed33748823fd21d295c652, type: 2}
+        - {fileID: 4300000, guid: c41617ce4f246d04f8531751c106bbee, type: 2}
         Materials:
-        - {fileID: 2100000, guid: 49537c887c16e9442930a8d6283882b9, type: 2}
-        - {fileID: 2100000, guid: 60a3ac1327e4b454e856b0f118d16479, type: 2}
-        - {fileID: 2100000, guid: fe07af407601e92458986ae13fa6185e, type: 2}
-        - {fileID: 2100000, guid: 8073fcebf9c4fbd4c83dd84c4c7b4cc4, type: 2}
-        - {fileID: 2100000, guid: e399a10b27ae8ff47979da638a40f1af, type: 2}
-        - {fileID: 2100000, guid: 90e9467862cac0140ab3c0d6f03da0dc, type: 2}
-      Radius: 37.879128
+        - {fileID: 2100000, guid: d65be97549f21214897f1f3818c29844, type: 2}
+      Radius: 33.688755
       Muzzles:
       - {x: 0, y: 0, z: 21.599998}
       Grips: []
-      Engines:
-      - {x: 0, y: 0, z: -23.039999}
+      Engines: []
   - Designs:
     - Name: Station3
       Parts:

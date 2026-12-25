@@ -12,6 +12,7 @@ internal static class Program
 {
     private const string Help = @"RTS dedicated server
   --port 7777          UDP port
+  --name Name          what players see when they search the local network, off to stay hidden
   --save world.save    file to keep the world in (loaded if it exists)
   --seed 1             map seed for a new world
   --bases 150          bases on the map
@@ -40,6 +41,7 @@ internal static class Program
         ushort port = (ushort)Number("port", 7777);
         var host = new HostOptions
         {
+            Name = Text("name", "RTS server") is var called && called == "off" ? null : called,
             Port = port, HumanSlots = humans, Difficulty = Number("difficulty", -1), SavePath = Text("save", null),
             Session = new ServerGame.Settings { MaxConnections = slots },
             World = new WorldConfig

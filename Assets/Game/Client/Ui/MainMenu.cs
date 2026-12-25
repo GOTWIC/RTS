@@ -183,7 +183,12 @@ namespace Rts.Client.Ui
             VisualElement form = Ui.Box("form");
             SettingsView.Row(form, "Address", address);
             SettingsView.Row(form, "Port", port);
-            window.With(Title("Join a match"),
+            window.With(Title("Join a match"), Ui.Text("On this network", "heading"), new ServerList(server =>
+                {
+                    SaveName();
+                    app.Join(server.Address, server.Port, GameSettings.PlayerName);
+                }),
+                Ui.Text("Somewhere else", "heading"),
                 Ui.Text("Ask the host for both. You can also paste them together, as address:port.", "form__about"),
                 form, problem,
                 Ui.Box("form__buttons").With(UiButton.WithText("Join", "button--primary form__start", Go)));
