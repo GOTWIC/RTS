@@ -17,7 +17,14 @@ namespace Rts.Client
         private ServerHost host;
         private MatchView match;
         private string status;
-        private bool connecting;
+
+        // Where to go back to when the connection drops
+        private const int ReconnectAttempts = 12;
+        private const float ReconnectPause = 4f;
+        private string remoteAddress, remoteName;
+        private ushort remotePort;
+        private int attempt;
+        private float reconnectAt;
 
         public MatchView Match => match;
         public ServerHost Host => host;
@@ -162,13 +169,27 @@ namespace Rts.Client
         public void Join(string address, ushort port, string playerName)
         {
             EndMatch();
+            remoteAddress = address;
+            remotePort = port;
+            remoteName = playerName;
             SetStatus($"Connecting to {address}...");
             Open(new NetworkLink(address, port), playerName, false);
         }
 
+        /// <summary>The server keeps the faction of a player who drops out, so coming back is worth trying.</summary>
+        private void Reconnect()
+        {
+            string address = remoteAddress, name = remoteName;
+            ushort port = remotePort;
+            int now = attempt;
+            Join(address, port, name);
+            attempt = now;
+            started = true;
+            SetStatus($"Connection lost. Reconnecting to {address}, attempt {attempt} of {ReconnectAttempts}...");
+        }
+
         private void Open(ILink link, string playerName, bool spectate)
         {
-            connecting = true;
             match = new GameObject("Match").AddComponent<MatchView>();
             match.transform.SetParent(transform, false);
             link.Disconnected += OnDisconnected;
@@ -179,7 +200,8 @@ namespace Rts.Client
 
         private void OnStarted()
         {
-            connecting = false;
+            started = remoteAddress != null;
+            attempt = 0;
             SetStatus(null);
             HideMenu();
             ShowInterface();
@@ -190,11 +212,28 @@ namespace Rts.Client
         private void OnDisconnected()
         {
             string reason = match == null ? null : match.Game.Refused != RefuseReason.None ? Describe(match.Game.Refused) : match.Link.Error;
+            bool again = started && remoteAddress != null && attempt < ReconnectAttempts && (match == null || match.Game.Refused == RefuseReason.None);
+            string address = remoteAddress, name = remoteName;
+            ushort port = remotePort;
+            int next = attempt + 1;
             // Not from inside the callback: the link is still busy with it
-            pending = () => { ShowMenu(); SetStatus(reason); };
+            pending = () =>
+            {
+                ShowMenu();
+                SetStatus(reason);
+                if (!again) { return; }
+                remoteAddress = address;
+                remotePort = port;
+                remoteName = name;
+                started = true;
+                attempt = next;
+                reconnectAt = Time.unscaledTime + (next == 1 ? 0.5f : ReconnectPause);
+                SetStatus($"Connection to {address} lost. Trying again...");
+            };
         }
 
         private Action pending;
+        private bool started;
 
         private static string Describe(RefuseReason reason)
         {
@@ -213,11 +252,15 @@ namespace Rts.Client
             Action action = pending;
             pending = null;
             action?.Invoke();
+            if (reconnectAt > 0f && Time.unscaledTime >= reconnectAt) { reconnectAt = 0f; Reconnect(); }
         }
 
         private void EndMatch()
         {
-            connecting = false;
+            // Whatever the player starts or leaves now, it is not the lost match
+            remoteAddress = null;
+            reconnectAt = 0f;
+            attempt = 0;
             HideInterface();
             if (match != null)
             {
@@ -234,6 +277,7 @@ namespace Rts.Client
         private void ShowMenu()
         {
             EndMatch();
+            started = false;
             SetStatus(null);
             sound.SetMood(MusicMood.Menu);
             OpenMenu();

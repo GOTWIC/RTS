@@ -47,6 +47,9 @@ namespace Rts.Client
             if (app == null) { yield return End(); yield break; }
             yield return new WaitForSecondsRealtime(4f);
             yield return Picture("menu");
+            string[] args = Environment.GetCommandLineArgs();
+            int join = Array.IndexOf(args, "-join");
+            if (join >= 0) { yield return Network(app, ushort.Parse(args[join + 1])); yield return End(); yield break; }
 
             app.StartMatch(new MatchOptions { Spectate = true, Opponents = 8, Bases = 40, Difficulty = 2, Seed = 11 });
             yield return Until(() => app.Match != null && app.Match.Units.Units.Count > 0, 20f, "a watched match starts");
@@ -79,6 +82,28 @@ namespace Rts.Client
             match.Leave();
             yield return Until(() => app.Match == null && app.HasSavedMatch, 10f, "leaving saves the match");
             yield return End();
+        }
+
+        // Tools/nettest.sh stops the server in the middle of this and starts it again
+        private IEnumerator Network(GameApp app, ushort port)
+        {
+            bool Playing() => app.Match != null && app.Match.Game.IsReady && app.Match.Game.Bases.Any(b => b.IsOwnedBy(app.Match.Game.Faction));
+            app.Join("127.0.0.1", port, "Tester");
+            yield return Until(Playing, 20f, "joins a server");
+            if (failed) { yield break; }
+            int faction = app.Match.Game.Faction, ships = Own(app.Match);
+            MatchView first = app.Match;
+            app.Match.Send(Command.Train(app.Match.Game.Bases.First(b => b.IsOwnedBy(faction)).Info.Index, UnitType.Scout));
+            yield return Until(() => Own(app.Match) > ships, 20f, "orders reach the server");
+            yield return Picture("online");
+            yield return Until(() => app.Match != first, 60f, "notices that the server is gone");
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Picture("lost");
+            yield return Until(Playing, 70f, "comes back when the server does");
+            Check(app.Match != null && app.Match.Game.Faction == faction, "gets the same faction back");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Check(app.Match != null && Own(app.Match) > ships, "gets the ships back");
+            yield return Picture("back");
         }
 
         private static int Own(MatchView match) => match.Units.Units.Count(u => u.Owner == match.Game.Faction);
