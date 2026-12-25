@@ -8,7 +8,8 @@ using UnityEngine.UIElements;
 
 namespace Rts.Client.Ui
 {
-    internal enum Relation { Neutral, Own, Ally, Enemy }
+    /// <summary>Other: any player, seen by someone who only watches.</summary>
+    internal enum Relation { Neutral, Own, Ally, Enemy, Other }
 
     /// <summary>What the parts of the HUD share: the match, and small questions about it.</summary>
     internal sealed class HudState
@@ -23,7 +24,29 @@ namespace Rts.Client.Ui
         /// <summary>A short message above the selection panel, for things that went wrong.</summary>
         public Action<string> Notice = _ => { };
 
-        public HudState(IGameContext context) { Context = context; }
+        private readonly Dictionary<int, string> taggedNames = new Dictionary<int, string>();
+
+        public HudState(IGameContext context)
+        {
+            Context = context;
+            Game.ClansChanged += OnNames;
+            Game.PlayersChanged += OnNames;
+        }
+
+        public void Dispose()
+        {
+            Game.ClansChanged -= OnNames;
+            Game.PlayersChanged -= OnNames;
+        }
+
+        /// <summary>Changes whenever a name or a clan may read differently.</summary>
+        public int NamesVersion { get; private set; }
+
+        private void OnNames()
+        {
+            NamesVersion++;
+            taggedNames.Clear();
+        }
 
         public ClientGame Game => Context.Game;
         public GameData Data => Context.Data;
@@ -33,6 +56,7 @@ namespace Rts.Client.Ui
 
         /// <summary>Someone who only watches has no resources and gives no orders.</summary>
         public bool IsPlaying => Faction > 0 && Game.Economy.State != FactionState.Eliminated;
+        public bool IsWatching => Faction == 0;
 
         public float MatchSeconds
         {
@@ -44,7 +68,7 @@ namespace Rts.Client.Ui
         }
 
         public Relation RelationTo(int faction) =>
-            faction == 0 ? Relation.Neutral : faction == Faction ? Relation.Own :
+            faction == 0 ? Relation.Neutral : IsWatching ? Relation.Other : faction == Faction ? Relation.Own :
             Game.AreAllied(faction, Faction) ? Relation.Ally : Relation.Enemy;
 
         public static string Name(Relation relation)
@@ -54,6 +78,7 @@ namespace Rts.Client.Ui
                 case Relation.Own: return "You";
                 case Relation.Ally: return "Ally";
                 case Relation.Enemy: return "Enemy";
+                case Relation.Other: return "Player";
                 default: return "Neutral";
             }
         }
@@ -63,6 +88,16 @@ namespace Rts.Client.Ui
             if (faction == 0) { return "Neutral"; }
             string name = Context.NameOf(faction);
             return string.IsNullOrEmpty(name) ? "Player " + faction : name;
+        }
+
+        /// <summary>The name with the clan's tag before it: "[NW] Ann".</summary>
+        public string TaggedNameOf(int faction)
+        {
+            if (taggedNames.TryGetValue(faction, out string known)) { return known; }
+            ClanInfo clan = Game.ClanOf(faction);
+            string name = clan == null ? NameOf(faction) : "[" + clan.Tag + "] " + NameOf(faction);
+            taggedNames[faction] = name;
+            return name;
         }
 
         public Color ColorOf(int faction) => faction == 0 ? NeutralColor : Context.ColorOf(faction);
@@ -205,7 +240,7 @@ namespace Rts.Client.Ui
 
     /// <summary>
     /// Player colour plus a shape that says which side it is on: a filled square is yours, a circle an ally,
-    /// a diamond an enemy, a ring neutral.
+    /// a diamond an enemy, a ring neutral. Someone who only watches sees a hexagon for every player.
     /// </summary>
     internal sealed class RelationMark : VisualElement
     {
@@ -250,6 +285,16 @@ namespace Rts.Client.Ui
                     float d = r * 1.12f;
                     p.MoveTo(c + new Vector2(0, -d)); p.LineTo(c + new Vector2(d, 0));
                     p.LineTo(c + new Vector2(0, d)); p.LineTo(c + new Vector2(-d, 0));
+                    p.ClosePath();
+                    p.Fill();
+                    break;
+                case Relation.Other:
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float angle = Mathf.PI / 3f * i;
+                        Vector2 corner = c + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * r;
+                        if (i == 0) { p.MoveTo(corner); } else { p.LineTo(corner); }
+                    }
                     p.ClosePath();
                     p.Fill();
                     break;

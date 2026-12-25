@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Rts.Client.Ui
 {
-    internal enum AlertKind { BaseAttacked, BaseLost, BaseThreatened, BaseCaptured, BaseOpen, UnitReady, UpgradeDone, PlayerOut, Alliance }
+    internal enum AlertKind { BaseAttacked, BaseLost, BaseThreatened, BaseCaptured, BaseOpen, UnitReady, UpgradeDone, PlayerOut, Alliance, ClanNews }
 
     internal sealed class Alert
     {
@@ -41,7 +41,7 @@ namespace Rts.Client.Ui
         /// <summary>The last news that has a place on the map, even after it left the screen.</summary>
         public Alert Latest { get; private set; }
 
-        public static float Lifetime(AlertKind kind) => kind == AlertKind.UnitReady ? 5f : kind <= AlertKind.BaseCaptured ? 12f : 8f;
+        public static float Lifetime(AlertKind kind) => kind == AlertKind.UnitReady ? 5f : kind == AlertKind.ClanNews ? 20f : kind <= AlertKind.BaseCaptured ? 12f : 8f;
 
         // Seconds in which a repeat joins the first one
         private static float MergeWindow(AlertKind kind) => kind == AlertKind.BaseAttacked ? 20f : 10f;
@@ -143,7 +143,7 @@ namespace Rts.Client.Ui
                     case AlertKind.UnitReady: return Icons.Of((UnitType)alert.Subject);
                     case AlertKind.UpgradeDone: return Icon.Upgrade;
                     case AlertKind.PlayerOut: return Icon.Skull;
-                    default: return Icon.Players;
+                    default: return Icon.Clan;
                 }
             }
 
@@ -157,6 +157,7 @@ namespace Rts.Client.Ui
                     case AlertKind.BaseCaptured:
                     case AlertKind.UpgradeDone: return "alert--good";
                     case AlertKind.BaseOpen: return "alert--warn";
+                    case AlertKind.ClanNews: return "alert--news";
                     default: return "alert--plain";
                 }
             }
@@ -166,11 +167,14 @@ namespace Rts.Client.Ui
         private readonly AlertQueue queue = new AlertQueue();
         private readonly Action<Vector3, Color> ping;
         private readonly Card[] cards = new Card[AlertQueue.Capacity];
+        private readonly Action openClans;
+        private readonly HashSet<int> known = new HashSet<int>(), waiting = new HashSet<int>();
         private int shown = -1;
 
-        public AlertStack(HudState hud, Action<Vector3, Color> ping)
+        public AlertStack(HudState hud, Action<Vector3, Color> ping, Action openClans)
         {
             this.hud = hud;
+            this.openClans = openClans;
             this.ping = ping;
             pickingMode = PickingMode.Ignore;
             this.AddClasses("alerts");
@@ -185,14 +189,47 @@ namespace Rts.Client.Ui
                     if (alert == null) { return; }
                     t.Title = alert.Title;
                     t.Key = alert == queue.Latest ? "Space" : null;
-                    t.Body = alert.HasPlace ? "Click to go there. Right-click to dismiss." : "Right-click to dismiss.";
+                    t.Body = alert.HasPlace ? "Click to go there. Right-click to dismiss." : alert.Kind == AlertKind.ClanNews ? "Click to answer. Right-click to dismiss." : "Right-click to dismiss.";
                 });
                 Add(card);
             }
             hud.Game.EventArrived += OnEvent;
+            hud.Game.ClansChanged += OnClans;
+            OnClans();
         }
 
-        public void Dispose() => hud.Game.EventArrived -= OnEvent;
+        public void Dispose()
+        {
+            hud.Game.EventArrived -= OnEvent;
+            hud.Game.ClansChanged -= OnClans;
+        }
+
+        // Every invitation and every request is news once
+        private void OnClans()
+        {
+            if (hud.IsWatching) { return; }
+            waiting.Clear();
+            ClanInfo mine = hud.Game.MyClan;
+            if (mine == null)
+            {
+                foreach (ClanInfo clan in hud.Game.Clans.Values)
+                {
+                    if (!clan.InvitedMe) { continue; }
+                    waiting.Add(-clan.Id);
+                    if (!known.Contains(-clan.Id)) { Add(AlertKind.ClanNews, -clan.Id, clan.Name + " invites you to join"); }
+                }
+            }
+            else
+            {
+                foreach (int faction in mine.Requests)
+                {
+                    waiting.Add(faction);
+                    if (!known.Contains(faction)) { Add(AlertKind.ClanNews, faction, hud.NameOf(faction) + " asks to join your clan"); }
+                }
+            }
+            known.Clear();
+            known.UnionWith(waiting);
+        }
 
         private Alert Find(int id)
         {
@@ -205,6 +242,7 @@ namespace Rts.Client.Ui
             Alert alert = Find(id);
             if (alert == null) { return; }
             if (!right && alert.HasPlace) { hud.LookAt(alert.Place); }
+            if (!right && alert.Kind == AlertKind.ClanNews) { openClans(); }
             if (right || !alert.HasPlace) { queue.Dismiss(id); }
         }
 
@@ -225,7 +263,7 @@ namespace Rts.Client.Ui
             }
         }
 
-        private void Add(AlertKind kind, int subject, string title, Vector3? place = null)
+        internal void Add(AlertKind kind, int subject, string title, Vector3? place = null)
         {
             bool isNew = queue.Add(kind, subject, title, Time.unscaledTime, place);
             if (isNew && place != null && kind <= AlertKind.BaseOpen)
@@ -237,7 +275,16 @@ namespace Rts.Client.Ui
         private void OnEvent(SimEvent e)
         {
             int me = hud.Faction;
-            if (me == 0) { return; }
+            if (me == 0)
+            {
+                // Someone who watches only hears about the big moves
+                if (e.Type == SimEventType.BaseCaptured && e.OtherFaction > 0)
+                {
+                    Add(AlertKind.BaseCaptured, e.Source.Index, hud.NameOf(e.Faction) + " took " + Words.BaseName(e.Source.Index) + " from " + hud.NameOf(e.OtherFaction), HudState.ToWorld(e.Position));
+                }
+                else if (e.Type == SimEventType.FactionEliminated) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left the match" : " is out")); }
+                return;
+            }
             switch (e.Type)
             {
                 case SimEventType.Hit:
@@ -283,7 +330,7 @@ namespace Rts.Client.Ui
                     if (e.Faction != me) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left the match" : " is out")); }
                     break;
                 case SimEventType.AllianceChanged:
-                    if (e.Faction == me) { Add(AlertKind.Alliance, 0, e.Item == 0 ? "You left your alliance" : "You joined an alliance"); }
+                    if (e.Faction == me) { Add(AlertKind.Alliance, 0, e.Item == 0 ? "You are no longer in a clan" : "You are in a clan now"); }
                     break;
                 case SimEventType.OrderRejected:
                     string why = Words.Rejection(e.Reason);

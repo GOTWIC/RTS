@@ -21,7 +21,7 @@ namespace Rts.Client.Ui
         Damage, Range, Speed, Armour, Vision, Repair, Target,
         // Interface
         Menu, Players, Chat, Close, Warning, Check, Info, ChevronRight, ChevronDown, ChevronLeft, Plus, Minus,
-        Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help
+        Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help, Clan
     }
 
     /// <summary>
@@ -99,6 +99,7 @@ namespace Rts.Client.Ui
 
                 case Icon.Menu: return "s:M3.6 6 H20.4 M3.6 12 H20.4 M3.6 18 H20.4";
                 case Icon.Players: return "f:O 9 8 3.6|f:M2 20.4 C2 15.8 5 13.4 9 13.4 C13 13.4 16 15.8 16 20.4 Z|f.55:O 16.8 8.6 2.9|f.55:M17.8 20.4 H22.2 C22.2 16.4 20.2 13.6 16.4 13.4 C17.6 15 17.9 17.4 17.8 20.4 Z";
+                case Icon.Clan: return "f:M5 2.4 H19 V21.6 L12 17 L5 21.6 Z M12 5.6 L8 9.4 V12.6 L12 8.8 L16 12.6 V9.4 Z";
                 case Icon.Chat: return "s:M3 4.4 H21 V16.4 H11.6 L6.6 20.6 V16.4 H3 Z|s.6:M7 8.6 H17 M7 12.2 H13.6";
                 case Icon.Close: return "s:M5.4 5.4 L18.6 18.6 M18.6 5.4 L5.4 18.6";
                 case Icon.Warning: return "s:M12 3 L22 20.4 H2 Z|s:M12 9.4 V14.2|f:O 12 17.2 1.1";

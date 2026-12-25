@@ -164,7 +164,10 @@ namespace Rts.Client.Ui
             Rect at = root.WorldToLocal(owner.worldBound), size = box.layout, screen = root.contentRect;
             if (float.IsNaN(size.width) || size.width <= 0f) { return; }
             float x = Mathf.Clamp(at.center.x - size.width * 0.5f, Margin, Mathf.Max(Margin, screen.width - size.width - Margin));
-            float y = at.yMin - Gap - size.height;
+            // A panel full of buttons stays readable: its tooltips go above all of it
+            float top = at.yMin;
+            for (VisualElement e = owner; e != null; e = e.parent) { if (e.ClassListContains("tipabove")) { top = root.WorldToLocal(e.worldBound).yMin; break; } }
+            float y = top - Gap - size.height;
             if (y < Margin) { y = at.yMax + Gap; }
             y = Mathf.Clamp(y, Margin, Mathf.Max(Margin, screen.height - size.height - Margin));
             box.style.left = Mathf.Round(x);

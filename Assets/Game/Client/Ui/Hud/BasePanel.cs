@@ -133,6 +133,10 @@ namespace Rts.Client.Ui
         private readonly Label title, owner, relation, tier, income, status, statusNumber, building, remaining, hint;
         private readonly RelationMark mark = new RelationMark();
         private readonly VisualElement pips, statusRow, production, facts;
+        private readonly VisualElement productionLine = Ui.Box("divider");
+        private readonly VisualElement whileBusy = Ui.Box("production__facts");
+        private readonly Label allDone = Ui.Text("", "number"), meeting = Ui.Text("");
+        private int shownAllDone = -1, shownMeeting = -1;
         private readonly Bar statusBar = new Bar("base__bar");
         private readonly UiButton cancelUpgrade;
         private readonly TurretSlot[] slots = new TurretSlot[World.TurretSlots];
@@ -140,7 +144,7 @@ namespace Rts.Client.Ui
         private readonly Core core = new Core();
         private readonly VisualElement ring;
         private readonly TurretPicker picker;
-        private int shownBase = -1, shownTier = -1, shownStatus = -1, shownPercent = -1, shownSeconds = -1, shownOwner = -1;
+        private int shownBase = -1, shownTier = -1, shownStatus = -1, shownPercent = -1, shownSeconds = -1, shownOwner = -1, shownNames = -1;
         private BaseView view;
 
         public BasePanel(HudState hud, VisualElement overlay)
@@ -191,11 +195,14 @@ namespace Rts.Client.Ui
             }
             production = Ui.Box("production").With(
                 Ui.Text("Production", "heading"), row,
-                Ui.Box("production__now").With(building, hint, Ui.Box("grow"), remaining));
+                Ui.Box("production__now").With(building, hint, Ui.Box("grow"), remaining),
+                whileBusy.With(
+                    Ui.Box("production__fact").With(Ui.Text("Queue finished in"), allDone),
+                    Ui.Box("production__fact").With(Ui.Text("New ships"), meeting)));
 
             this.With(
                 Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, relation), facts, Ui.Box("grow"), statusRow),
-                Ui.Box("divider"), ring, Ui.Box("divider"), production);
+                Ui.Box("divider"), ring, productionLine, production);
 
             picker = new TurretPicker(hud);
             overlay.Add(picker);
@@ -229,6 +236,8 @@ namespace Rts.Client.Ui
                 if (own && view.Turrets[picker.Slot].State == TurretState.Empty) { picker.Refresh(); } else { picker.Close(); }
             }
             production.Show(own);
+            productionLine.Show(own);
+            parent.EnableInClassList("selection--compact", !own);
             EnableInClassList("base--foreign", !own);
             if (own) { ShowQueue(info); }
         }
@@ -238,12 +247,13 @@ namespace Rts.Client.Ui
             int key = info.IsExplored ? info.Owner : -2;
             Relation side = info.IsExplored ? hud.RelationTo(info.Owner) : Relation.Neutral;
             key = key * 8 + (int)side;
-            if (key == shownOwner) { return; }
+            if (key == shownOwner && shownNames == hud.NamesVersion) { return; }
             shownOwner = key;
+            shownNames = hud.NamesVersion;
             mark.Set(side, info.IsExplored ? hud.ColorOf(info.Owner) : HudState.NeutralColor);
-            owner.text = !info.IsExplored ? "Unknown" : side == Relation.Neutral ? "No owner" : hud.NameOf(info.Owner);
+            owner.text = !info.IsExplored ? "Unknown" : side == Relation.Neutral ? "No owner" : hud.TaggedNameOf(info.Owner);
             relation.text = HudState.Name(side);
-            relation.Show(info.IsExplored);
+            relation.Show(info.IsExplored && side != Relation.Other && side != Relation.Neutral);
             relation.EnableInClassList("tag--own", side == Relation.Own);
             relation.EnableInClassList("tag--ally", side == Relation.Ally);
             relation.EnableInClassList("tag--enemy", side == Relation.Enemy);
@@ -270,7 +280,8 @@ namespace Rts.Client.Ui
             else if (!info.IsVisible) { state = 2; }
             else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = info.CaptureProgress; }
             else if (info.IsUpgrading) { state = 5; progress = info.UpgradeProgress; }
-            else if (info.IsConquerable) { state = own || hud.RelationTo(info.Owner) == Relation.Ally ? 6 : 7; }
+            else if (info.IsConquerable) { state = own || hud.RelationTo(info.Owner) == Relation.Ally ? 6 : hud.IsWatching ? 9 : 7; }
+            else if (!hud.IsWatching && (info.Owner == 0 || hud.RelationTo(info.Owner) == Relation.Enemy)) { state = 8; }
             else { state = 0; }
 
             int key = state * 1000 + info.CapturingFaction;
@@ -287,6 +298,8 @@ namespace Rts.Client.Ui
                     case 5: status.text = "Upgrading to tier " + (info.Tier + 1); break;
                     case 6: status.text = "No turrets left. Any conqueror can take it."; break;
                     case 7: status.text = "No turrets left. Send a conqueror."; break;
+                    case 8: status.text = "Destroy the turrets, then send a conqueror."; break;
+                    case 9: status.text = "No turrets left"; break;
                     default: status.text = ""; break;
                 }
                 bool bar = state >= 3 && state <= 5;
@@ -318,11 +331,24 @@ namespace Rts.Client.Ui
                 }
             }
             bool busy = info.QueueLength > 0;
+            float work = 0f;
+            for (int i = 0; i < info.QueueLength && i < queue.Length; i++) { work += hud.Data.Units[(int)view.Queue[i]].BuildTime * (i == 0 ? 1f - info.ProductionProgress : 1f); }
+            int total = Mathf.CeilToInt(work / hud.TierOf(view).BuildSpeed);
+            if (total != shownAllDone)
+            {
+                shownAllDone = total;
+                hud.Text.Clear();
+                if (total > 0) { hud.Text.AddClock(total); } else { hud.Text.Add('-'); }
+                hud.Text.To(allDone);
+            }
+            int rally = info.HasRally ? 1 : 0;
+            if (rally != shownMeeting) { shownMeeting = rally; meeting.text = rally == 1 ? "Go to the rally point" : "Wait at the base"; }
             queue[0].Progress.Show(busy);
             queue[0].Progress.Value = busy ? info.ProductionProgress : 0f;
             building.Show(busy);
             remaining.Show(busy);
             hint.Show(!busy);
+            whileBusy.Show(busy);
             if (!busy) { shownSeconds = -1; return; }
             UnitDef unit = hud.Data.Units[(int)view.Queue[0]];
             int seconds = Mathf.CeilToInt(unit.BuildTime / hud.TierOf(view).BuildSpeed * (1f - info.ProductionProgress));
@@ -331,6 +357,8 @@ namespace Rts.Client.Ui
             shownSeconds = seconds;
             hud.Text.Clear().Add(seconds).Add(" s left").To(remaining);
         }
+
+        internal void PressSlot(int slot) => ClickSlot(slot, new UiClick(false, false, 1));
 
         private void ClickSlot(int slot, UiClick click)
         {
@@ -479,7 +507,9 @@ namespace Rts.Client.Ui
             if (anchor == null || parent == null || !this.IsShown()) { return; }
             Rect at = parent.WorldToLocal(anchor.worldBound), screen = parent.contentRect;
             style.left = Mathf.Round(Mathf.Clamp(at.center.x - layout.width * 0.5f, 8f, Mathf.Max(8f, screen.width - layout.width - 8f)));
-            style.top = Mathf.Round(Mathf.Max(8f, at.yMin - layout.height - 10f));
+            // Above the whole panel, so the other slots and the queue stay in sight
+            VisualElement panel = anchor.FirstOfType<BasePanel>()?.parent ?? anchor;
+            style.top = Mathf.Round(Mathf.Max(8f, parent.WorldToLocal(panel.worldBound).yMin - layout.height - 6f));
         }
     }
 

@@ -257,6 +257,18 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void RepairersSpreadOverSeveralPatients()
+        {
+            World world = TestWorld.Create();
+            EntityId[] hurt = world.SpawnBlock(UnitType.Frigate, 1, 9, new Vec2(0f, 0f), 14f);
+            world.SpawnBlock(UnitType.Support, 1, 9, new Vec2(0f, 50f), 12f);
+            foreach (EntityId id in hurt) { world.SetUnitHp(id, 100f); }
+            var treated = new HashSet<EntityId>();
+            foreach (SimEvent e in world.Record(2f)) { if (e.Type == SimEventType.Repairing) { treated.Add(e.Target); } }
+            Assert.GreaterOrEqual(treated.Count, 4);
+        }
+
+        [Test]
         public void RepairsAreReportedWhileTheyLast()
         {
             World world = TestWorld.Create();

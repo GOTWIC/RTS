@@ -353,7 +353,16 @@ namespace Rts.Sim
             return stats.CanRepair ? AcquireRepair(i, range) : EntityId.None;
         }
 
-        // Most damaged ally in range. Turrets count too, but units come first.
+        // Each repairer has its own taste, so that a group spreads over several patients instead of all
+        // treating the same one. Always the same for a pair, so nobody changes its mind for no reason.
+        private static float RepairTaste(int self, int other)
+        {
+            uint h = (uint)self * 2654435761u ^ (uint)other * 2246822519u;
+            h = (h ^ h >> 15) * 3266489917u;
+            return 0.4f + 0.6f * ((h ^ h >> 13) & 1023) / 1023f;
+        }
+
+        // A badly damaged ally in range. Turrets count too, but units come first.
         private EntityId AcquireRepair(int self, float range)
         {
             int faction = _uFaction[self];
@@ -365,7 +374,7 @@ namespace Rts.Sim
             {
                 int j = _scratch[k];
                 if (j == self || !AreAllied(faction, _uFaction[j])) continue;
-                float score = 1f - _uHp[j] / _unitStats[_uType[j]].MaxHp;
+                float score = (1f - _uHp[j] / _unitStats[_uType[j]].MaxHp) * RepairTaste(self, j);
                 if (score <= best) continue;
                 best = score;
                 bestId = _units.IdOf(j);
@@ -382,7 +391,7 @@ namespace Rts.Sim
                     if (_tState[t] != (byte)TurretState.Active || _tHp[t] <= 0f) continue;
                     float reach = range + _data.TurretRadius;
                     if (Vec2.DistanceSquared(_tPos[t], center) > reach * reach) continue;
-                    float score = 1f - _tHp[t] / _turretStats[_tType[t]].MaxHp;
+                    float score = (1f - _tHp[t] / _turretStats[_tType[t]].MaxHp) * RepairTaste(self, t);
                     if (score <= best) continue;
                     best = score;
                     bestId = TurretId(t);

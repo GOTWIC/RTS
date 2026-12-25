@@ -5,17 +5,14 @@ using UnityEngine.UIElements;
 
 namespace Rts.Client.Ui
 {
-    /// <summary>
-    /// Picture of a ship. Uses Resources/Ui/Portraits/&lt;name&gt; when it exists (menu RTS/Interface/Render portraits),
-    /// otherwise the icon on a drafting grid.
-    /// </summary>
+    /// <summary>Picture of a ship, in its owner's colours and with its damage. Falls back to the icon on a drafting grid.</summary>
     internal sealed class Portrait : VisualElement
     {
-        private static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
-
+        private readonly PortraitStudio studio = new PortraitStudio();
         private readonly IconView icon;
         private readonly VisualElement picture;
-        private string shown;
+        private int shown = -1, retakes;
+        private float nextTake;
 
         public Portrait(string classes = null)
         {
@@ -25,16 +22,23 @@ namespace Rts.Client.Ui
             icon = new IconView(Icon.None, "portrait__icon");
             this.With(picture, icon);
             generateVisualContent += DrawGrid;
+            RegisterCallback<DetachFromPanelEvent>(_ => { studio.Dispose(); shown = -1; });
         }
 
-        public void Set(string name, Icon fallback, Color color)
+        public void Set(int type, int owner, Color color, float hull)
         {
+            // Damage shows in steps, so the picture isn't taken again for every hit
+            int damage = Mathf.CeilToInt((1f - hull) * 6f), key = (type * 1000 + owner) * 8 + damage;
+            if (key != shown) { retakes = 3; nextTake = 0f; }
+            // Meshes and textures that were never drawn arrive a few frames late, so a new picture is taken again
+            if (retakes == 0 || Time.unscaledTime < nextTake) { return; }
+            retakes--;
+            nextTake = Time.unscaledTime + 0.15f;
+            shown = key;
+            bool taken = studio.Take(type, owner, color, damage / 6f);
+            picture.style.backgroundImage = taken ? new StyleBackground(Background.FromRenderTexture(studio.Picture)) : new StyleBackground(StyleKeyword.None);
+            icon.Icon = taken ? Icon.None : Icons.Of((UnitType)type);
             icon.Tint = Color.Lerp(HudState.Readable(color), Color.white, 0.35f);
-            if (shown == name) { return; }
-            shown = name;
-            if (!pictures.TryGetValue(name, out Texture2D texture)) { pictures[name] = texture = Resources.Load<Texture2D>("Ui/Portraits/" + name); }
-            picture.style.backgroundImage = texture != null ? new StyleBackground(texture) : new StyleBackground(StyleKeyword.None);
-            icon.Icon = texture != null ? Icon.None : fallback;
             MarkDirtyRepaint();
         }
 
@@ -64,17 +68,17 @@ namespace Rts.Client.Ui
         private sealed class Stat : VisualElement
         {
             public readonly Label Value;
-            private readonly Label name;
+            private readonly Label caption;
 
             public Stat(Icon icon, string title)
             {
                 AddToClassList("fact");
-                name = Ui.Text(title, "fact__name");
+                caption = Ui.Text(title, "fact__name");
                 Value = Ui.Text("", "fact__value number");
-                this.With(new IconView(icon), name, Value);
+                this.With(new IconView(icon), caption, Value);
             }
 
-            public string Name { set { if (name.text != value) { name.text = value; } } }
+            public string Name { set { if (caption.text != value) { caption.text = value; } } }
         }
 
         private readonly HudState hud;
@@ -131,7 +135,7 @@ namespace Rts.Client.Ui
             if (!hud.Context.Units.TryGet(id, out UnitView unit) || unit.Type >= hud.Data.Units.Length) { return; }
             if (unit.Type != shownType) { shownType = unit.Type; ShowType(); }
             mark.Set(hud.RelationTo(unit.Owner), hud.ColorOf(unit.Owner));
-            portrait.Set(((UnitType)unit.Type).ToString(), Icons.Of((UnitType)unit.Type), hud.ColorOf(unit.Owner));
+            portrait.Set(unit.Type, unit.Owner, hud.ColorOf(unit.Owner), unit.Hp);
 
             int hp = Mathf.CeilToInt(unit.Hp * Unit.MaxHp);
             if (hp != shownHp)
@@ -261,7 +265,7 @@ namespace Rts.Client.Ui
                 if (columns == 0) { return; }
                 Painter2D p = context.painter2D;
                 Rect r = contentRect;
-                float pitch = Mathf.Min(8f, r.width / columns), width = Mathf.Max(1f, pitch - (pitch > 3f ? 1.5f : 0.75f));
+                float pitch = Mathf.Min(14f, r.width / columns), width = Mathf.Max(1f, pitch - (pitch > 3f ? 1.5f : 0.75f));
                 for (int i = 0; i < columns; i++)
                 {
                     float value = values[i * values.Count / columns], x = i * pitch, top = r.height * (1f - value);
@@ -377,8 +381,8 @@ namespace Rts.Client.Ui
                 int best = 0;
                 for (int i = 1; i < orderCount.Length; i++) { if (orderCount[i] > orderCount[best]) { best = i; } }
                 if (orderCount[best] == 0) { break; }
-                if (shown > 0) { text.Add("   "); }
-                text.Add(Words.Name((OrderType)best)).Add(' ').Add(orderCount[best]);
+                if (shown > 0) { text.Add(", "); }
+                text.Add(orderCount[best]).Add(' ').Add(Words.Doing((OrderType)best));
                 orderCount[best] = 0;
             }
             text.To(orders);

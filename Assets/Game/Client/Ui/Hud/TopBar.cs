@@ -52,12 +52,13 @@ namespace Rts.Client.Ui
         private readonly VisualElement populationBox, connectionBox, resources;
         private readonly IconView connectionIcon;
         private readonly UiButton players;
-        private int shownSeconds = -1, shownPopulation = -1, shownCap = -1, shownQueued = -1, shownBases = -1, shownLink = -1;
+        private readonly Label clanBadge;
+        private int shownSeconds = -1, shownPopulation = -1, shownCap = -1, shownQueued = -1, shownBases = -1, shownLink = -1, shownWaiting = -1;
         private int frames;
         private uint lastTick;
         private float lastArrival;
 
-        public TopBar(HudState hud, Action openMenu, Action openHelp, Action togglePlayers)
+        public TopBar(HudState hud, Action openMenu, Action openHelp, Action togglePlayers, Action toggleClans)
         {
             this.hud = hud;
             this.AddClasses("topbar");
@@ -89,13 +90,23 @@ namespace Rts.Client.Ui
 
             players = UiButton.WithIcon(Icon.Players, "topbar__button", togglePlayers);
             players.Tip("Players", "Show or hide the player list.");
+            UiButton clans = UiButton.WithIcon(Icon.Clan, "topbar__button", toggleClans);
+            clans.Tip(t =>
+            {
+                t.Title = "Clans";
+                t.Key = "L";
+                t.Body = shownWaiting <= 0 ? "Create, join or lead a clan." : hud.Game.MyClan == null ? "A clan invites you." : "Someone asks to join your clan.";
+            });
+            clanBadge = Ui.Text("", "badge number");
+            clans.Add(clanBadge);
+            clanBadge.Show(false);
             UiButton help = UiButton.WithIcon(Icon.Help, "topbar__button", openHelp);
             help.Tip("Controls", null, "F1");
             UiButton menu = UiButton.WithIcon(Icon.Menu, "topbar__button", openMenu);
             menu.Tip("Menu", null, "Esc");
 
             resources = Ui.Box("topbar__side").With(metal, energy, populationBox, basesBox);
-            this.With(resources, middle, Ui.Box("topbar__side topbar__side--right").With(connectionBox, players, help, menu));
+            this.With(resources, middle, Ui.Box("topbar__side topbar__side--right").With(connectionBox, players, clans, help, menu));
         }
 
         public bool PlayersOpen { set => players.On = value; }
@@ -125,6 +136,13 @@ namespace Rts.Client.Ui
                 if (shownSeconds < 0) { mode.text = hud.Faction > 0 ? Words.Name(hud.Game.Mode) : "Watching"; }
                 shownSeconds = seconds;
                 text.Clear().AddClock(seconds).To(clock);
+            }
+            int waiting = ClanNews.Waiting(hud.Game);
+            if (waiting != shownWaiting)
+            {
+                shownWaiting = waiting;
+                clanBadge.Show(waiting > 0);
+                text.Clear().Add(waiting).To(clanBadge);
             }
             RefreshConnection();
         }

@@ -31,6 +31,7 @@ namespace Rts.Client.Ui
         private SettingsWindow settings;
         private HelpWindow help;
         private ResultScreen result;
+        private ClanWindow clans;
         private Label notice, modeText;
         private VisualElement noticeBox, modeBox;
         private float nextSlow, noticeUntil;
@@ -47,7 +48,7 @@ namespace Rts.Client.Ui
         public bool IsTyping => ui != null && (chat.IsTyping || AnyOverlayOpen);
 
         internal UiRoot Root => ui;
-        private bool AnyOverlayOpen => pause.IsOpen || settings.IsOpen || help.IsOpen || result.IsOpen;
+        private bool AnyOverlayOpen => pause.IsOpen || settings.IsOpen || help.IsOpen || result.IsOpen || clans.IsOpen;
 
         /// <summary>The game must be ready (welcome received), because the layout depends on the match.</summary>
         public void Show(IGameContext context)
@@ -76,6 +77,8 @@ namespace Rts.Client.Ui
             alerts.Dispose();
             chat.Dispose();
             players.Dispose();
+            clans.Dispose();
+            hud.Dispose();
             ui.Destroy();
             ui = null;
             hud = null;
@@ -92,7 +95,7 @@ namespace Rts.Client.Ui
             // Below the panels, so menus that open from them can overlap everything else
             VisualElement popups = Ui.Box("popups");
 
-            top = new TopBar(hud, OpenPause, () => help.Open(), TogglePlayers);
+            top = new TopBar(hud, OpenPause, () => help.Open(), TogglePlayers, ToggleClans);
             minimap = new Minimap(hud);
             chat = new ChatPanel(hud);
             groups = new GroupTabs(hud);
@@ -101,7 +104,7 @@ namespace Rts.Client.Ui
             basePanel = new BasePanel(hud, popups);
             selection = Ui.Panel("selection").With(unitCard, fleet, basePanel);
             commands = new CommandCard(hud);
-            alerts = new AlertStack(hud, minimap.AddPing);
+            alerts = new AlertStack(hud, minimap.AddPing, () => clans.Open());
             players = new PlayerList(hud, faction => chat.Whisper(faction), TogglePlayers);
 
             notice = Ui.Text("", "notice__text");
@@ -114,6 +117,7 @@ namespace Rts.Client.Ui
             pause = new PauseMenu(hud, ClosePause, () => settings.Open(), () => help.Open());
             settings = new SettingsWindow(() => settings.Close());
             help = new HelpWindow(() => help.Close());
+            clans = new ClanWindow(hud, () => clans.Close());
             result = new ResultScreen(hud, () => result.Close());
 
             root.With(
@@ -123,7 +127,9 @@ namespace Rts.Client.Ui
                     Ui.Box("bottom__left").With(chat, minimap),
                     Ui.Box("bottom__middle").With(modeBox, noticeBox, groups, selection),
                     Ui.Box("bottom__right").With(commands)),
-                popups, result, pause, settings, help);
+                popups, clans, result, pause, settings, help);
+            // Those who only watch want to see how everyone is doing
+            if (hud.IsWatching) { TogglePlayers(); }
         }
 
         private void Update()
@@ -153,6 +159,7 @@ namespace Rts.Client.Ui
             alerts.Refresh();
             chat.Refresh();
             players.Refresh();
+            clans.Refresh();
         }
 
         private void RefreshSelection()
@@ -160,6 +167,7 @@ namespace Rts.Client.Ui
             Selection s = hud.Selection;
             bool one = s.BaseIndex < 0 && s.Units.Count == 1, many = s.Units.Count > 1, station = s.BaseIndex >= 0 && s.BaseIndex < hud.Bases.Length;
             selection.style.visibility = one || many || station ? Visibility.Visible : Visibility.Hidden;
+            if (!station) { selection.RemoveFromClassList("selection--compact"); }
             unitCard.Show(one);
             fleet.Show(many);
             basePanel.Show(station);
@@ -187,6 +195,7 @@ namespace Rts.Client.Ui
         private void ShowNotice(string text)
         {
             notice.text = text;
+            noticeBox.EnableInClassList("notice--raised", basePanel.PickerOpen);
             noticeBox.Show(true);
             noticeUntil = Time.unscaledTime + 2.6f;
         }
@@ -200,6 +209,7 @@ namespace Rts.Client.Ui
             if (keys.escapeKey.wasPressedThisFrame) { Back(); return; }
             if (chat.IsTyping) { return; }
             if (keys.f1Key.wasPressedThisFrame) { if (help.IsOpen) { help.Close(); } else { help.Open(); } return; }
+            if (keys.lKey.wasPressedThisFrame && !clans.IsWriting && (clans.IsOpen || !AnyOverlayOpen)) { ToggleClans(); return; }
             if (AnyOverlayOpen) { return; }
             if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) { chat.Open(); return; }
             if (keys.tabKey.wasPressedThisFrame && !keys.altKey.isPressed) { TogglePlayers(); }
@@ -214,6 +224,7 @@ namespace Rts.Client.Ui
             else if (help.IsOpen) { help.Close(); }
             else if (settings.IsOpen) { settings.Close(); }
             else if (pause.IsOpen) { if (!pause.Back()) { ClosePause(); } }
+            else if (clans.IsOpen) { clans.Close(); }
             else if (result.IsOpen) { result.Close(); }
             else if (hud.Context.PendingOrder != OrderMode.Default) { hud.Context.PendingOrder = OrderMode.Default; }
             else if (basePanel.PickerOpen) { basePanel.ClosePicker(); }
@@ -233,6 +244,11 @@ namespace Rts.Client.Ui
             if (pausedByMenu) { hud.Context.Paused = false; pausedByMenu = false; }
         }
 
+        private void ToggleClans()
+        {
+            if (clans.IsOpen) { clans.Close(); } else { clans.Open(); }
+        }
+
         private void TogglePlayers()
         {
             players.SetOpen(!players.IsOpen);
@@ -246,6 +262,7 @@ namespace Rts.Client.Ui
                 int me = hud.Faction;
                 bool won = me > 0 && (e.Faction == me || (e.Faction > 0 && hud.Game.AreAllied(e.Faction, me)));
                 ClosePause();
+                clans.Close();
                 result.Open(me == 0 ? MatchResult.Over : e.Faction == 0 ? MatchResult.Draw : won ? MatchResult.Victory : MatchResult.Defeat, e.Faction);
             }
             else if (e.Type == SimEventType.FactionEliminated && e.Faction == hud.Faction && hud.Faction > 0 && !sawDefeat)
@@ -258,9 +275,13 @@ namespace Rts.Client.Ui
         // Previews and tests -------------------------------------------------------------------
 
         internal ChatPanel Chat => chat;
+        internal AlertStack AlertCards => alerts;
         internal PauseMenu PauseScreen => pause;
         internal SettingsWindow SettingsScreen => settings;
         internal HelpWindow HelpScreen => help;
+        internal ClanWindow ClanScreen => clans;
+        internal void PressSlot(int slot) => basePanel.PressSlot(slot);
+        internal void End(int winner, MatchResult how) => result.Open(how, winner);
         internal void PressMenu() => OpenPause();
         internal void PressPlayers() => TogglePlayers();
     }

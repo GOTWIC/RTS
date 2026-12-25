@@ -7,7 +7,7 @@ namespace Rts.Client.Ui
     /// <summary>Every option of <see cref="GameSettings"/>. Changes apply at once. Used by the menu and in a match.</summary>
     internal sealed class SettingsView : VisualElement
     {
-        private static readonly float[] Scales = { 0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f };
+        private static readonly float[] Scales = { 0.8f, 0.9f, 1f, 1.15f, 1.3f };
 
         public SettingsView()
         {
@@ -30,14 +30,14 @@ namespace Rts.Client.Ui
                 names[i] = Mathf.RoundToInt(Scales[i] * 100f) + "%";
                 if (Mathf.Abs(Scales[i] - GameSettings.InterfaceScale) < 0.05f) { current = i; }
             }
-            Row(picture, "Interface size", new UiChoice(names, current, i => GameSettings.InterfaceScale = Scales[i]));
+            Row(picture, "Interface size", new UiChoice(names, current, i => GameSettings.InterfaceScale = Scales[i]).AddClasses("choice--tight"));
 
             VisualElement control = Group("Controls");
             Row(control, "Camera speed", new UiSlider(0.25f, 3f, 0.05f, GameSettings.CameraSpeed, v => Mathf.RoundToInt(v * 100f) + "%", v => GameSettings.CameraSpeed = v));
             Row(control, "Move camera at screen edge", new UiSwitch(GameSettings.EdgeScroll, v => GameSettings.EdgeScroll = v));
             Row(control, "Always show health bars", new UiSwitch(GameSettings.ShowHealthBars, v => GameSettings.ShowHealthBars = v));
 
-            this.With(Ui.Box("settings__column").With(sound, control), Ui.Box("settings__column").With(picture));
+            this.With(Ui.Box("settings__column").With(sound, control), Ui.Box("settings__column settings__column--last").With(picture));
         }
 
         private static VisualElement Group(string title) => Ui.Box("settings__group").With(Ui.Text(title, "heading"));

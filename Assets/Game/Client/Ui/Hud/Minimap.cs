@@ -131,9 +131,9 @@ namespace Rts.Client.Ui
             // Repeated hits in one place are one ping
             for (int i = 0; i < pings.Count; i++)
             {
-                if ((pings[i].At - at).sqrMagnitude < 150f * 150f && Time.unscaledTime - pings[i].Start < PingSeconds * 0.6f) { return; }
+                if ((pings[i].At - at).sqrMagnitude < Half * Half * 0.012f && Time.unscaledTime - pings[i].Start < PingSeconds) { return; }
             }
-            if (pings.Count >= 12) { pings.RemoveAt(0); }
+            if (pings.Count >= 6) { pings.RemoveAt(0); }
             pings.Add(new Ping { At = at, Start = Time.unscaledTime, Color = color });
         }
 

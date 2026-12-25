@@ -82,6 +82,23 @@ namespace Rts.Client.Ui
             }
         }
 
+        /// <summary>The same in the middle of a sentence.</summary>
+        public static string Doing(OrderType order)
+        {
+            switch (order)
+            {
+                case OrderType.Idle: return "idle";
+                case OrderType.Move: return "moving";
+                case OrderType.AttackMove: return "attack-moving";
+                case OrderType.Attack: return "attacking";
+                case OrderType.HoldPosition: return "holding";
+                case OrderType.Patrol: return "patrolling";
+                case OrderType.Capture: return "capturing";
+                case OrderType.Follow: return "following";
+                default: return "";
+            }
+        }
+
         public static string Name(OrderType order)
         {
             switch (order)
@@ -112,7 +129,7 @@ namespace Rts.Client.Ui
         {
             switch (mode)
             {
-                case MatchMode.LastStanding: return "The last player or alliance with a base wins.";
+                case MatchMode.LastStanding: return "The last player or clan with a base wins.";
                 case MatchMode.Domination: return "Hold 60% of all bases for two minutes to win.";
                 default: return "Nobody wins. The world keeps going.";
             }
@@ -146,12 +163,33 @@ namespace Rts.Client.Ui
             }
         }
 
+        /// <summary>Why a clan action didn't work. Null when it did.</summary>
+        public static string Refusal(ClanResult result)
+        {
+            switch (result)
+            {
+                case ClanResult.Done: return null;
+                case ClanResult.NotAllowed: return "That isn't possible in this match.";
+                case ClanResult.AlreadyInClan: return "You are in a clan already. Leave it first.";
+                case ClanResult.NotInClan: return "You are not in a clan.";
+                case ClanResult.NotLeader: return "Only the leader can do that.";
+                case ClanResult.NoSuchClan: return "That clan no longer exists.";
+                case ClanResult.NoSuchPlayer: return "That player is no longer available.";
+                case ClanResult.PlayerHasClan: return "That player joined another clan.";
+                case ClanResult.ClanFull: return "The clan is full.";
+                case ClanResult.BadName: return "Use 3 to 24 letters for the name and 2 to 4 letters or digits for the tag.";
+                case ClanResult.NameTaken: return "Another clan has this name or tag.";
+                case ClanResult.TooSoon: return "You just left a clan. Wait a minute before joining another.";
+                default: return "That didn't work.";
+            }
+        }
+
         public static string Name(ChatChannel channel)
         {
             switch (channel)
             {
                 case ChatChannel.All: return "All";
-                case ChatChannel.Team: return "Team";
+                case ChatChannel.Team: return "Clan";
                 case ChatChannel.Private: return "Private";
                 default: return "Game";
             }

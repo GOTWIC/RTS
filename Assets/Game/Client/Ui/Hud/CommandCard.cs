@@ -12,23 +12,23 @@ namespace Rts.Client.Ui
     {
         private sealed class OrderButton : UiButton
         {
-            private readonly Label key, name;
+            private readonly Label key, caption;
             private readonly Label metal, energy;
             private int state = -1;
 
             public OrderButton(Icon icon, string title, string hotkey, Cost? cost = null) : base("order")
             {
                 key = Ui.Text(hotkey, "order__key");
-                name = Ui.Text(title, "order__name");
+                caption = Ui.Text(title, "order__name");
                 this.With(new IconView(icon, "order__icon"), key);
-                if (cost == null) { Add(name); return; }
+                if (cost == null) { Add(caption); return; }
                 metal = Ui.Text(cost.Value.Metal.ToString(), "order__metal number");
                 energy = Ui.Text(cost.Value.Energy.ToString(), "order__energy number");
                 AddToClassList("order--priced");
                 Add(Ui.Box("order__cost").With(metal, cost.Value.Energy > 0 ? energy : null));
             }
 
-            public string Name { set { if (name.text != value) { name.text = value; } } }
+            public string Name { set { if (caption.text != value) { caption.text = value; } } }
 
             /// <summary>Marks which half of the price is the problem.</summary>
             public void Afford(bool metalOk, bool energyOk, bool blocked)
@@ -54,7 +54,7 @@ namespace Rts.Client.Ui
         public CommandCard(HudState hud)
         {
             this.hud = hud;
-            this.AddClasses("panel commands");
+            this.AddClasses("panel commands tipabove");
 
             move = Mode(Icon.Move, "Move", Key.M, OrderMode.Move, "Go there and ignore enemies on the way.");
             attack = Mode(Icon.AttackMove, "Attack", Key.A, OrderMode.AttackMove, "Go there and fight everything on the way.");

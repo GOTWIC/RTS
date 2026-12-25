@@ -18,27 +18,35 @@ namespace Rts.Client.Ui.Editor
         {
             public string Name;
             public int Width = 1920, Height = 1080, Wait = 12;
-            public Action Prepare;
+            public Action Prepare, Then;
         }
 
         private static readonly List<Shot> shots = new List<Shot>();
         private static int index, waited, lastFrame = -1;
         private static bool prepared;
+        private static float preparedAt;
         private static RenderTexture target, scene;
         private static double startedAt;
 
         [MenuItem("RTS/Interface/Render Previews")]
-        public static void Run()
+        public static void Run() => Start(Step);
+
+        private static EditorApplication.CallbackFunction tick;
+
+        private static void Start(EditorApplication.CallbackFunction run)
         {
+            tick = run;
             Directory.CreateDirectory("Logs/ui");
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload | EnterPlayModeOptions.DisableSceneReload;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+            // A picture must not be taken while a shader is still missing
+            ShaderUtil.allowAsyncCompilation = false;
             shots.Clear();
             index = waited = 0;
             prepared = false;
             startedAt = EditorApplication.timeSinceStartup;
-            EditorApplication.update += Step;
+            EditorApplication.update += tick;
             EditorApplication.EnterPlaymode();
         }
 
@@ -55,15 +63,18 @@ namespace Rts.Client.Ui.Editor
                 Shot shot = shots[index];
                 if (!prepared)
                 {
+                    GameSettings.InterfaceScale = 1f;
                     SetSize(shot.Width, shot.Height);
                     shot.Prepare?.Invoke();
                     prepared = true;
                     waited = 0;
                 }
-                if (++waited < shot.Wait)
+                // What a player would do once the screen is there
+                if (waited == 4) { shot.Then?.Invoke(); }
+                if (waited == 0) { preparedAt = Time.realtimeSinceStartup; }
+                if (++waited < shot.Wait || Time.realtimeSinceStartup - preparedAt < 0.7f)
                 {
                     // The interface draws over this later in the frame
-                    Animate();
                     Graphics.Blit(scene, target);
                     return;
                 }
@@ -113,7 +124,7 @@ namespace Rts.Client.Ui.Editor
 
         private static void Finish(int code)
         {
-            EditorApplication.update -= Step;
+            EditorApplication.update -= tick;
             UiRoot.PreviewTarget = null;
             if (Application.isBatchMode) { EditorApplication.Exit(code); } else { EditorApplication.ExitPlaymode(); }
         }

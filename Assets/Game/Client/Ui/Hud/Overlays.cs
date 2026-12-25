@@ -49,7 +49,7 @@ namespace Rts.Client.Ui
             this.hud = hud;
             subtitle = Ui.Text("", "window__subtitle");
             main = Ui.Box("menu__list").With(
-                Entry(Icon.Resume, "Resume", resume, "button--primary"),
+                Entry(Icon.Play, "Resume", resume, "button--primary"),
                 Entry(Icon.Settings, "Settings", settings),
                 Entry(Icon.Help, "Controls", help),
                 Entry(Icon.Quit, "Leave match", () => Ask(true)));
@@ -118,7 +118,7 @@ namespace Rts.Client.Ui
             Group(right, "Base",
                 train[0] + "|Scout", train[1] + "|Fighter", train[2] + "|Frigate", train[3] + "|Artillery", train[4] + "|Conqueror", train[5] + "|Support",
                 "Shift+key|Fill the queue", "U|Upgrade", "Right-click|Set the rally point");
-            Group(right, "Interface", "Enter|Chat", "Tab|Switch channel, or player list", "F1|This page", "Esc|Menu, or cancel");
+            Group(right, "Interface", "Enter|Chat", "Tab|Switch channel, or player list", "L|Clans", "F1|This page", "Esc|Menu, or cancel");
             Window.With(Head("Controls", close), Ui.Box("help").With(left, middle, right),
                 Ui.Text("To take a base: destroy its turrets, then bring a conqueror and keep enemies away until it is done.", "help__note"));
         }
@@ -170,7 +170,7 @@ namespace Rts.Client.Ui
             subtitle.text =
                 good ? $"Won after {duration}" :
                 result == MatchResult.Draw ? $"Nobody was left after {duration}" :
-                winner > 0 ? $"{hud.NameOf(winner)} won after {duration}" : $"You lost your last base after {duration}";
+                winner > 0 ? $"{(hud.Game.ClanOf(winner)?.Name ?? hud.NameOf(winner))} won after {duration}" : $"You lost your last base after {duration}";
             icon.Icon = good ? Icon.Trophy : result == MatchResult.Defeat ? Icon.Skull : Icon.Clock;
             EnableInClassList("result--victory", good);
             EnableInClassList("result--defeat", result == MatchResult.Defeat);

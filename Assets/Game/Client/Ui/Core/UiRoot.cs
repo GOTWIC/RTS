@@ -111,8 +111,11 @@ namespace Rts.Client.Ui
 
         internal VisualElement PointAt(Vector2 screen)
         {
-            Vector2 flipped = new Vector2(screen.x, height - screen.y);
-            return Root.panel?.Pick(RuntimePanelUtils.ScreenToPanel(Root.panel, flipped));
+            IPanel panel = Root.panel;
+            if (panel == null || width < 1 || height < 1) { return null; }
+            // The panel always fills the screen. Input counts from the bottom, the panel from the top.
+            Rect all = panel.visualTree.layout;
+            return panel.Pick(new Vector2(screen.x / width * all.width, (1f - screen.y / height) * all.height));
         }
 
         public void Destroy()

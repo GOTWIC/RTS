@@ -18,6 +18,7 @@ namespace Rts.Client.Ui
         private sealed class Line : VisualElement
         {
             public readonly Label Channel = Ui.Text("", "chat__channel"), From = Ui.Text("", "chat__from"), Body = Ui.Text("", "chat__text");
+            public readonly VisualElement Names;
             public float At;
             public string Clock = "";
             public int Sender;
@@ -26,7 +27,8 @@ namespace Rts.Client.Ui
             public Line()
             {
                 AddToClassList("chat__line");
-                this.With(Ui.Box("chat__names").With(Channel, From), Body);
+                Names = Ui.Box("chat__names").With(Channel, From);
+                this.With(Names, Body);
             }
         }
 
@@ -41,8 +43,8 @@ namespace Rts.Client.Ui
         private readonly List<int> others = new List<int>();
         private ChatChannel channel = ChatChannel.All;
         private int recipient, unread, below;
-        private bool open;
-        private int openedFrame = -1, closedFrame = -1;
+        private bool open, following = true;
+        private int openedFrame = -9, closedFrame = -9;
 
         public ChatPanel(HudState hud)
         {
@@ -52,7 +54,10 @@ namespace Rts.Client.Ui
 
             list = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
             list.AddToClassList("chat__list");
-            list.verticalScroller.valueChanged += _ => { if (AtEnd()) { below = 0; ShowBelow(); } };
+            list.verticalScroller.valueChanged += _ => { if (AtEnd()) { following = true; below = 0; ShowBelow(); } };
+            // Only the player can leave the end of the list; a new line that has no height yet doesn't count
+            list.RegisterCallback<WheelEvent>(_ => list.schedule.Execute(() => following = AtEnd()), TrickleDown.TrickleDown);
+            list.verticalScroller.RegisterCallback<PointerCaptureOutEvent>(_ => following = AtEnd(), TrickleDown.TrickleDown);
 
             moreText = Ui.Text("", "chat__moretext");
             moreButton = new UiButton("chat__more", _ => ScrollToEnd()).With(new IconView(Icon.ChevronDown), moreText);
@@ -61,12 +66,12 @@ namespace Rts.Client.Ui
             channelButton = new UiButton("chat__switch", c => { if (c.Right && channel == ChatChannel.Private) { NextRecipient(1); } else { NextChannel(); } }).With(channelName);
             channelButton.Tip(t =>
             {
-                t.Title = channel == ChatChannel.All ? "Everyone reads this" : channel == ChatChannel.Team ? "Only allies read this" : "Only " + hud.NameOf(recipient) + " reads this";
+                t.Title = channel == ChatChannel.All ? "Everyone reads this" : channel == ChatChannel.Team ? "Only your clan reads this" : "Only " + hud.NameOf(recipient) + " reads this";
                 t.Key = "Tab";
                 t.Body = channel == ChatChannel.Private ? "Arrow up and down pick another player." : "Click or press Tab to switch.";
             });
             input = new UiInput("", ProtocolInfo.MaxChatLength, "Message", "chat__input");
-            input.Submitted += _ => { if (Time.frameCount != openedFrame) { Send(); } };
+            input.Submitted += _ => { if (Time.frameCount - openedFrame > 1) { Send(); } };
             input.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             bar = new VisualElement().AddClasses("chat__bar").With(channelButton, input);
 
@@ -83,13 +88,17 @@ namespace Rts.Client.Ui
 
         public bool IsOpen => open;
 
-        /// <summary>Still true in the frame that closed the chat, so its Enter or Esc does nothing else.</summary>
-        public bool IsTyping => open || closedFrame == Time.frameCount;
+        /// <summary>
+        /// Still true just after the chat closed, so its Enter or Esc does nothing else. One frame more, because panels
+        /// and the keyboard can hear about the same key a frame apart.
+        /// </summary>
+        public bool IsTyping => open || Time.frameCount - closedFrame <= 1;
 
         public void Open()
         {
             if (open || hud.Faction == 0) { return; }
             open = true;
+            if (channel == ChatChannel.Team && hud.Game.MyClan == null) { channel = ChatChannel.All; }
             openedFrame = Time.frameCount;
             unread = 0;
             ShowOpen();
@@ -157,7 +166,7 @@ namespace Rts.Client.Ui
 
         private void NextChannel()
         {
-            channel = channel == ChatChannel.All ? ChatChannel.Team : channel == ChatChannel.Team ? ChatChannel.Private : ChatChannel.All;
+            channel = channel == ChatChannel.All && hud.Game.MyClan != null ? ChatChannel.Team : channel != ChatChannel.Private ? ChatChannel.Private : ChatChannel.All;
             if (channel == ChatChannel.Private)
             {
                 CollectOthers();
@@ -230,19 +239,19 @@ namespace Rts.Client.Ui
             line.pickingMode = list.pickingMode;
             line.EnableInClassList("chat__line--system", system);
 
-            string tag = message.Channel == ChatChannel.Team ? "Team" : message.Channel == ChatChannel.Private ? "Private" : "";
+            string tag = message.Channel == ChatChannel.Team ? "Clan" : message.Channel == ChatChannel.Private ? "Private" : "";
             line.Channel.text = tag;
             line.Channel.Show(tag.Length > 0 && !system);
             line.Channel.EnableInClassList("chat__channel--team", message.Channel == ChatChannel.Team);
-            string name = system ? "" : hud.NameOf(message.From);
+            string name = system ? "" : hud.TaggedNameOf(message.From);
             // The server echoes own private messages without the reader, so remember who that was
             if (own && message.Channel == ChatChannel.Private && whispers.Count > 0) { name = "You to " + hud.NameOf(whispers.Dequeue()); }
             line.From.text = name;
-            line.From.Show(!system);
+            line.Names.Show(!system);
             line.From.style.color = hud.TextColorOf(message.From);
             line.Body.text = message.Text;
 
-            bool follow = !open || AtEnd();
+            bool follow = !open || following;
             lines.Add(line);
             list.Add(line);
             if (follow || own) { ScrollToEnd(); } else { below++; ShowBelow(); }
@@ -255,6 +264,7 @@ namespace Rts.Client.Ui
 
         private void ScrollToEnd()
         {
+            following = true;
             // Layout has to settle first: the new line has no height yet
             list.schedule.Execute(() => list.scrollOffset = new Vector2(0f, float.MaxValue)).StartingIn(30);
         }

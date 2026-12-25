@@ -93,14 +93,14 @@ namespace Rts.Client.Ui
             UiButton dismiss = UiButton.WithIcon(Icon.Close, "status__close", () => statusBox.Show(false));
             statusBox = Ui.Panel("status").With(new IconView(Icon.Info, "status__icon"), statusText, dismiss);
 
-            stage = Ui.Box("menuroot__stage");
+            stage = Ui.Box("menuroot__pages");
             ui.Root.With(
                 Ui.Box("menuroot__shade"),
                 Ui.Box("menuroot__left").With(
                     Ui.Text(GameTitle, "menuroot__title"),
                     Ui.Text("Take the map, one base at a time", "menuroot__tagline"),
                     Ui.Text("Player name", "field__name"), playerName, list),
-                stage, statusBox,
+                Ui.Box("menuroot__stage").With(stage, statusBox),
                 Ui.Text("Version " + Application.version, "menuroot__version"));
         }
 
