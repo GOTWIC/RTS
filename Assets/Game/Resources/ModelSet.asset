@@ -168,6 +168,47 @@ MonoBehaviour:
       - {x: -2.4391305, y: -0.06997314, z: -9.593821}
       - {x: 2.4391305, y: -0.06997314, z: -9.593821}
       - {x: 0, y: -0.06997314, z: -9.713386}
+    - Name: Ship_Frigate_B
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 7976e860e1c28c94b94c7e38120a012e, type: 2}
+        - {fileID: 4300000, guid: aad72b955764dad4a80e0d65ccfc8044, type: 2}
+        - {fileID: 4300000, guid: 144207ec5ed87f4419bccf7a84ac0fe8, type: 2}
+        - {fileID: 4300000, guid: f0169c23f3117784299397d8a10b22c3, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: b2e12d1451c2ec7468c918bcb7eccd89, type: 2}
+      Radius: 13.47328
+      Muzzles:
+      - {x: 0, y: 1.681466, z: 8.577814}
+      - {x: 0, y: 1.8506967, z: 4.8063855}
+      - {x: -5.850549, y: 1.536411, z: 0.8415507}
+      - {x: 5.850549, y: 1.536411, z: 0.8415507}
+      Grips: []
+      Engines:
+      - {x: -5.850549, y: -0.10754496, z: -9.215591}
+      - {x: 5.850549, y: -0.10754496, z: -9.215591}
+      - {x: -1.0153846, y: -0.20424823, z: -9.940866}
+      - {x: 1.0153846, y: -0.20424823, z: -9.940866}
   - Designs:
     - Name: Ship_Artillery
       Parts:

@@ -40,6 +40,6 @@ Rules used by `Tools/Blender` (`hs.py`, `parts.py`, `pbrmats.py`, `bake.py`, one
 - Paint under the team mask stays mid-grey (about 0.24 linear). Near white, the team colour washes out in sunlight.
 - Edge wear comes from *Inside* occlusion, so plates thinner than its reach count as one big edge and lose all their paint. Make coloured fins and rings one solid that passes through, at least 0.08 thick.
 - Window size sets the scale. The first station had windows three times the size of those on the ships and looked like a shed; at ship size, in more rows, the same shape reads as large.
-- Far LODs are built from the mesh before hidden faces were removed. Small parts can then be left out without looking into open shells. Decimate in two or three steps, remove what became invisible after each, then turn every face to its open side.
-- Give the smallest part an LOD keeps relative to the length of the model, not in units.
+- Far LODs: decimating the whole ship tears it apart, because its parts are separate closed shells. Give every part triangles by its visible area (area ^ 0.6), reduce each on its own, leave out the smallest, then remove hidden faces. Back faces fell from 10-20 % to under 1 %.
+- Before exporting new LODs for existing textures, compare the UVs of LOD0 with the exported file. A small change in a script can move every UV island (`bake.py -- <module> geometry` refuses in that case).
 - Many small deck tiles do not need chamfers in the game mesh; the normal map carries them. This halved the station triangles.
