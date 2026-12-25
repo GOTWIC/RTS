@@ -126,7 +126,7 @@ MonoBehaviour:
       - {x: 2.4391305, y: -0.07106594, z: -9.5703535}
       - {x: 0, y: -0.07106594, z: -9.689919}
   - Designs:
-    - Name: Artillery
+    - Name: Ship_Artillery
       Parts:
       - Name: Body
         Motion: 0
@@ -149,29 +149,18 @@ MonoBehaviour:
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: fc9631458c2611f4d98843bf3907b2df, type: 2}
-        - {fileID: 4300000, guid: 79c87b6620fd03d43a87337c8e4df94d, type: 2}
-        - {fileID: 4300000, guid: e84fee4fed89e024d852e33fd033bb63, type: 2}
-        - {fileID: 4300000, guid: 6503852769b891641b98568c21d1a999, type: 2}
+        - {fileID: 4300000, guid: 671febe8cfacd2e4196e800fc113b33c, type: 2}
+        - {fileID: 4300000, guid: 88cf22a8f7ef50746974e144c5ab8bed, type: 2}
+        - {fileID: 4300000, guid: f8ab2f9f3a3ce9849988f7e34580ddac, type: 2}
+        - {fileID: 4300000, guid: c35ebf85cd0535445866bed87497e2ee, type: 2}
         Materials:
-        - {fileID: 2100000, guid: 8c7fddb5f15d7af4992a3e9a07aed117, type: 2}
-        - {fileID: 2100000, guid: e46a861f408d22c4fa82972a9881fed5, type: 2}
-        - {fileID: 2100000, guid: 26d2dbee93dbc4f4db9a5c4a881fe413, type: 2}
-        - {fileID: 2100000, guid: dfe060365944d5a4aa4bd139a1e1fa62, type: 2}
-        - {fileID: 2100000, guid: 90ea096e523385149a2f1f5b42bdd7fa, type: 2}
-        - {fileID: 2100000, guid: 04594a8f7b9c9ac4ebeeba0dd9d69b37, type: 2}
-        - {fileID: 2100000, guid: b386929a2342976449d6e32d4ffd80b5, type: 2}
-        - {fileID: 2100000, guid: 75439d6508210d544a744c88e5b292bd, type: 2}
-        - {fileID: 2100000, guid: 29fa619c637d27241ab795962b3e7113, type: 2}
-        - {fileID: 2100000, guid: 989fda7ebe476a644b58906e907130ac, type: 2}
-        - {fileID: 2100000, guid: 5f33202e84cb5fa4a8315d976c60013c, type: 2}
-        - {fileID: 2100000, guid: bf04e5fe9c832014ea16682082c7c651, type: 2}
-        - {fileID: 2100000, guid: cd9f51822da500e4abfa1e7e1f50a794, type: 2}
-      Radius: 10.84856
+        - {fileID: 2100000, guid: 6dbd522888c1bcd45aea32a6da22e4c8, type: 2}
+      Radius: 11.730689
       Muzzles:
-      - {x: 0, y: 0, z: 9.45}
+      - {x: 0, y: 0.4953997, z: 12.010543}
       Engines:
-      - {x: 0, y: 0, z: -10.08}
+      - {x: -0.98499066, y: -0.35169223, z: -9.028857}
+      - {x: 0.98499066, y: -0.35169223, z: -9.028857}
   - Designs:
     - Name: Conqueror
       Parts:
@@ -277,8 +266,35 @@ MonoBehaviour:
       Engines:
       - {x: 0, y: 0, z: -7.2}
   - Designs:
-    - Name: TurretLaser
+    - Name: Turret_Laser
       Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: c61afebff2cddc34c87933084649d289, type: 2}
+        - {fileID: 4300000, guid: 334610f3bbd19034fb8855b1912b614f, type: 2}
+        - {fileID: 4300000, guid: c5fc2b09200e65843a383fe26e9f8d4f, type: 2}
+        - {fileID: 4300000, guid: c9536cbc55a7ab34b849e6013236ffbb, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: becddfc0f19bdbf44b0a7c23a7eacf95, type: 2}
       - Name: Head
         Motion: 1
         SpinSpeed: 0
@@ -300,19 +316,16 @@ MonoBehaviour:
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: 5668a808914f9fe49891ef5aee153fd9, type: 2}
-        - {fileID: 4300000, guid: a0cbe7a60d194e04cb22da2fe0d88975, type: 2}
-        - {fileID: 4300000, guid: 17ce39e6785e4804c8446200466d7344, type: 2}
-        - {fileID: 4300000, guid: 97290a4f92252c240bce124a24f4de46, type: 2}
+        - {fileID: 4300000, guid: 1b2a759f13dd7e24ea7e2ea02e64fbdb, type: 2}
+        - {fileID: 4300000, guid: b73107debb8241846ad5145e12f695f5, type: 2}
+        - {fileID: 4300000, guid: 5c3768450162093429b5b2aa721cb211, type: 2}
+        - {fileID: 4300000, guid: 5f1c3bb6f76fffe44b4307d26724586d, type: 2}
         Materials:
-        - {fileID: 2100000, guid: a476837687ef1ba47abedde55ac00121, type: 2}
-        - {fileID: 2100000, guid: f64da1f22987fe24c8975d62f6345c28, type: 2}
-        - {fileID: 2100000, guid: 40afe5632a2f65840849f1b6c2e1c25e, type: 2}
-      Radius: 7.414778
+        - {fileID: 2100000, guid: becddfc0f19bdbf44b0a7c23a7eacf95, type: 2}
+      Radius: 8.769527
       Muzzles:
-      - {x: 0, y: 3.3485365, z: 7.15}
-      Engines:
-      - {x: 0, y: 0, z: -6.24}
+      - {x: 0, y: 4.2747197, z: 7.1618342}
+      Engines: []
   - Designs:
     - Name: TurretFlak
       Parts:

@@ -22,7 +22,16 @@ namespace Rts.Client
             public float Started, Loudness;
         }
 
+        /// <summary>Everything of one kind that hums on screen, mixed into a single source.</summary>
+        private sealed class LoopMix
+        {
+            public AudioSource Source;
+            public AudioBank.Sound Sound;
+            public float Power, Pan, Pitch, Volume;
+        }
+
         private AudioBank bank;
+        private readonly Dictionary<string, LoopMix> loops = new Dictionary<string, LoopMix>();
         private readonly List<Voice> voices = new List<Voice>();
         private readonly Dictionary<AudioBank.Sound, float> lastPlayed = new Dictionary<AudioBank.Sound, float>();
         private readonly AudioSource[] tracks = new AudioSource[4];
@@ -86,16 +95,67 @@ namespace Rts.Client
         {
             AudioBank.Sound sound = bank != null ? bank.Find(name) : null;
             if (sound == null || Camera == null) { return; }
+            float volume = loudness * Hear(place, out float pan) * GameSettings.EffectsVolume;
+            if (volume >= 0.02f) { Start(sound, volume, pan, 0.05f); }
+        }
+
+        private float Hear(Vector3 place, out float pan)
+        {
             Vector3 away = place - Focus;
             float distance = new Vector2(away.x, away.z).magnitude;
             // Everything on screen is heard; beyond that it fades within another screen width
             float reach = ViewDistance * 0.9f + 40f;
             float near = Mathf.Clamp01(1.35f - distance / (reach * 1.6f));
             float zoom = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(60f, 420f, ViewDistance));
-            float volume = loudness * near * near * zoom * GameSettings.EffectsVolume;
-            if (volume < 0.02f) { return; }
-            float pan = Mathf.Clamp(Vector3.Dot(away, Camera.transform.right) / reach, -1f, 1f) * 0.65f;
-            Start(sound, volume, pan, 0.05f);
+            pan = Mathf.Clamp(Vector3.Dot(away, Camera.transform.right) / reach, -1f, 1f) * 0.65f;
+            return near * near * zoom;
+        }
+
+        /// <summary>Call every frame for each thing that hums. A hundred engines become one sound, louder than a single one.</summary>
+        public void Hum(string name, Vector3 place, float loudness, float pitch = 1f)
+        {
+            if (bank == null || Camera == null || loudness <= 0f) { return; }
+            if (!loops.TryGetValue(name, out LoopMix mix))
+            {
+                AudioBank.Sound sound = bank.Find(name);
+                mix = new LoopMix { Sound = sound };
+                if (sound != null && sound.Clips.Length > 0)
+                {
+                    mix.Source = gameObject.AddComponent<AudioSource>();
+                    mix.Source.playOnAwake = false;
+                    mix.Source.loop = true;
+                    mix.Source.spatialBlend = 0f;
+                    mix.Source.clip = sound.Clips[0];
+                }
+                loops.Add(name, mix);
+            }
+            float heard = loudness * Hear(place, out float pan);
+            float power = heard * heard;
+            mix.Power += power;
+            mix.Pan += pan * power;
+            mix.Pitch += pitch * power;
+        }
+
+        private void MixLoops(float dt)
+        {
+            foreach (LoopMix mix in loops.Values)
+            {
+                if (mix.Source == null) { continue; }
+                bool heard = mix.Power > 1e-5f;
+                // Many quiet sources add up, but never beyond a fixed ceiling
+                float target = heard ? 1f - Mathf.Exp(-Mathf.Sqrt(mix.Power) * 1.4f) : 0f;
+                mix.Volume = Mathf.MoveTowards(mix.Volume, target, dt * 1.8f);
+                mix.Source.volume = mix.Volume * mix.Sound.Volume * GameSettings.EffectsVolume;
+                if (heard)
+                {
+                    float blend = 1f - Mathf.Exp(-6f * dt);
+                    mix.Source.panStereo = Mathf.Lerp(mix.Source.panStereo, mix.Pan / mix.Power, blend);
+                    mix.Source.pitch = Mathf.Lerp(mix.Source.pitch, mix.Pitch / mix.Power, blend);
+                    if (!mix.Source.isPlaying) { mix.Source.time = Random.value * mix.Source.clip.length * 0.9f; mix.Source.Play(); }
+                }
+                else if (mix.Volume <= 0f && mix.Source.isPlaying) { mix.Source.Stop(); }
+                mix.Power = mix.Pan = mix.Pitch = 0f;
+            }
         }
 
         private void Start(AudioBank.Sound sound, float loudness, float pan, float pitchSpread)
@@ -143,6 +203,7 @@ namespace Rts.Client
             AudioListener.volume = Muted ? 0f : GameSettings.MasterVolume;
             float dt = Time.unscaledDeltaTime;
             heat = Mathf.Max(0f, heat - dt * 0.07f);
+            MixLoops(dt);
 
             float battle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 0.95f, heat));
             float tension = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.4f, heat)) * (1f - battle);

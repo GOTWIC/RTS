@@ -337,7 +337,7 @@ namespace Rts.Sim
             {
                 _look[i] = position - _uPos[i];
                 if (stats.HasWeapon) TryFire(i, stats, target, position);
-                else Repair(i, stats, target);
+                else Repair(i, stats, target, position);
             }
             else if (chase)
             {
@@ -410,8 +410,19 @@ namespace Rts.Sim
                    _tHp[t] < _turretStats[_tType[t]].MaxHp;
         }
 
-        private void Repair(int i, in UnitRuntime stats, EntityId target)
+        /// <summary>Ticks between two <see cref="SimEventType.Repairing"/> events of one unit.</summary>
+        public const int RepairEventTicks = 8;
+
+        private void Repair(int i, in UnitRuntime stats, EntityId target, Vec2 targetPosition)
         {
+            EntityId self = _units.IdOf(i);
+            if ((_tick + self.Index) % RepairEventTicks == 0)
+            {
+                Emit(new SimEvent
+                {
+                    Type = SimEventType.Repairing, Faction = (ushort)_uFaction[i], Source = self, Target = target, Position = _uPos[i], TargetPosition = targetPosition
+                });
+            }
             int j = ResolveUnit(target);
             if (j >= 0)
             {

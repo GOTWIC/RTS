@@ -70,6 +70,8 @@ namespace Rts.Client
             report.WriteLine($"battle: {app.Match.Units.Units.Count} ships, {frames / total:0} frames per second, slowest frame {slowest * 1000f:0.0} ms, server {app.Host.Current.MeanTickMs:0.00} ms per tick, worst {app.Host.Current.WorstTickMs:0.0}");
             Check(frames / total > 30f, "smooth enough");
 
+            yield return HugeBattle(app);
+
             app.StartMatch(new MatchOptions { PlayerName = "Tester", Opponents = 3, Bases = 24, Difficulty = 1, Seed = 5 });
             yield return Until(() => app.Match != null && !app.Match.Game.IsSpectating && app.Match.Game.IsReady && Own(app.Match) > 3 && app.Match.Game.Bases.Any(b => b.IsOwnedBy(app.Match.Game.Faction)), 20f, "an own match starts");
             MatchView match = app.Match;
@@ -79,9 +81,59 @@ namespace Rts.Client
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Picture("station");
             yield return Until(() => Own(match) > before, 15f, "ships can be built");
+            Vec2 port = match.Game.Bases[home].Info.Position + new Vec2(0f, -95f);
+            int me = match.Game.Faction;
+            app.Host.Post(game =>
+            {
+                game.World.SpawnUnit(UnitType.Support, me, port);
+                game.World.SetUnitHp(game.World.SpawnUnit(UnitType.Frigate, me, port + new Vec2(48f, 10f)), 60f);
+            });
+            match.Selection.Clear();
+            match.Camera.FocusOn(new Vector3(port.X + 24f, 0f, port.Z), true);
+            match.Camera.SetDistance(95f);
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Picture("repair");
             match.Leave();
             yield return Until(() => app.Match == null && app.HasSavedMatch, 10f, "leaving saves the match");
             yield return End();
+        }
+
+        // More ships in one place than a match normally sees
+        private IEnumerator HugeBattle(GameApp app)
+        {
+            const int Side = 1000;
+            app.StartMatch(new MatchOptions { Spectate = true, Opponents = 2, Bases = 12, Difficulty = 2, Seed = 3 });
+            yield return Until(() => app.Match != null && app.Match.Units.Units.Count > 0, 20f, "the huge battle starts");
+            if (app.Match == null) { yield break; }
+            app.Host.Post(game =>
+            {
+                UnitType[] kinds = { UnitType.Fighter, UnitType.Frigate, UnitType.Fighter, UnitType.Artillery, UnitType.Frigate, UnitType.Support };
+                for (int side = 0; side < 2; side++)
+                {
+                    for (int i = 0; i < Side; i++)
+                    {
+                        float x = (i % 40 - 19.5f) * 13f, z = 45f + i / 40 * 13f;
+                        game.World.SpawnUnit(kinds[(i / 40 + i) % kinds.Length], side + 1, new Vec2(x, side == 0 ? z : -z));
+                    }
+                }
+            });
+            foreach ((float distance, string name) in new[] { (170f, "huge_close"), (420f, "huge_far") })
+            {
+                float total = 0f, slowest = 0f;
+                int frames = 0, most = 0;
+                for (float t = 0f; t < 6f; t += Time.unscaledDeltaTime)
+                {
+                    app.Match.Camera.FocusOn(Vector3.zero, true);
+                    app.Match.Camera.SetDistance(distance);
+                    most = Mathf.Max(most, app.Match.Units.Units.Count);
+                    if (t > 2f) { total += Time.unscaledDeltaTime; frames++; slowest = Mathf.Max(slowest, Time.unscaledDeltaTime); }
+                    yield return null;
+                }
+                yield return Picture(name);
+                var server = app.Host.Current;
+                report.WriteLine($"{name}: up to {most} ships, {frames / total:0} frames per second, slowest frame {slowest * 1000f:0.0} ms, {app.Match.Effects.Particles.Count} particles, server {server.MeanTickMs:0.00} ms per tick, worst {server.WorstTickMs:0.0}, {server.KilobytesPerSecond:0} KB/s");
+                Check(frames / total > 30f, name + " is smooth enough");
+            }
         }
 
         // Tools/nettest.sh stops the server in the middle of this and starts it again

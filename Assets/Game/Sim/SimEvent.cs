@@ -33,7 +33,12 @@ namespace Rts.Sim
         /// <summary>Faction: whose alliance changed. Item: new alliance id, 0 for none.</summary>
         AllianceChanged,
         /// <summary>Faction: winner, or 0 for a draw. Item: the winner's alliance id, or 0.</summary>
-        MatchEnded
+        MatchEnded,
+        /// <summary>
+        /// Repeats every <see cref="World.RepairEventTicks"/> while a repair goes on. Source: who repairs. Target: what.
+        /// Faction: owner of the source. Position and TargetPosition: where they are.
+        /// </summary>
+        Repairing
     }
 
     /// <summary>

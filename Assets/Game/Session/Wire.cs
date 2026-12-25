@@ -116,7 +116,7 @@ namespace Rts.Session
             w.WriteBool(!e.Target.IsNone);
             if (!e.Target.IsNone) { w.Write(e.Target.Value, 32); }
             WritePosition(w, q, e.Position);
-            bool aimed = e.Type == SimEventType.ShotFired;
+            bool aimed = IsAimed(e.Type);
             if (aimed) { WritePosition(w, q, e.TargetPosition); }
             w.WriteVar((uint)Math.Max(0, Math.Min(1 << 20, (int)Math.Round(e.Value))));
         }
@@ -134,14 +134,16 @@ namespace Rts.Session
             if (r.ReadBool()) { e.Source = new EntityId(r.Read(32)); }
             if (r.ReadBool()) { e.Target = new EntityId(r.Read(32)); }
             e.Position = ReadPosition(ref r, q);
-            if (e.Type == SimEventType.ShotFired) { e.TargetPosition = ReadPosition(ref r, q); }
+            if (IsAimed(e.Type)) { e.TargetPosition = ReadPosition(ref r, q); }
             e.Value = r.ReadVar();
             return e;
         }
 
         /// <summary>Only matters at the moment it happens, so it is not worth resending.</summary>
         public static bool IsEffect(SimEventType type) =>
-            type == SimEventType.ShotFired || type == SimEventType.Hit || type == SimEventType.Explosion;
+            type == SimEventType.ShotFired || type == SimEventType.Hit || type == SimEventType.Explosion || type == SimEventType.Repairing;
+
+        private static bool IsAimed(SimEventType type) => type == SimEventType.ShotFired || type == SimEventType.Repairing;
 
         // Economy ------------------------------------------------------------------------------
 

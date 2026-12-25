@@ -32,7 +32,9 @@ namespace Rts.Client
         public string Status => status;
         public event Action StatusChanged;
 
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "match.save");
+        // A test must never write over the player's own match
+        private static bool Testing => Application.isBatchMode || Array.IndexOf(Environment.GetCommandLineArgs(), "-selftest") >= 0;
+        private static string SavePath => Path.Combine(Application.persistentDataPath, Testing ? "test.save" : "match.save");
         public bool HasSavedMatch => File.Exists(SavePath) && File.Exists(SavePath + ".json");
 
         /// <summary>What a save can't tell by itself: how to build the world around it.</summary>

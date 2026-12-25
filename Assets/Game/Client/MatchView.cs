@@ -78,6 +78,7 @@ namespace Rts.Client
             {
                 if (FogAt(place) == FogState.Visible) { sound.PlayAt(name, place, loudness); }
             };
+            effects.Hum += (name, place, loudness) => { if (!Paused && FogAt(place) == FogState.Visible) { sound.Hum(name, place, loudness); } };
             effects.TurretFired += (id, goal) =>
             {
                 if (turretSlots.TryGetValue(id.Value, out int slot)) { turretAim[slot] = YawTo(TurretPlace(slot), goal); }
@@ -104,6 +105,7 @@ namespace Rts.Client
             fog?.Dispose();
             fog = new FogView(Game, Data);
             Camera.SetMapHalfSize(Game.MapHalfSize);
+            effects.TicksPerSecond = Game.TickRate;
             turretYaw = new float[Game.Bases.Length * 6];
             turretAim = new float[turretYaw.Length];
             for (int i = 0; i < turretYaw.Length; i++) { turretYaw[i] = turretAim[i] = i % 6 * 60f; }
@@ -254,6 +256,11 @@ namespace Rts.Client
                 Markers.Disc(place, outer * 1.5f, new Color(team.r, team.g, team.b, info.Owner == 0 ? 0.02f : 0.05f));
                 if (selected) { Markers.Selection(place, outer + 5f, 0.25f, new Color(0.9f, 0.96f, 1f, 0.9f)); }
 
+                if (visible && !Paused)
+                {
+                    if (info.Owner != 0) { sound.Hum("LoopBaseAmbience", place, 0.75f * Mathf.InverseLerp(300f, 130f, sound.ViewDistance)); }
+                    if (info.CapturingFaction != 0 && info.CaptureProgress > 0f) { sound.Hum("LoopCapture", place, 1f, 1f + info.CaptureProgress * 0.12f); }
+                }
                 if (visible)
                 {
                     for (int slot = 0; slot < view.Turrets.Length; slot++) { DrawTurret(b * 6 + slot, view.Turrets[slot], info.Owner, team, selected || hovered, dt); }
@@ -332,6 +339,12 @@ namespace Rts.Client
                 float speed = Mathf.Clamp01(unit.Velocity.magnitude / def.Speed);
                 if (iconFade < 1f) { UnitLayout.Flames(effects.Particles, model, unit.Type, unit.Position, rotation, speed, (unit.Id & 63) / 63f); }
 
+                if (speed > 0.05f && !Paused)
+                {
+                    bool large = def.Radius >= 5f;
+                    sound.Hum(large ? "LoopEngineLarge" : "LoopEngineSmall", unit.Position, speed * (large ? 0.4f : 0.22f), large ? 0.85f + 0.25f * speed : 0.9f + 0.3f * speed);
+                }
+
                 bool selected = Selection.Contains(unit.Id), hovered = input.HoveredUnit == unit.Id;
                 float radius = def.Radius * 1.45f;
                 if (selected) { Markers.Selection(unit.Position, radius, 0.16f, unit.Owner == Game.Faction ? new Color(0.65f, 1f, 0.7f, 0.95f) : new Color(1f, 0.6f, 0.5f, 0.95f)); }
@@ -340,7 +353,7 @@ namespace Rts.Client
                 if (selected || hovered || allBars || unit.Hp < 0.6f)
                 {
                     Vector3 above = unit.Position + cam.transform.up * (def.Radius * 1.5f + pixel * 6f);
-                    Markers.Bar(above, Mathf.Max(def.Radius * 1.1f, pixel * 11f), pixel * 2.2f, unit.Hp, HealthColor(unit.Hp));
+                    Markers.Bar(above, Mathf.Max(def.Radius * 1.1f, pixel * 13f), pixel * 3.2f, unit.Hp, HealthColor(unit.Hp));
                 }
                 if (iconFade > 0f)
                 {

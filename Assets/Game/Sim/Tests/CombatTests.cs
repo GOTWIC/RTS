@@ -257,6 +257,20 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void RepairsAreReportedWhileTheyLast()
+        {
+            World world = TestWorld.Create();
+            EntityId support = world.Spawn(UnitType.Support, 1, -300f, 0f), hurt = world.Spawn(UnitType.Frigate, 1, -270f, 0f);
+            Assert.IsFalse(world.Record(1f).Exists(e => e.Type == SimEventType.Repairing), "nothing to repair yet");
+            world.SetUnitHp(hurt, world.Unit(hurt).MaxHp - 60f);
+            List<SimEvent> repairs = world.Record(6f).FindAll(e => e.Type == SimEventType.Repairing);
+            Assert.IsNotEmpty(repairs);
+            Assert.IsTrue(repairs.TrueForAll(e => e.Source == support && e.Target == hurt && e.Faction == 1));
+            Assert.LessOrEqual(repairs.Count, 60f / world.Data.Units[(int)UnitType.Support].RepairPerSecond * 20f / World.RepairEventTicks + 2f);
+            Assert.IsFalse(world.Record(1f).Exists(e => e.Type == SimEventType.Repairing), "it is whole again");
+        }
+
+        [Test]
         public void SupportRepairsTurretsOfAFollowedBase()
         {
             World world = TestWorld.Create();

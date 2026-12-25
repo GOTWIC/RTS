@@ -88,8 +88,10 @@ Shader "RTS/Effects"
             half3 Heat(half t)
             {
                 half3 color = half3(smoothstep(0.08, 0.62, t), smoothstep(0.12, 1.05, t) * 0.72, smoothstep(0.55, 1.4, t) * 0.5);
-                // Cooling gas goes dark before it goes red
-                return color * color * (0.12 + 3.8 * t * t);
+                // Glowing soot is never pure red, and it goes dark before it would be
+                color.g = max(color.g, color.r * 0.42);
+                color.b = max(color.b, color.r * 0.16);
+                return color * color * (0.05 + 3.9 * t * t);
             }
 
             // Marches through a unit sphere of noise. Fire turns to soot as it cools.

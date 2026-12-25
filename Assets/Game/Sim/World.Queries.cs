@@ -306,6 +306,7 @@ namespace Rts.Sim
                 case SimEventType.BaseCaptured:
                     return CanSee(viewer, e.Faction, e.Position) || AreAllied(viewer, e.OtherFaction);
                 case SimEventType.ShotFired:
+                case SimEventType.Repairing:
                     if (!CanSee(viewer, e.Faction, e.Position)) return false;
                     if (!IsVisible(viewer, e.TargetPosition) && !AreAllied(viewer, e.Faction))
                     {

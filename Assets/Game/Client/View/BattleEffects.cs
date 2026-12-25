@@ -39,6 +39,13 @@ namespace Rts.Client
             public float Age, Life, Intensity;
         }
 
+        private struct Repair
+        {
+            public EntityId Source, Target;
+            public Vector3 From, To;
+            public float Until, SparkTimer;
+        }
+
         private struct Delayed
         {
             public SimEvent Event;
@@ -48,6 +55,9 @@ namespace Rts.Client
         private static readonly Color KineticColor = new Color(1f, 0.62f, 0.22f, 1f);
         private static readonly Color ShellColor = new Color(1f, 0.72f, 0.38f, 1f);
         private static readonly Color SmokeColor = new Color(0.24f, 0.225f, 0.22f, 1f);
+
+        /// <summary>Set by the match view from what the server says.</summary>
+        public float TicksPerSecond { get; set; } = 20f;
 
         private readonly GameData data;
         private readonly UnitTracker units;
@@ -59,10 +69,13 @@ namespace Rts.Client
         private readonly Stack<Shot> spareShots = new Stack<Shot>();
         private readonly List<Wreck> wrecks = new List<Wreck>();
         private readonly PooledLight[] lights = new PooledLight[10];
+        private readonly List<Repair> repairs = new List<Repair>();
         private float time;
 
         /// <summary>Name, place, loudness. The audio system plays it.</summary>
         public event Action<string, Vector3, float> Sound;
+        /// <summary>A lasting sound, reported every frame it goes on.</summary>
+        public event Action<string, Vector3, float> Hum;
         /// <summary>Raised with a turret's id and the point it fires at, so its head can turn there.</summary>
         public event Action<EntityId, Vector3> TurretFired;
 
@@ -96,6 +109,7 @@ namespace Rts.Client
             while (waiting.Count > 0 && waiting.Peek().Time <= time) { Handle(waiting.Dequeue().Event); }
             UpdateShots(deltaTime, drawer);
             UpdateWrecks(deltaTime, drawer);
+            UpdateRepairs(deltaTime);
             UpdateLights(deltaTime);
             particles.UpdateAndDraw(deltaTime, world);
         }
@@ -108,6 +122,7 @@ namespace Rts.Client
             {
                 case SimEventType.ShotFired: Fire(e); break;
                 case SimEventType.Hit: ShowHit(e); break;
+                case SimEventType.Repairing: KeepRepairing(e); break;
                 case SimEventType.Explosion: Explode(e); break;
                 case SimEventType.UnitDied: DestroyUnit(e); break;
                 case SimEventType.TurretDestroyed: DestroyTurret(e); break;
@@ -305,6 +320,63 @@ namespace Rts.Client
             Vector3 place = Ground(e.Position) + Vector3.up * 2f;
             Blast(place, Mathf.Max(6f, e.Value * 0.62f), 1f);
             Sound?.Invoke("ShellExplosion", place, 1f);
+        }
+
+        // Repairs --------------------------------------------------------------------------------
+
+        private void KeepRepairing(in SimEvent e)
+        {
+            var repair = new Repair
+            {
+                Source = e.Source, Target = e.Target, From = PlaceOf(e.Source, e.Position), To = PlaceOf(e.Target, e.TargetPosition),
+                // A little longer than the pause between two events, so the beam does not flicker
+                Until = time + (World.RepairEventTicks + 4f) / TicksPerSecond
+            };
+            for (int i = 0; i < repairs.Count; i++)
+            {
+                if (repairs[i].Source != e.Source) { continue; }
+                repair.SparkTimer = repairs[i].SparkTimer;
+                repairs[i] = repair;
+                return;
+            }
+            repairs.Add(repair);
+        }
+
+        private void UpdateRepairs(float deltaTime)
+        {
+            for (int i = repairs.Count - 1; i >= 0; i--)
+            {
+                Repair r = repairs[i];
+                if (time > r.Until)
+                {
+                    repairs[i] = repairs[repairs.Count - 1];
+                    repairs.RemoveAt(repairs.Count - 1);
+                    continue;
+                }
+                if (units.TryGet(r.Source.Value, out UnitView source)) { r.From = source.Position; }
+                if (r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView target)) { r.To = target.Position; }
+                Vector3 half = (r.To - r.From) * 0.5f;
+                if (half.sqrMagnitude > 1f)
+                {
+                    // The beam wanders over the hull like a welder
+                    float phase = time * 2.3f + r.Source.Index * 1.7f;
+                    // On top of the hull: inside it, the beam would end at the outer wall
+                    float reach = r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView hull) ? data.Units[hull.Type].Radius : 4f;
+                    Vector3 spot = r.To + new Vector3(Mathf.Sin(phase) * reach * 0.4f, reach * 0.75f, Mathf.Cos(phase * 1.31f) * reach * 0.4f);
+                    half = (spot - r.From) * 0.5f;
+                    float strength = Mathf.Clamp01((r.Until - time) * 6f);
+                    particles.AddNow(EffectKind.Beam, r.From + half, half, new Vector2(0.6f, half.magnitude), new Color(0.2f, 0.95f, 0.6f, 0.2f * strength), 0f, r.Source.Index * 0.37f % 1f);
+                    particles.AddNow(EffectKind.Glow, spot, Vector3.zero, new Vector2(3.2f, 1f), new Color(0.35f, 1f, 0.7f, 0.9f * strength), 0f, 0f);
+                    r.SparkTimer -= deltaTime;
+                    if (r.SparkTimer <= 0f)
+                    {
+                        r.SparkTimer = Random.Range(0.08f, 0.22f);
+                        Sparks(spot, (-half).normalized, 2, 14f, new Color(0.75f, 1f, 0.85f, 1f));
+                    }
+                    Hum?.Invoke("LoopRepairBeam", spot, 0.8f * strength);
+                }
+                repairs[i] = r;
+            }
         }
 
         // Destruction ----------------------------------------------------------------------------
