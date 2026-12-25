@@ -67,14 +67,28 @@ namespace Rts.Sim
         public bool IsVisible;
         public int Owner;
         public int Tier;
+        /// <summary>Where its owner started. Nobody else can take it or hurt its turrets.</summary>
+        public bool IsHome;
+        /// <summary>Levels of all structures, packed. See <see cref="LevelOf"/>.</summary>
+        public uint Levels;
 
         // Visible only
+        /// <summary>Tick until which the turrets cannot be hurt after a capture, or 0.</summary>
+        public int ProtectedUntil;
+        public float ShieldHp;
+        /// <summary>Tick at which a broken shield comes back, or 0 while it works.</summary>
+        public int ShieldDownUntil;
         public bool IsConquerable;
         public int CapturingFaction;
         /// <summary>0 to 1.</summary>
         public float CaptureProgress;
         public bool IsContested;
         public int TurretCount;
+        /// <summary>The ship on the building pad is there for everyone to see. Only its owner knows the rest of the queue.</summary>
+        public bool IsBuilding;
+        public UnitType Building;
+        /// <summary>Progress of the ship on the pad, 0 to 1.</summary>
+        public float ProductionProgress;
 
         // Owner and server only
         public bool HasPrivateInfo;
@@ -83,9 +97,44 @@ namespace Rts.Sim
         public Vec2 SpawnPoint;
         public bool IsUpgrading;
         public float UpgradeProgress;
+        /// <summary>One bit per structure that is being upgraded.</summary>
+        public byte StructuresUpgrading;
+        public StructureProgress StructureProgress;
         public int QueueLength;
-        /// <summary>Progress of the first queue entry, 0 to 1.</summary>
-        public float ProductionProgress;
+
+        public const int LevelBits = 3;
+
+        /// <summary>1 or more, or 0 if it is not built or the viewer has not explored the base.</summary>
+        public int LevelOf(StructureType type) => (int)Levels >> (int)type * LevelBits & (1 << LevelBits) - 1;
+
+        public bool IsUpgradingStructure(StructureType type) => (StructuresUpgrading >> (int)type & 1) != 0;
+
+        /// <summary>True while nothing can hurt the turrets: a home base, or one that was just captured.</summary>
+        public bool IsUntouchable(int tick) => IsHome || tick < ProtectedUntil;
+    }
+
+    /// <summary>0 to 1 for each structure.</summary>
+    public struct StructureProgress
+    {
+        private float _a, _b, _c, _d, _e, _f;
+
+        public float this[StructureType type]
+        {
+            get => type == StructureType.Refinery ? _a : type == StructureType.Reactor ? _b : type == StructureType.Storage ? _c
+                : type == StructureType.Shield ? _d : type == StructureType.Shipyard ? _e : _f;
+            set
+            {
+                switch (type)
+                {
+                    case StructureType.Refinery: _a = value; break;
+                    case StructureType.Reactor: _b = value; break;
+                    case StructureType.Storage: _c = value; break;
+                    case StructureType.Shield: _d = value; break;
+                    case StructureType.Shipyard: _e = value; break;
+                    default: _f = value; break;
+                }
+            }
+        }
     }
 
     public struct FactionStats

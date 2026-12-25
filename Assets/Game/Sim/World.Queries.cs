@@ -191,16 +191,29 @@ namespace Rts.Sim
                 info.IsExplored = true;
                 info.Owner = _knownOwner[known];
                 info.Tier = _knownTier[known] + 1;
+                info.Levels = _knownLevels[known];
+                info.IsHome = info.Owner == owner && IsSafeHome(b);
                 return true;
             }
             info.IsExplored = true;
             info.Owner = owner;
             info.Tier = _bTier[b] + 1;
-            info.IsConquerable = _bActiveTurrets[b] == 0;
+            info.Levels = PackedLevels(b);
+            info.IsHome = IsSafeHome(b);
+            info.ProtectedUntil = _tick < _bProtectedUntil[b] ? _bProtectedUntil[b] : 0;
+            info.ShieldHp = _bShield[b];
+            info.ShieldDownUntil = _bShieldDownUntil[b];
+            info.IsConquerable = _bActiveTurrets[b] == 0 && !info.IsHome;
             info.CapturingFaction = _bCapturer[b];
             info.CaptureProgress = MathF.Min(1f, _bCapture[b]);
             info.IsContested = _bContested[b] != 0;
             info.TurretCount = _bActiveTurrets[b];
+            info.IsBuilding = _bQueueCount[b] > 0;
+            if (info.IsBuilding)
+            {
+                info.Building = (UnitType)_bQueue[b * ProductionSlots];
+                info.ProductionProgress = Share(_bProduction[b], _data.Units[(int)info.Building].BuildTime);
+            }
             if (!OwnsOrServer(viewer, owner)) return true;
 
             info.HasPrivateInfo = true;
@@ -209,9 +222,14 @@ namespace Rts.Sim
             info.SpawnPoint = SpawnPointOf(b);
             info.IsUpgrading = _bUpgrade[b] >= 0f;
             if (info.IsUpgrading) info.UpgradeProgress = Share(_bUpgrade[b], _data.BaseTiers[_bTier[b]].UpgradeTime);
+            for (int s = 0; s < StructureCount; s++)
+            {
+                float done = _sUpgrade[b * StructureCount + s];
+                if (done < 0f) continue;
+                info.StructuresUpgrading |= (byte)(1 << s);
+                info.StructureProgress[(StructureType)s] = Share(done, LevelOf(b, (StructureType)s).UpgradeTime);
+            }
             info.QueueLength = _bQueueCount[b];
-            if (info.QueueLength > 0)
-                info.ProductionProgress = Share(_bProduction[b], _data.Units[_bQueue[b * ProductionSlots]].BuildTime);
             return true;
         }
 

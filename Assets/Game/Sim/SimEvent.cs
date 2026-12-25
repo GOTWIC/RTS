@@ -38,7 +38,13 @@ namespace Rts.Sim
         /// Repeats every <see cref="World.RepairEventTicks"/> while a repair goes on. Source: who repairs. Target: what.
         /// Faction: owner of the source. Position and TargetPosition: where they are.
         /// </summary>
-        Repairing
+        Repairing,
+        /// <summary>Source: the base. Faction: owner. Item: structure type. Value: new level.</summary>
+        StructureUpgraded,
+        /// <summary>Source: the base. Faction: owner. OtherFaction: who broke it. The shield is off for a while.</summary>
+        ShieldDown,
+        /// <summary>Source: the base. Faction: owner. The shield works again.</summary>
+        ShieldUp
     }
 
     /// <summary>

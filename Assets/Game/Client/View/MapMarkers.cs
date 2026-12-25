@@ -5,7 +5,7 @@ namespace Rts.Client
     /// <summary>Rings, bars, lines and icons drawn on the map.</summary>
     public sealed class MapMarkers : System.IDisposable
     {
-        private enum Kind { Ring, Arc, Bar, Ping, Line, Disc, Selection, Icon }
+        private enum Kind { Ring, Arc, Bar, Ping, Line, Disc, Selection, Icon, Sector }
 
         private struct Ping
         {
@@ -14,7 +14,7 @@ namespace Rts.Client
             public float Start, Size;
         }
 
-        private const float PingSeconds = 0.55f;
+        private const float PingSeconds = 0.5f;
         // Above the grid, below the ships. Marks for things that have a height stay at that height.
         private const float Ground = -5f;
 
@@ -48,6 +48,19 @@ namespace Rts.Client
             Flat(Kind.Selection, center, radius, width, color, 0, 0);
 
         public void Disc(Vector3 center, float radius, Color color) => Flat(Kind.Disc, center, radius, 0, color, 0, 0);
+
+        /// <summary>The area a weapon covers.</summary>
+        /// <param name="nearest">Shortest range, or 0.</param>
+        /// <param name="yaw">Middle of the arc, in degrees clockwise from +Z.</param>
+        /// <param name="arc">Full angle in degrees. 360 for all around.</param>
+        public void Sector(Vector3 center, float radius, float nearest, float yaw, float arc, float width, Color color)
+        {
+            ground.Add(new QuadBatch.Quad
+            {
+                Kind = (float)Kind.Sector, Position = center.y == 0f ? new Vector3(center.x, Ground, center.z) : center, Size = new Vector2(radius + width * 2f, width), Color = color.linear,
+                Rotation = yaw * Mathf.Deg2Rad, Progress = arc >= 359f ? 1f : arc / 360f, Seed = nearest / Mathf.Max(0.01f, radius)
+            });
+        }
 
         private void Flat(Kind kind, Vector3 center, float radius, float width, Color color, float progress, float seed)
         {
@@ -83,7 +96,7 @@ namespace Rts.Client
             Kind = (float)Kind.Icon, Position = position, Size = new Vector2(halfSize, halfSize), Rotation = yaw * Mathf.Deg2Rad, Color = color.linear, Seed = shape
         });
 
-        /// <summary>A short animation that confirms an order.</summary>
+        /// <summary>A circle that grows and fades, to confirm an order.</summary>
         public void AddPing(Vector3 position, Color color, float size) =>
             pings.Add(new Ping { Position = position, Color = color, Size = size, Start = Time.unscaledTime });
 

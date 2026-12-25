@@ -7,7 +7,7 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
-        private const int SaveVersion = 1;
+        private const int SaveVersion = 2;
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -185,9 +185,26 @@ namespace Rts.Sim
             s.Sync(_bQueue, count * ProductionSlots);
             s.Sync(_bQueueCount, count);
             s.Sync(_bProduction, count);
+            s.Sync(_bHome, count);
+            s.Sync(_bProtectedUntil, count);
+            s.Sync(_bShield, count);
+            s.Sync(_bShieldDownUntil, count);
+            s.Sync(_bShieldHit, count);
+            s.Sync(_sLevel, count * StructureCount);
+            s.Sync(_sUpgrade, count * StructureCount);
+            for (int k = 0; k < count * StructureCount && !s.IsWriting; k++)
+            {
+                int top = _data.Structures[k % StructureCount].Levels.Length;
+                s.Check(_sLevel[k] >= FirstLevel(k % StructureCount) && SimMath.IsFinite(_sUpgrade[k]));
+                // Balance changes may have removed the highest levels.
+                _sLevel[k] = (byte)Math.Min(_sLevel[k], top);
+                if (_sLevel[k] == top) _sUpgrade[k] = -1f;
+            }
             for (int b = 0; b < count && !s.IsWriting; b++)
             {
                 s.Check(IsInsideMap(_bPos[b]) && IsInsideMap(_bRally[b]) && _bRallyCount[b] >= 0);
+                s.Check(_bHome[b] <= 1 && _bProtectedUntil[b] >= 0 && _bShieldDownUntil[b] >= 0 && _bShieldHit[b] >= 0 && IsAmount(_bShield[b]));
+                _bShield[b] = MathF.Min(_bShield[b], LevelOf(b, StructureType.Shield).ShieldHp);
                 s.Check(_bOwner[b] <= _factionCapacity && _bCapturer[b] <= _factionCapacity);
                 s.Check(_bOwner[b] == Neutral || IsAliveFaction(_bOwner[b]));
                 s.Check(_bTier[b] >= 0 && _bTier[b] < _data.BaseTiers.Length && _bQueueCount[b] >= 0 && _bQueueCount[b] <= ProductionSlots);
@@ -304,6 +321,7 @@ namespace Rts.Sim
                 s.Sync(new Span<ulong>(_fogExplored, f * _fogWords, _fogWords));
                 s.Sync(new Span<ushort>(_knownOwner, f * _baseCount, _baseCount));
                 s.Sync(new Span<byte>(_knownTier, f * _baseCount, _baseCount));
+                s.Sync(new Span<uint>(_knownLevels, f * _baseCount, _baseCount));
             }
         }
 

@@ -77,6 +77,13 @@ namespace Rts.Sim
         public static Command CancelUpgrade(int baseIndex) =>
             new Command { Type = CommandType.CancelUpgrade, BaseIndex = baseIndex };
 
+        public static Command UpgradeStructure(int baseIndex, StructureType type) =>
+            new Command { Type = CommandType.UpgradeStructure, BaseIndex = baseIndex, ItemType = (int)type };
+
+        /// <summary>Stops an upgrade of a structure and refunds its full cost.</summary>
+        public static Command CancelStructure(int baseIndex, StructureType type) =>
+            new Command { Type = CommandType.CancelStructure, BaseIndex = baseIndex, ItemType = (int)type };
+
         private static Command ForUnits(CommandType type, EntityId[] units, int count, bool queued,
             Vec2 position = default, EntityId target = default) =>
             new Command

@@ -16,12 +16,10 @@ internal static class Program
 {
     private static World Create(ulong seed, int players, int bases)
     {
-        // The same density of bases as the full map
-        float half = 2400f * MathF.Sqrt(bases / 150f);
         return new World(new WorldConfig
         {
-            Seed = seed, FactionCount = players, MapHalfSize = MathF.Max(700f, half), MaxUnits = 8192,
-            MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 4 }
+            Seed = seed, FactionCount = players, MapHalfSize = MapGenerator.HalfSizeFor(bases), MaxUnits = 8192,
+            MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 2 }
         });
     }
 

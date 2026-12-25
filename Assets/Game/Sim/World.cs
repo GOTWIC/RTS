@@ -20,6 +20,9 @@ namespace Rts.Sim
         public const int ServerView = -1;
         public const int TurretSlots = 6;
         public const int ProductionSlots = 5;
+        public const int StructureCount = 6;
+        /// <summary>Limited by the bits in <see cref="BaseInfo.Levels"/>.</summary>
+        public const int MaxStructureLevels = 7;
 
         private readonly WorldConfig _config;
         private readonly GameData _data;
@@ -71,6 +74,15 @@ namespace Rts.Sim
         private int[] _bQueueCount;
         private float[] _bProduction; // Seconds done on the first entry
         private int[] _bActiveTurrets;
+        private byte[] _bHome; // The base its owner started on
+        private int[] _bProtectedUntil; // Tick
+        private float[] _bShield; // Hit points left
+        private int[] _bShieldDownUntil; // Tick, 0 while the shield works
+        private int[] _bShieldHit; // Tick of the last damage
+
+        // Structures, StructureCount per base
+        private byte[] _sLevel; // 1-based, 0 when not built
+        private float[] _sUpgrade; // Seconds done, -1 when not upgrading
 
         // Turrets, TurretSlots per base
         private byte[] _tState;

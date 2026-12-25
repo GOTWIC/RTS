@@ -325,7 +325,7 @@ namespace Rts.Sim.Tests
         {
             GameData data = GameData.CreateDefault();
             var settings = new MapSettings();
-            MapDefinition map = MapGenerator.Generate(settings, 2400f, factions, data, (ulong)seed);
+            MapDefinition map = MapGenerator.Generate(settings, 3600f, factions, data, (ulong)seed);
             Assert.AreEqual(settings.BaseCount, map.Bases.Length);
             Assert.Greater(map.Asteroids.Length, 100);
 
@@ -351,7 +351,7 @@ namespace Rts.Sim.Tests
             float closest = float.MaxValue;
             for (int f = 1; f <= factions; f++)
                 for (int g = 1; g < f; g++) closest = Math.Min(closest, Vec2.Distance(starts[f], starts[g]));
-            double ideal = factions == 2 ? 6000 : Math.Sqrt(2.0 / Math.Sqrt(3.0) * 4500.0 * 4500.0 / factions);
+            double ideal = factions == 2 ? 9000 : Math.Sqrt(2.0 / Math.Sqrt(3.0) * 6750.0 * 6750.0 / factions);
             TestContext.WriteLine($"closest starts {closest:0} apart, ideal {ideal:0}, {map.Asteroids.Length} asteroids");
             Assert.Greater(closest, ideal * 0.6);
         }

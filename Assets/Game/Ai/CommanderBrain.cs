@@ -12,7 +12,7 @@ namespace Rts.Ai
     public sealed class CommanderBrain : IBrain
     {
         // The longest turret range plus the ring the turrets stand on, with some margin
-        private const float TurretReach = 265f;
+        private const float TurretReach = 280f;
 
         private sealed class Front
         {
@@ -39,6 +39,8 @@ namespace Rts.Ai
             public float Army;
             public int SeenAt;
             public int FailedAt;
+            /// <summary>Tick until which its turrets cannot be hurt, because it was just captured.</summary>
+            public int ProtectedUntil;
         }
 
         private static readonly float[] StrongMix = { 0.04f, 0.15f, 0.2f, 0.55f, 0f, 0.06f };
@@ -104,7 +106,11 @@ namespace Rts.Ai
             if (!world.TryGetFaction(faction, out FactionInfo info) || info.State != FactionState.Alive || world.GetMatch().IsOver) { return; }
 
             Look();
-            if (ownBases.Count > 0) { home = PositionOf(ownBases[0]); }
+            if (ownBases.Count > 0)
+            {
+                home = PositionOf(ownBases[0]);
+                foreach (int b in ownBases) { if (world.TryGetBase(faction, b, out BaseInfo own) && own.IsHome) { home = own.Position; } }
+            }
             rich = info.Population > info.PopulationCap * 0.85f && info.Metal > info.MetalStorage * 0.6f;
             Defend();
             Attack();
@@ -141,22 +147,47 @@ namespace Rts.Ai
                 k.Turrets = TurretValue(b);
                 k.Army = EnemyValue(info.Position, 260f, false);
                 k.SeenAt = world.Tick;
+                k.ProtectedUntil = info.ProtectedUntil;
                 known[b] = k;
             }
         }
 
+        /// <summary>
+        /// Whether attacking this base is pointless: nobody can take a home base, and one that was just captured
+        /// cannot be hurt for longer than it takes to get there.
+        /// </summary>
+        private bool IsUntouchable(in BaseInfo info, float distance)
+        {
+            if (info.IsExplored && info.IsHome) { return true; }
+            float travel = distance / 25f * world.TickRate;
+            return known.TryGetValue(info.Index, out Known k) && k.ProtectedUntil > world.Tick + travel;
+        }
+
+        /// <summary>
+        /// How much a shield adds to the fighting value of turrets. Until it breaks it takes its share of the damage,
+        /// which works like more hit points, and value grows with the root of those.
+        /// </summary>
+        private static float ShieldFactor(StructureLevelDef shield, float shieldHp, float turretHp)
+        {
+            if (turretHp <= 0f || shield.ShieldReduction <= 0f) { return 1f; }
+            float most = shield.ShieldReduction >= 1f ? shieldHp : turretHp * shield.ShieldReduction / (1f - shield.ShieldReduction);
+            return MathF.Sqrt(1f + MathF.Min(shieldHp, most) / turretHp);
+        }
+
         private float TurretValue(int b)
         {
-            float value = 0f;
+            float value = 0f, hp = 0f;
             for (int slot = 0; slot < World.TurretSlots; slot++)
             {
                 if (world.TryGetTurret(faction, b, slot, out TurretInfo turret) && turret.State == TurretState.Active)
                 {
                     TurretDef def = world.Data.Turrets[(int)turret.Type];
                     value += Value(turret.Hp, def.Weapon, 0f) * 1.3f;
+                    hp += turret.Hp;
                 }
             }
-            return value;
+            world.TryGetBase(faction, b, out BaseInfo info);
+            return value * ShieldFactor(world.Data.Level(StructureType.Shield, info.LevelOf(StructureType.Shield)), info.ShieldHp, hp);
         }
 
         private float EnemyValue(Vec2 center, float radius, bool remember)
@@ -354,6 +385,7 @@ namespace Rts.Ai
             if (front.Target < 0) { return false; }
             world.TryGetBase(faction, front.Target, out BaseInfo info);
             if (info.Owner != 0 && world.AreAllied(faction, info.Owner)) { return false; }
+            if (IsUntouchable(info, 400f)) { return false; }
             if (world.Tick - front.StartedAt > 240 * world.TickRate)
             {
                 // Something is in the way that this AI doesn't understand: try another base first
@@ -388,6 +420,7 @@ namespace Rts.Ai
                 float risk = Risk(turrets, k.Army / (1f + age / 120f), siege, strength);
 
                 float distance = Vec2.Distance(info.Position, from);
+                if (IsUntouchable(info, distance)) { continue; }
                 foreach (int own in ownBases) { distance = MathF.Min(distance, Vec2.Distance(info.Position, PositionOf(own)) * 1.1f); }
                 float tier = info.IsExplored ? info.Tier : 1;
                 // Close, weak and rich is good. Players are worth a detour, more so for aggressive styles.
@@ -407,13 +440,15 @@ namespace Rts.Ai
         {
             BaseTierDef[] tiers = world.Data.BaseTiers;
             int tier = Math.Clamp(info.IsExplored ? info.Tier : 1, 1, tiers.Length);
-            float value = 0f;
+            float value = 0f, hp = 0f;
             foreach (TurretType type in tiers[tier - 1].NeutralGarrison)
             {
                 TurretDef def = world.Data.Turrets[(int)type];
                 value += Value(def.MaxHp, def.Weapon, 0f) * 1.3f;
+                hp += def.MaxHp;
             }
-            return value;
+            StructureLevelDef shield = world.Data.Level(StructureType.Shield, tiers[tier - 1].NeutralShieldLevel);
+            return value * ShieldFactor(shield, shield.ShieldHp, hp);
         }
 
         private void Advance(Front front, Vec2 target)
@@ -451,11 +486,11 @@ namespace Rts.Ai
             }
             spread = fighters > 0 ? spread / fighters : 0f;
             float distance = Vec2.Distance(center, target);
-            Vec2 staging = target + (center - target).NormalizedOr(new Vec2(0, 1)) * 330f;
+            Vec2 staging = target + (center - target).NormalizedOr(new Vec2(0, 1)) * 345f;
             bool waited = world.Tick - front.StartedAt > 120 * world.TickRate;
-            if (distance > 420f && spread > 60f && !waited || distance > (waited ? 480f : 380f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
+            if (distance > 435f && spread > 60f && !waited || distance > (waited ? 495f : 395f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
 
-            if (skill.FocusesFire && info.IsVisible && !open && distance < 330f && EnemyValue(center, 200f, true) < 60f)
+            if (skill.FocusesFire && info.IsVisible && !open && distance < 345f && EnemyValue(center, 200f, true) < 60f)
             {
                 // No defenders left: put everything on the weakest turret
                 EntityId weakest = EntityId.None;
@@ -523,7 +558,7 @@ namespace Rts.Ai
         }
 
         /// <summary>A place next to a base, out of reach of hostile turrets, on the side that faces the target.</summary>
-        private Vec2 SafeSpot(Vec2 around, Vec2 toward, float radius = 95f, int except = -1)
+        private Vec2 SafeSpot(Vec2 around, Vec2 toward, float radius = 130f, int except = -1)
         {
             Vec2 wish = (toward - around).NormalizedOr(new Vec2(0, 1));
             Vec2 best = around;
@@ -601,7 +636,7 @@ namespace Rts.Ai
                 scouting[unit.Id] = best;
                 // Look from outside the range of the turrets
                 Vec2 target = PositionOf(best);
-                Travel(unit.Id, unit.Position, SafeSpot(target, unit.Position, 300f, best));
+                Travel(unit.Id, unit.Position, SafeSpot(target, unit.Position, 310f, best));
             }
         }
 
@@ -675,7 +710,7 @@ namespace Rts.Ai
             foreach (Unit unit in units) { if (Fights(unit.Type)) { fighting++; } }
 
             bool full = population >= info.PopulationCap - 1;
-            if (TryUpgrade(ref metal, ref energy, full)) { return; }
+            TryUpgrade(ref metal, ref energy, full);
             BuildTurrets(ref metal, ref energy, full);
 
             foreach (int b in ByFront())
@@ -746,20 +781,70 @@ namespace Rts.Ai
             return (UnitType)best;
         }
 
+        /// <summary>
+        /// Starts at most one upgrade: the affordable one that is worth most for its price. Production pays for
+        /// itself, so it comes first. The rest answers a need: storage when it runs over, a shipyard when money piles
+        /// up, a shield where the enemy comes, a bigger station when nothing else can grow.
+        /// </summary>
         private bool TryUpgrade(ref float metal, ref float energy, bool full)
         {
+            GameData data = world.Data;
+            world.TryGetFaction(faction, out FactionInfo own);
             float reserve = full ? 1f : 1.5f - 0.5f * style.Growth;
+            bool flush = metal > own.MetalStorage * 0.6f, overflowing = metal > own.MetalStorage * 0.85f || energy > own.EnergyStorage * 0.9f;
+            int running = 0;
             foreach (int b in ownBases)
             {
                 world.TryGetBase(faction, b, out BaseInfo info);
-                if (info.IsUpgrading) { if (ownBases.Count < 6) { return false; } continue; }
-                if (info.Tier >= world.Data.BaseTiers.Length || info.IsContested) { continue; }
-                Cost cost = world.Data.BaseTiers[info.Tier - 1].UpgradeCost;
-                if (metal < cost.Metal * reserve || energy < cost.Energy * reserve) { continue; }
-                if (EnemyValue(info.Position, 350f, false) > 0f) { continue; }
-                if (world.Submit(faction, Command.UpgradeBase(b)) == RejectReason.None) { return true; }
+                if (info.IsUpgrading) { running++; }
+                for (int s = 0; s < World.StructureCount; s++) { if (info.IsUpgradingStructure((StructureType)s)) { running++; } }
             }
-            return false;
+            // Money in upgrades is money not in ships
+            if (running > (flush ? 2 + ownBases.Count : full ? 2 + ownBases.Count / 2 : ownBases.Count / 2)) { return false; }
+
+            Command best = default;
+            Cost bestCost = default;
+            float bestWorth = 0f;
+            foreach (int b in ownBases)
+            {
+                world.TryGetBase(faction, b, out BaseInfo info);
+                if (info.IsContested || EnemyValue(info.Position, 350f, false) > 0f) { continue; }
+                bool grown = true;
+                for (int s = 0; s < World.StructureCount; s++)
+                {
+                    var type = (StructureType)s;
+                    int level = info.LevelOf(type);
+                    if (info.IsUpgradingStructure(type) || level >= data.LevelLimit(type, info.Tier)) { continue; }
+                    StructureLevelDef now = data.Level(type, level), next = data.Level(type, level + 1);
+                    float price = now.UpgradeCost.Metal + 2f * now.UpgradeCost.Energy, worth;
+                    switch (type)
+                    {
+                        case StructureType.Refinery: worth = next.MetalPerSecond - now.MetalPerSecond; grown = false; break;
+                        case StructureType.Reactor: worth = 2f * (next.EnergyPerSecond - now.EnergyPerSecond); grown = false; break;
+                        case StructureType.Storage: worth = overflowing ? 6f : 0f; break;
+                        case StructureType.Shipyard: worth = flush ? (next.BuildSpeed - now.BuildSpeed) * 25f : 0f; break;
+                        case StructureType.Shield: worth = info.IsHome || !flush ? 0f : 4f + 4f * style.Defence; break;
+                        default: worth = flush ? 1.5f : 0f; break; // Radar
+                    }
+                    Consider(Command.UpgradeStructure(b, type), now.UpgradeCost, worth / MathF.Max(1f, price), metal, energy);
+                }
+                if (info.IsUpgrading || info.Tier >= data.BaseTiers.Length) { continue; }
+                Cost cost = data.BaseTiers[info.Tier - 1].UpgradeCost;
+                float room = data.BaseTiers[info.Tier].Population - data.BaseTiers[info.Tier - 1].Population;
+                Consider(Command.UpgradeBase(b), cost, room * (full ? 0.6f : grown ? 0.3f : 0.08f) / MathF.Max(1f, cost.Metal + 2f * cost.Energy), metal, energy);
+            }
+            if (bestWorth <= 0f || world.Submit(faction, best) != RejectReason.None) { return false; }
+            metal -= bestCost.Metal;
+            energy -= bestCost.Energy;
+            return true;
+
+            void Consider(Command command, Cost cost, float worth, float haveMetal, float haveEnergy)
+            {
+                if (worth <= bestWorth || haveMetal < cost.Metal * reserve || haveEnergy < cost.Energy * reserve) { return; }
+                bestWorth = worth;
+                best = command;
+                bestCost = cost;
+            }
         }
 
         private void BuildTurrets(ref float metal, ref float energy, bool full)

@@ -103,7 +103,12 @@ namespace Rts.Client
             BaseView free = match.Game.Bases.Where(b => b.Info.Index != home).OrderBy(b => (b.Info.Position - match.Game.Bases[home].Info.Position).Length).First();
             Vec2 there = free.Info.Position;
             // Neutral stations defend themselves
-            app.Host.Post(game => { for (int i = 0; i < 16; i++) { game.World.SpawnUnit(UnitType.Frigate, me, there + new Vec2(-130f + i % 8 * 14f, -120f + i / 8 * 16f)); } });
+            app.Host.Post(game =>
+            {
+                var fleet = new EntityId[16];
+                for (int i = 0; i < fleet.Length; i++) { fleet[i] = game.World.SpawnUnit(UnitType.Frigate, me, there + new Vec2(-130f + i % 8 * 14f, -120f + i / 8 * 16f)); }
+                game.World.Submit(me, Command.AttackMove(fleet, fleet.Length, there));
+            });
             match.Camera.FocusOn(new Vector3(there.X, 0f, there.Z), true);
             match.Camera.SetDistance(150f);
             yield return Until(() => free.Info.IsConquerable, 40f, "a neutral station can be disarmed");

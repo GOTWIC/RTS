@@ -9,6 +9,8 @@ namespace Rts.Sim
         public float DominationShare = 0.6f;
         /// <summary>Domination: seconds the share must be held without a break.</summary>
         public float DominationSeconds = 120f;
+        /// <summary>LastStanding with safe home bases: share of all other bases a side must hold.</summary>
+        public float ConquestShare = 0.9f;
     }
 
     /// <summary>One base on a map.</summary>
@@ -51,7 +53,7 @@ namespace Rts.Sim
     {
         public ulong Seed = 1;
         /// <summary>The map spans -MapHalfSize..MapHalfSize on both axes.</summary>
-        public float MapHalfSize = 2400f;
+        public float MapHalfSize = 3600f;
         /// <summary>Simulation steps per second.</summary>
         public int TickRate = 20;
 
@@ -103,6 +105,7 @@ namespace Rts.Sim
             GameData.Require(Data != null && Match != null && Controllers != null, "Data, Match and Controllers must be set");
             GameData.Require(Match.Mode <= MatchMode.Endless, "unknown match mode");
             GameData.Require(Match.DominationShare > 0f && Match.DominationShare <= 1f, "DominationShare must be above 0 and at most 1");
+            GameData.Require(Match.ConquestShare > 0f && Match.ConquestShare <= 1f, "ConquestShare must be above 0 and at most 1");
             GameData.Require(SimMath.IsFinite(Match.DominationSeconds) && Match.DominationSeconds >= 0f, "DominationSeconds must not be negative");
             Data.Validate();
         }

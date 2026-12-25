@@ -91,7 +91,7 @@ Trust and performance
 - [x] Fire, smoke, beams, trails, wrecks, battle damage on hulls
 - [x] Sound effects and music that follows the action
 - [x] Planets in the background, made from maps of real ones
-- [x] Ships slide out of their station when built; turrets and upgrades rise as a frame that gets its plates, with welding sparks
+- [x] Turrets and upgrades rise as a frame that gets its plates, with welding sparks
 
 ## Phase 6: Towards the MMO
 
@@ -108,3 +108,17 @@ Trust and performance
 - [x] Chat window: all, clan, private
 - [x] AI players that chat like people: small local language model, with prewritten lines as fallback (220 tests, `Tools/ChatLab/README.md` compares nine models)
 - [x] Clans: create, join, invite, lead; AI players answer, and found clans among themselves in larger matches
+
+## After the first play test
+
+- [x] Pictures of the ships instead of icons, on buttons and on the map
+- [x] Range and fire arc of the ship or turret under the pointer
+- [x] Fire arcs per ship: nobody turns to fire at what is inside its arc
+- [x] Diamond formation
+- [x] Growing circle for orders
+- [x] Home bases are safe; captured bases are protected for five minutes
+- [x] Wider zoom, half-size ships and turrets, larger bases, 50% more room between them
+- [x] High fire rate with low damage; siege guns stay slow and heavy. More smoke
+- [x] Shields with five levels
+- [x] Structures that are upgraded one by one: refinery, reactor, storage, shield, shipyard, and a radar to build
+- [x] Ships are built in the open on a pad, as an outline that fills in, then fly out

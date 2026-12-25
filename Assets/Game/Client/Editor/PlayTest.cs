@@ -137,6 +137,48 @@ namespace Rts.Client.Editor
                 return Elapsed > 4 && Shot("play_turret_build");
             });
             Do("own picture", 6, () => { Look(HomeBase(), 190); return Elapsed > 2.5 && Shot("play_home"); });
+            Do("a ship grows on the pad", 25, () =>
+            {
+                BaseView home = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction));
+                if (shots < 20)
+                {
+                    shots = 20;
+                    Match.Selection.Clear();
+                    int me = Match.Game.Faction, index = home.Info.Index;
+                    app.Host.Post(game =>
+                    {
+                        game.World.SetResources(me, 5000, 5000);
+                        game.World.Submit(me, Command.Train(index, UnitType.Frigate));
+                        game.World.Submit(me, Command.UpgradeStructure(index, StructureType.Refinery));
+                        game.World.Submit(me, Command.UpgradeStructure(index, StructureType.Radar));
+                    });
+                }
+                var pad = new Vector3(Sim.World.PadDirection.X, 0, Sim.World.PadDirection.Z) * 46;
+                Look(HomeBase() + pad * 0.9f, shots < 22 ? 62 : 200);
+                if (shots == 20 && home.Info.IsBuilding && home.Info.ProductionProgress > 0.3f) { shots = 21; Shot("play_pad_1"); }
+                if (shots == 21 && home.Info.IsBuilding && home.Info.ProductionProgress > 0.75f) { shots = 22; Shot("play_pad_2"); }
+                return shots == 22 && Elapsed > 14.5 && Shot("play_structures");
+            });
+            Do("siege of a neutral base", 30, () =>
+            {
+                Vector3 home = HomeBase();
+                BaseView target = Match.Game.Bases.Where(b => !b.IsOwnedBy(Match.Game.Faction)).OrderBy(b => (b.Info.Position - new Vec2(home.x, home.z)).Length).First();
+                Vec2 at = target.Info.Position;
+                if (shots < 30)
+                {
+                    shots = 30;
+                    int me = Match.Game.Faction;
+                    app.Host.Post(game =>
+                    {
+                        for (int i = 0; i < 18; i++) { game.World.SpawnUnit(i % 3 == 0 ? UnitType.Artillery : i % 3 == 1 ? UnitType.Frigate : UnitType.Fighter, me, at + new Vec2(-110f + i % 6 * 12f, -100f - i / 6 * 12f)); }
+                    });
+                }
+                Look(new Vector3(at.X - 25, 0, at.Z - 30), Elapsed < 7 ? 170 : 100);
+                if (shots == 30 && Elapsed > 4) { shots = 31; Shot("play_siege_1"); }
+                if (shots == 31 && Elapsed > 6) { shots = 32; Shot("play_siege_2"); }
+                return Elapsed > 9 && Shot("play_siege_3");
+            });
+            Do("zoomed out", 6, () => { Look(HomeBase(), 900); return Elapsed > 3 && Shot("play_zoomed_out"); });
             Do("station panel", 6, () => { Match.Selection.SelectBase(Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Index); return Elapsed > 2 && Shot("play_station"); });
             Do("fleet panel", 6, () => { Match.Selection.Set(Match.Units.Units.Where(u => u.Owner == Match.Game.Faction).Select(u => u.Id)); return Elapsed > 2 && Shot("play_fleet"); });
             Do("leaving saves the match", 10, () =>
@@ -185,7 +227,7 @@ namespace Rts.Client.Editor
                 int own = 0, foreign = 0;
                 foreach (UnitView other in units)
                 {
-                    if ((other.Position - units[i].Position).sqrMagnitude > 110 * 110) { continue; }
+                    if ((other.Position - units[i].Position).sqrMagnitude > 75 * 75) { continue; }
                     if (other.Owner == units[i].Owner) { own++; } else { foreign++; }
                 }
                 float score = Mathf.Min(own, foreign * 2) + (own + foreign) * 0.1f;

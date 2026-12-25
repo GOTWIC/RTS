@@ -19,16 +19,16 @@ namespace Rts.Client
         [SerializeField] private float moveSharpness = 14f;
 
         [Header("Zoom")]
-        [SerializeField] private float minDistance = 35f;
-        [SerializeField] private float maxDistance = 420f;
-        [SerializeField] private float startDistance = 130f;
-        [SerializeField] private float zoomStep = 0.16f;
+        [SerializeField] private float minDistance = 20f;
+        [SerializeField] private float maxDistance = 1500f;
+        [SerializeField] private float startDistance = 125f;
+        [SerializeField] private float zoomStep = 0.18f;
         [SerializeField] private float zoomSharpness = 11f;
         [SerializeField] private float nearPitch = 48f;
-        [SerializeField] private float farPitch = 68f;
+        [SerializeField] private float farPitch = 72f;
 
         [Header("Map")]
-        [SerializeField] private float mapHalfSize = 2400f;
+        [SerializeField] private float mapHalfSize = 3600f;
 
         private Camera cam;
         private Vector3 focus, targetFocus;
@@ -181,7 +181,7 @@ namespace Rts.Client
 
         private void Apply()
         {
-            Quaternion rotation = Quaternion.Euler(Mathf.Lerp(nearPitch, farPitch, ZoomFraction), yaw, 0);
+            Quaternion rotation = Quaternion.Euler(Mathf.Lerp(nearPitch, farPitch, Mathf.InverseLerp(30f, 480f, distance)), yaw, 0);
             transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
         }
     }

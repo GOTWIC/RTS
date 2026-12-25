@@ -91,6 +91,7 @@ namespace Rts.Sim
             public int PopulationQueued;
             public int PopulationCap;
             public int Bases;
+            public int Homes; // Those among them that nobody can take
             public float MetalPerSecond;
             public float EnergyPerSecond;
             public int MetalStorage;

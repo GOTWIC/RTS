@@ -117,10 +117,10 @@ namespace Rts.Client.Ui
             string[] train = { "Q", "W", "E", "R", "T", "Y" };
             Group(right, "Base",
                 train[0] + "|Scout", train[1] + "|Fighter", train[2] + "|Frigate", train[3] + "|Artillery", train[4] + "|Conqueror", train[5] + "|Support",
-                "Shift+key|Fill the queue", "U|Upgrade", "Right-click|Set the rally point");
+                "Shift+key|Fill the queue", "U|Upgrade the station", "Z to N|Upgrade a structure", "Right-click|Set the rally point");
             Group(right, "Interface", "Enter|Chat", "Tab|Switch channel, or player list", "L|Clans", "F1|This page", "Esc|Menu, or cancel");
             Window.With(Head("Controls", close), Ui.Box("help").With(left, middle, right),
-                Ui.Text("To take a base: destroy its turrets, then bring a conqueror and keep enemies away until it is done.", "help__note"));
+                Ui.Text("To take a base: destroy its turrets, then bring a conqueror and keep enemies away until it is done. Home bases can't be taken, and a captured base is protected for five minutes. Point at a ship or turret to see its range.", "help__note"));
         }
 
         private static void Group(VisualElement column, string title, params string[] rows)

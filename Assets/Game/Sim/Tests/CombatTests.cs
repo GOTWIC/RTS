@@ -29,7 +29,7 @@ namespace Rts.Sim.Tests
             EntityId shooter = world.Spawn(UnitType.Fighter, 1, 0f, 0f);
             world.Spawn(UnitType.Conqueror, 2, 0f, 40f);
             int shots = world.Record(6f).FindAll(e => e.Type == SimEventType.ShotFired && e.Source == shooter).Count;
-            Assert.That(shots, Is.InRange(9, 11)); // 6 s at one shot per 0.6 s
+            Assert.That(shots, Is.InRange(28, 31)); // 6 s at one shot per 0.2 s
         }
 
         [Test]
@@ -84,7 +84,7 @@ namespace Rts.Sim.Tests
             var world = new World(config);
             EntityId gun = world.Spawn(UnitType.Artillery, 1, 0f, -150f);
             EntityId center = world.Spawn(UnitType.Conqueror, 2, 0f, 0f);
-            EntityId edge = world.Spawn(UnitType.Conqueror, 2, 26f, 0f);
+            EntityId edge = world.Spawn(UnitType.Conqueror, 2, 14f, 0f);
             world.Run(0.3f);
             world.Accept(1, Command.Attack(new[] { gun }, 1, center));
             List<SimEvent> hits = world.Record(6f).FindAll(e => e.Type == SimEventType.Hit);

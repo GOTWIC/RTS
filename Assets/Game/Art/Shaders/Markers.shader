@@ -33,6 +33,7 @@ Shader "RTS/Markers"
             #define DISC 5
             #define SELECTION 6
             #define ICON 7
+            #define SECTOR 8
 
             struct Varyings
             {
@@ -123,14 +124,14 @@ Shader "RTS/Markers"
                 }
                 else if (kind == PING)
                 {
-                    float t = 1.0 - pow(1.0 - progress, 3.0);
-                    float radius = input.size.x * lerp(0.95, 0.3, t);
-                    float ring = Band(r - radius, input.size.x * 0.035);
-                    // Four small wedges that close in on the spot
-                    float2 folded = abs(uv.x) > abs(uv.y) ? float2(uv.y, abs(uv.x)) : float2(uv.x, abs(uv.y));
-                    float wedge = max(abs(folded.x) * 1.4 + (folded.y - lerp(0.75, 0.3, t)), lerp(0.55, 0.12, t) - folded.y);
-                    ring = max(ring * 0.8, 1.0 - smoothstep(0.0, fwidth(wedge) * 1.5, wedge));
-                    color.a *= ring * (1.0 - progress * progress);
+                    // A circle that grows out of the spot, light at its middle, and fades
+                    float t = 1.0 - pow(1.0 - progress, 2.2);
+                    float radius = input.size.x * lerp(0.06, 0.93, t);
+                    float ring = Band(r - radius, input.size.x * lerp(0.07, 0.022, t));
+                    float inside = saturate(1.0 - r / max(radius, 0.001));
+                    float veil = r < radius ? 0.10 + 0.22 * pow(1.0 - inside, 3.0) : 0.0;
+                    float core = exp(-pow(r / (input.size.x * 0.10), 2.0)) * (1.0 - t);
+                    color.a *= saturate(ring + veil + core) * (1.0 - progress * progress);
                 }
                 else if (kind == LINE_MARK)
                 {
@@ -164,6 +165,21 @@ Shader "RTS/Markers"
                     float outline = 1.0 - smoothstep(-pixel, pixel, d - 0.17);
                     color.rgb = lerp(half3(0.0, 0.0, 0.0), color.rgb * 1.15, shape);
                     color.a *= outline * lerp(0.7, 1.0, shape);
+                }
+                else if (kind == SECTOR)
+                {
+                    // Where a ship can shoot: progress = half the angle as a share of a half turn, seed = shortest range as a share
+                    float width = input.size.y, reach = input.size.x - width * 2.0, nearest = seed * reach;
+                    float half_ = progress * PI;
+                    float away = abs(atan2(sin(angle - input.data.w), cos(angle - input.data.w)));
+                    bool whole = progress > 0.995;
+                    float side = whole ? -1e4 : r * sin(clamp(away - half_, -HALF_PI, HALF_PI));
+                    bool inside = r < reach && r > nearest && side < 0.0;
+                    float fill = inside ? 0.09 + 0.16 * smoothstep(0.6, 1.0, r / reach) : 0.0;
+                    float lines = 0.0;
+                    if (whole || away < half_) { lines = max(Band(r - reach, width), nearest > 0.0 ? Band(r - nearest, width) * 0.8 : 0.0); }
+                    if (!whole && r < reach && r > nearest) { lines = max(lines, Band(side, width) * 0.7); }
+                    color.a *= saturate(fill + lines);
                 }
                 clip(color.a - 0.003);
                 return color;

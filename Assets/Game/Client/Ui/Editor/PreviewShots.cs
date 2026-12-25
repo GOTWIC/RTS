@@ -148,6 +148,7 @@ namespace Rts.Client.Ui.Editor
                 hud.AlertCards.Add(AlertKind.BaseAttacked, 11, Words.BaseName(11) + " is under attack", at);
             });
             Shot("tip-train", () => { Busy(home); }, then: () => PointTo(Find("order", 3)));
+            Shot("tip-structure", () => { Busy(home); }, then: () => PointTo(Find("structure", 3)));
             Shot("tip-turret", () => { Busy(home); }, then: () => PointTo(Find("slot", 1)));
             Shot("tip-bar", () => InMatch(), then: () => PointTo(Find("resource")));
 
@@ -213,6 +214,7 @@ namespace Rts.Client.Ui.Editor
             BaseView view = match.Game.Bases[b];
             for (int i = 0; i < view.Info.QueueLength; i++) { match.Send(Command.CancelTraining(b, 0)); }
             if (view.Info.IsUpgrading) { match.Send(Command.CancelUpgrade(b)); }
+            for (int s = 0; s < World.StructureCount; s++) { if (view.Info.IsUpgradingStructure((StructureType)s)) { match.Send(Command.CancelStructure(b, (StructureType)s)); } }
             for (int s = 0; s < 6; s++) { if (view.Turrets[s].State == TurretState.Building) { match.Send(Command.CancelTurret(b, s)); } }
             match.Tick(2);
         }
@@ -233,6 +235,8 @@ namespace Rts.Client.Ui.Editor
             match.Selection.SelectBase(b);
             match.Send(Command.BuildTurret(b, 2, TurretType.Missile));
             if (match.Game.Bases[b].Info.Tier < 3) { match.Send(Command.UpgradeBase(b)); }
+            match.Send(Command.UpgradeStructure(b, StructureType.Refinery));
+            match.Send(Command.UpgradeStructure(b, StructureType.Radar));
             foreach (UnitType t in new[] { UnitType.Frigate, UnitType.Artillery, UnitType.Conqueror, UnitType.Fighter }) { match.Send(Command.Train(b, t)); }
             match.Send(Command.SetRally(b, home + new Vec2(70, 40)));
             match.Tick(90);

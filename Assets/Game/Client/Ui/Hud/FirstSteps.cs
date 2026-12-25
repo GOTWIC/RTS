@@ -39,6 +39,7 @@ namespace Rts.Client.Ui
                 new Step { Text = "Send them somewhere", How = "Right-click on the map. Press A first to attack on the way.", Done = HasMovingShip },
                 new Step { Text = "Build a frigate", How = "Click your base, then the frigate at the bottom right.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && Builds(b, UnitType.Frigate)) },
                 new Step { Text = "Add a turret to your base", How = "Click your base, then a free turret slot.", Done = HasNewTurret },
+                new Step { Text = "Upgrade a structure", How = "Click your base, then the refinery or another part of it.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && (b.Info.StructuresUpgrading != 0 || b.Info.IsUpgrading)) },
                 new Step { Text = "Disarm a neutral base", How = "Send several warships. All its turrets have to go.", Done = () => OwnsMore() || AnyBase(b => b.Info.IsVisible && b.Info.Owner != hud.Faction && b.Info.IsConquerable) },
                 new Step { Text = "Capture it", How = "Bring a conqueror, right-click the base and keep enemies away.", Done = OwnsMore }
             };

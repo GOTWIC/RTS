@@ -150,6 +150,7 @@ namespace Rts.Client.Ui
             if (hud.Context.Camera != null) { hud.Context.Camera.PointerOverUi = over; }
 
             minimap.Refresh();
+            hud.Pictures.Refresh();
             commands.RefreshModes();
             ShowMode();
             float now = Time.unscaledTime;
@@ -175,7 +176,7 @@ namespace Rts.Client.Ui
             Selection s = hud.Selection;
             bool one = s.BaseIndex < 0 && s.Units.Count == 1, many = s.Units.Count > 1, station = s.BaseIndex >= 0 && s.BaseIndex < hud.Bases.Length;
             selection.style.visibility = one || many || station ? Visibility.Visible : Visibility.Hidden;
-            if (!station) { selection.RemoveFromClassList("selection--compact"); }
+            if (!station) { selection.RemoveFromClassList("selection--compact"); selection.RemoveFromClassList("selection--base"); }
             unitCard.Show(one);
             fleet.Show(many);
             basePanel.Show(station);
@@ -223,6 +224,7 @@ namespace Rts.Client.Ui
             if (keys.tabKey.wasPressedThisFrame && !keys.altKey.isPressed) { TogglePlayers(); }
             if (keys.spaceKey.wasPressedThisFrame) { alerts.JumpToLatest(); }
             commands.HandleKeys(keys);
+            basePanel.HandleKeys(keys);
         }
 
         // Esc closes the innermost thing first and opens the menu when nothing is left

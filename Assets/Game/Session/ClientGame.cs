@@ -73,7 +73,7 @@ namespace Rts.Session
         /// <summary>0 while spectating.</summary>
         public int Faction { get; private set; }
         public bool IsSpectating => IsReady && Faction == 0;
-        public float MapHalfSize { get; private set; } = 2400;
+        public float MapHalfSize { get; private set; } = 3600;
         public int TickRate { get; private set; } = 20;
         public MatchMode Mode { get; private set; }
         public Asteroid[] Asteroids { get; private set; } = Array.Empty<Asteroid>();

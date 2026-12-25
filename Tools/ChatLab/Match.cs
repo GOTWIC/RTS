@@ -32,7 +32,7 @@ internal sealed class Match : IDisposable
         int bases = players * 5;
         var world = new World(new WorldConfig
         {
-            Seed = seed, FactionCount = players, MapHalfSize = MathF.Max(700f, 2400f * MathF.Sqrt(bases / 150f)), MaxUnits = 8192,
+            Seed = seed, FactionCount = players, MapHalfSize = MapGenerator.HalfSizeFor(bases), MaxUnits = 8192,
             MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 4 }
         });
         Game = new ServerGame(world, (connection, data, delivery) => { if (delivery == Delivery.Reliable) { toClient.Add(data.ToArray()); } });

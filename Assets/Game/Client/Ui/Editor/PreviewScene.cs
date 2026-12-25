@@ -51,6 +51,15 @@ namespace Rts.Client.Ui.Editor
                 Color team = match.ColorOf(info.Owner);
                 Model station = models.Station(info.Tier, info.Owner);
                 if (station != null) { drawer.Add(station, at, Quaternion.Euler(0f, b * 47f % 360f, 0f), 1f, team, new Vector3(0f, 1f, 0f), 0f, time); }
+                Model ring = models.Ring.For(info.Owner);
+                if (ring != null) { drawer.Add(ring, at, Quaternion.identity, 1f, team, new Vector3(0f, 1f, 0f), 0f, time); }
+                for (int s = 0; s < Rts.Sim.World.StructureCount; s++)
+                {
+                    Model structure = models.Structure((StructureType)s, info.LevelOf((StructureType)s));
+                    if (structure == null) { continue; }
+                    Vector3 offset = HudState.ToWorld(Rts.Sim.World.StructureOffset((StructureType)s, match.Data.TurretRingRadius));
+                    drawer.Add(structure, at + offset, Quaternion.LookRotation(offset), 1f, team, new Vector3(0f, 1f, 0f), 0f, time);
+                }
                 markers.Ring(at, match.Data.BaseRadius + 6f, 0.18f, new Color(team.r, team.g, team.b, 0.6f));
                 if (match.Selection.BaseIndex == b) { markers.Selection(at, match.Data.BaseRadius + 11f, 0.6f, Color.white); }
                 foreach (TurretInfo turret in match.Game.Bases[b].Turrets)

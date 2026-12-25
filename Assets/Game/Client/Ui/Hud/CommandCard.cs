@@ -13,20 +13,24 @@ namespace Rts.Client.Ui
         private sealed class OrderButton : UiButton
         {
             private readonly Label key, caption;
+            private readonly PictureView picture;
             private readonly Label metal, energy;
             private int state = -1;
 
-            public OrderButton(Icon icon, string title, string hotkey, Cost? cost = null) : base("order")
+            public OrderButton(Icon icon, string title, string hotkey, Cost? cost = null, bool pictured = false) : base("order")
             {
                 key = Ui.Text(hotkey, "order__key");
                 caption = Ui.Text(title, "order__name");
-                this.With(new IconView(icon, "order__icon"), key);
+                if (pictured) { picture = new PictureView("order__picture", "order__icon"); this.With(picture, Ui.Box("order__shade")); } else { Add(new IconView(icon, "order__icon")); }
+                Add(key);
                 if (cost == null) { Add(caption); return; }
                 metal = Ui.Text(cost.Value.Metal.ToString(), "order__metal number");
                 energy = Ui.Text(cost.Value.Energy.ToString(), "order__energy number");
                 AddToClassList("order--priced");
                 Add(Ui.Box("order__cost").With(metal, cost.Value.Energy > 0 ? energy : null));
             }
+
+            public void Show(RenderTexture shown, Icon otherwise) => picture.Set(shown, otherwise);
 
             public string Name { set { if (caption.text != value) { caption.text = value; } } }
 
@@ -71,7 +75,7 @@ namespace Rts.Client.Ui
             {
                 var type = (UnitType)i;
                 UnitDef unit = hud.Data.Units[i];
-                train[i] = new OrderButton(Icons.Of(type), unit.Name, i < TrainKeys.Length ? KeyName(TrainKeys[i]) : "", unit.Cost);
+                train[i] = new OrderButton(Icons.Of(type), unit.Name, i < TrainKeys.Length ? KeyName(TrainKeys[i]) : "", unit.Cost, true);
                 train[i].Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.Train(view, type, c.Shift ? BaseView.QueueSlots : 1); } };
                 int index = i;
                 train[i].Tip(t =>
@@ -83,7 +87,7 @@ namespace Rts.Client.Ui
                     t.Population = unit.Population;
                     t.Body = Words.About(type) + " Shift-click fills the queue.";
                     if (!hud.OwnsSelectedBase(out BaseView view)) { return; }
-                    t.Seconds = unit.BuildTime / hud.TierOf(view).BuildSpeed;
+                    t.Seconds = unit.BuildTime / hud.BuildSpeedOf(view);
                     t.Problem = hud.WhyNotTrain(view, type);
                 });
                 builder.Add(train[i]);
@@ -144,6 +148,7 @@ namespace Rts.Client.Ui
             for (int i = 0; i < train.Length; i++)
             {
                 Cost cost = hud.Data.Units[i].Cost;
+                train[i].Show(hud.Pictures.Unit((UnitType)i, hud.Faction), Icons.Of((UnitType)i));
                 train[i].Afford(e.Metal >= cost.Metal, e.Energy >= cost.Energy, hud.WhyNotTrain(view, (UnitType)i) != null);
             }
             clearRally.Blocked = !view.Info.HasRally;
@@ -189,9 +194,8 @@ namespace Rts.Client.Ui
             t.HasCost = true;
             t.Cost = now.UpgradeCost;
             t.Seconds = now.UpgradeTime;
-            t.Body = hud.Text.Clear().Add('+').AddShort(next.MetalPerSecond - now.MetalPerSecond, 1).Add(" metal and +")
-                .AddShort(next.EnergyPerSecond - now.EnergyPerSecond, 1).Add(" energy per second, +").Add(next.Population - now.Population)
-                .Add(" population, more storage, faster building.").ToString();
+            t.Body = hud.Text.Clear().Add("A larger station. +").Add(next.Population - now.Population)
+                .Add(" population, and its structures can grow up to level ").Add(next.MaxStructureLevel).Add('.').ToString();
             t.Problem = hud.WhyNotUpgrade(view);
         }
 

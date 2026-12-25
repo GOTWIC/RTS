@@ -165,7 +165,7 @@ namespace Rts.Sim
             }
             else if (distance <= stats.EngageRange)
             {
-                _look[i] = position - _uPos[i];
+                TurnToFire(i, position);
                 TryFire(i, stats, target, position);
             }
             else
@@ -335,7 +335,7 @@ namespace Rts.Sim
 
             if (distance <= stats.EngageRange)
             {
-                _look[i] = position - _uPos[i];
+                TurnToFire(i, position);
                 if (stats.HasWeapon) TryFire(i, stats, target, position);
                 else Repair(i, stats, target, position);
             }
@@ -346,10 +346,26 @@ namespace Rts.Sim
             return true;
         }
 
+        /// <summary>
+        /// Ships only turn when the target is outside their fire arc, and no further than it takes. Repairers have no
+        /// arc.
+        /// </summary>
+        private void TurnToFire(int i, Vec2 position)
+        {
+            ref readonly UnitRuntime stats = ref _unitStats[_uType[i]];
+            if (!stats.HasWeapon) return;
+            float arcCos = _weapons[_uType[i]].ArcCos;
+            if (arcCos <= -1f) return;
+            Vec2 offset = position - _uPos[i];
+            if (InArc(Vec2.Dot(offset, _uFacing[i]), offset.LengthSquared, arcCos)) return;
+            _look[i] = offset;
+        }
+
         private EntityId Acquire(int i, in UnitRuntime stats, float range)
         {
             if (stats.HasWeapon)
-                return AcquireEnemy(_uFaction[i], _uPos[i], range, stats.MinRange, _weapons[_uType[i]].DamageRow);
+                return AcquireEnemy(_uFaction[i], _uPos[i], range, stats.MinRange, _weapons[_uType[i]].DamageRow,
+                    _uFacing[i], _weapons[_uType[i]].ArcCos);
             return stats.CanRepair ? AcquireRepair(i, range) : EntityId.None;
         }
 

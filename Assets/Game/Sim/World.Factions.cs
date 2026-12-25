@@ -83,6 +83,11 @@ namespace Rts.Sim
 
         private void EquipStartBase(int b, int faction, bool withUnits)
         {
+            if (withUnits)
+            {
+                _bHome[b] = 1;
+                RecomputeTotals(faction);
+            }
             for (int s = 0; s < TurretSlots; s++) ClearTurret(b * TurretSlots + s);
             for (int s = 0; s < _data.StartTurrets.Length; s++)
                 PlaceTurret(b * TurretSlots + s * TurretSlots / _data.StartTurrets.Length, (int)_data.StartTurrets[s], true);
@@ -214,7 +219,7 @@ namespace Rts.Sim
         private void RecomputeTotals(int faction)
         {
             ref FactionTotals totals = ref _fTotals[faction];
-            totals.Bases = 0;
+            totals.Bases = totals.Homes = 0;
             totals.MetalPerSecond = totals.EnergyPerSecond = 0f;
             totals.MetalStorage = totals.EnergyStorage = 0;
             totals.PopulationCap = totals.PopulationQueued = 0;
@@ -223,10 +228,15 @@ namespace Rts.Sim
                 if (_bOwner[b] != faction) continue;
                 BaseTierDef tier = _data.BaseTiers[_bTier[b]];
                 totals.Bases++;
-                totals.MetalPerSecond += tier.MetalPerSecond;
-                totals.EnergyPerSecond += tier.EnergyPerSecond;
-                totals.MetalStorage += tier.MetalStorage;
-                totals.EnergyStorage += tier.EnergyStorage;
+                if (IsSafeHome(b)) totals.Homes++;
+                for (int s = 0; s < StructureCount; s++)
+                {
+                    StructureLevelDef level = LevelOf(b, (StructureType)s);
+                    totals.MetalPerSecond += level.MetalPerSecond;
+                    totals.EnergyPerSecond += level.EnergyPerSecond;
+                    totals.MetalStorage += level.MetalStorage;
+                    totals.EnergyStorage += level.EnergyStorage;
+                }
                 totals.PopulationCap += tier.Population;
                 for (int k = 0; k < _bQueueCount[b]; k++)
                     totals.PopulationQueued += _unitStats[_bQueue[b * ProductionSlots + k]].Population;
@@ -297,12 +307,27 @@ namespace Rts.Sim
                 EndMatch(first);
                 return;
             }
-            if (_config.Match.Mode == MatchMode.Domination) UpdateDomination();
+            if (_config.Match.Mode == MatchMode.Domination)
+            {
+                UpdateDomination();
+                return;
+            }
+            // Everyone keeps a home base, so being the last one with a base is out of the question.
+            if (!_data.SafeHomeBases || !opponents) return;
+            int winner = LeaderWith(_config.Match.ConquestShare);
+            if (winner != 0) EndMatch(winner);
         }
 
-        private void UpdateDomination()
+        /// <summary>
+        /// The side that holds at least this share of the bases that can be taken (home bases are not among them),
+        /// named by one of its factions. 0 if there is none, or a tie.
+        /// </summary>
+        private int LeaderWith(float share)
         {
-            int needed = Math.Max(1, (int)MathF.Ceiling(_config.Match.DominationShare * _baseCount - 1e-3f));
+            int contestable = _baseCount;
+            for (int f = 1; f <= _factionCapacity; f++) contestable -= _fTotals[f].Homes;
+            if (contestable <= 0) return 0;
+            int needed = Math.Max(1, (int)MathF.Ceiling(share * contestable - 1e-3f));
             int leader = 0, most = 0;
             bool tied = false;
             for (int f = 1; f <= _factionCapacity; f++)
@@ -310,14 +335,19 @@ namespace Rts.Sim
                 if (_fState[f] != (byte)FactionState.Alive || (leader != 0 && AreAllied(leader, f))) continue;
                 int bases = 0;
                 for (int g = 1; g <= _factionCapacity; g++)
-                    if (AreAllied(f, g)) bases += _fTotals[g].Bases;
+                    if (AreAllied(f, g)) bases += _fTotals[g].Bases - _fTotals[g].Homes;
                 if (bases < needed || bases < most) continue;
                 // With a share of half or less, several sides can hold enough. Then the largest leads, if there is one.
                 tied = bases == most;
                 most = bases;
                 leader = f;
             }
-            if (tied) leader = 0;
+            return tied ? 0 : leader;
+        }
+
+        private void UpdateDomination()
+        {
+            int leader = LeaderWith(_config.Match.DominationShare);
             int side = leader == 0 ? 0 : _fAlliance[leader] != 0 ? -_fAlliance[leader] : leader;
             if (side != _dominationSide)
             {

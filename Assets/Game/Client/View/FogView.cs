@@ -90,7 +90,7 @@ namespace Rts.Client
                 if (!info.IsExplored) { continue; }
                 if (info.Owner != 0 && game.AreAllied(info.Owner, game.Faction))
                 {
-                    Reveal(info.Position.X, info.Position.Z, data.BaseTiers[Mathf.Clamp(info.Tier - 1, 0, data.BaseTiers.Length - 1)].Vision, visible);
+                    Reveal(info.Position.X, info.Position.Z, data.VisionOf(info.Tier, info.LevelOf(StructureType.Radar)), visible);
                 }
                 // After reconnecting, only the bases tell what was explored before
                 else { Reveal(info.Position.X, info.Position.Z, 120f, explored); }

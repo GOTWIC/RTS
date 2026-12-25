@@ -13,7 +13,7 @@ namespace Rts.Client
             camera.transform.SetParent(parent, false);
             camera.fieldOfView = 40f;
             camera.nearClipPlane = 2f;
-            camera.farClipPlane = 6000f;
+            camera.farClipPlane = 8000f;
             camera.clearFlags = CameraClearFlags.Skybox;
             camera.allowHDR = true;
             UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();

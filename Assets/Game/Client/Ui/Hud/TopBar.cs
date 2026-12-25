@@ -76,7 +76,7 @@ namespace Rts.Client.Ui
 
             bases = Ui.Text("", "stat__value number");
             VisualElement basesBox = new VisualElement().AddClasses("stat").With(new IconView(Icon.Station), bases);
-            basesBox.Tip(t => { t.Title = "Bases"; t.Body = "Each base adds income, storage and population. Lose the last one and you are out."; });
+            basesBox.Tip(t => { t.Title = "Bases"; t.Body = "Each base adds income, storage and population. Your home base can't be taken."; });
 
             clock = Ui.Text("0:00", "topbar__clock number");
             mode = Ui.Text("", "topbar__mode");

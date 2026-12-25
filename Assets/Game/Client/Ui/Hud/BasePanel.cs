@@ -12,7 +12,7 @@ namespace Rts.Client.Ui
         /// <summary>One turret position. Sits where the turret stands in the world, seen from above.</summary>
         private sealed class TurretSlot : UiButton
         {
-            private readonly IconView icon = new IconView(Icon.None, "slot__icon");
+            private readonly PictureView picture = new PictureView("slot__picture", "slot__icon");
             private readonly UiButton cancel;
             private float ring = -1f;
             private Color ringColor;
@@ -23,11 +23,11 @@ namespace Rts.Client.Ui
             {
                 cancel = UiButton.WithIcon(Icon.Close, "slot__cancel", cancelClicked);
                 cancel.Tip("Cancel construction", "Refunds the full cost.");
-                this.With(icon, cancel);
+                this.With(picture, cancel);
                 generateVisualContent += Draw;
             }
 
-            public void Set(in TurretInfo turret, bool isOwn, bool visible)
+            public void Set(HudState hud, in TurretInfo turret, int owner, bool isOwn, bool visible)
             {
                 if (state != turret.State || own != isOwn)
                 {
@@ -39,7 +39,8 @@ namespace Rts.Client.Ui
                     cancel.Show(own && state == TurretState.Building);
                     MarkDirtyRepaint();
                 }
-                icon.Icon = turret.State != TurretState.Empty ? Icons.Of(turret.Type) : own ? Icon.Plus : Icon.None;
+                bool stands = turret.State != TurretState.Empty;
+                picture.Set(stands ? hud.Pictures.Turret(turret.Type, owner) : null, stands ? Icons.Of(turret.Type) : own ? Icon.Plus : Icon.None);
                 float share = turret.State == TurretState.Building ? turret.Progress :
                     turret.State == TurretState.Active && turret.MaxHp > 0f ? turret.Hp / turret.MaxHp : 0f;
                 Color color = turret.State == TurretState.Building ? new Color(0.56f, 0.77f, 0.88f) :
@@ -123,7 +124,7 @@ namespace Rts.Client.Ui
 
         private sealed class QueueSlot : UiButton
         {
-            public readonly IconView Picture = new IconView(Icon.None, "queue__icon");
+            public readonly PictureView Picture = new PictureView("queue__picture", "queue__icon");
             public readonly Bar Progress = new Bar("queue__bar");
             public int Shown = -2;
             public QueueSlot() : base("queue__slot") { this.With(Picture, Progress); }
@@ -137,7 +138,13 @@ namespace Rts.Client.Ui
         private readonly VisualElement whileBusy = Ui.Box("production__facts");
         private readonly Label allDone = Ui.Text("", "number"), meeting = Ui.Text("");
         private int shownAllDone = -1, shownMeeting = -1;
-        private readonly Bar statusBar = new Bar("base__bar");
+        private readonly Bar statusBar = new Bar("base__bar"), shieldBar = new Bar("base__bar");
+        private readonly Label shield = Ui.Text("", "base__status"), shieldNumber = Ui.Text("", "number base__percent"), growth = Ui.Text("", "base__income number");
+        private readonly VisualElement shieldRow;
+        private readonly StructureRow structures;
+        private readonly StructureLevels levels;
+        private int shownShield = -1, shownShieldNumber = -1;
+        private uint shownLevels;
         private readonly UiButton cancelUpgrade;
         private readonly TurretSlot[] slots = new TurretSlot[World.TurretSlots];
         private readonly QueueSlot[] queue = new QueueSlot[BaseView.QueueSlots];
@@ -162,7 +169,10 @@ namespace Rts.Client.Ui
             cancelUpgrade.Tip("Cancel upgrade", "Refunds the full cost.");
             pips = Ui.Box("pips");
             for (int i = 0; i < hud.Data.BaseTiers.Length; i++) { pips.Add(Ui.Box("pip")); }
-            facts = Ui.Box("base__facts").With(Ui.Box("base__tierrow").With(pips, tier), income);
+            facts = Ui.Box("base__facts").With(Ui.Box("base__tierrow").With(pips, tier), income, growth);
+            shieldRow = Ui.Box("base__statusrow").With(Ui.Box("base__statushead").With(shield, Ui.Box("grow"), shieldNumber), shieldBar);
+            structures = new StructureRow(hud);
+            levels = new StructureLevels(hud);
             statusRow = Ui.Box("base__statusrow").With(
                 Ui.Box("base__statushead").With(status, Ui.Box("grow"), statusNumber, cancelUpgrade), statusBar);
 
@@ -201,8 +211,9 @@ namespace Rts.Client.Ui
                     Ui.Box("production__fact").With(Ui.Text("New ships"), meeting)));
 
             this.With(
-                Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, relation), facts, Ui.Box("grow"), statusRow),
-                Ui.Box("divider"), ring, productionLine, production);
+                Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, relation), facts, levels, Ui.Box("grow"), shieldRow, statusRow),
+                Ui.Box("divider"),
+                Ui.Box("base__main").With(Ui.Box("base__top").With(ring, productionLine, production), structures));
 
             picker = new TurretPicker(hud);
             overlay.Add(picker);
@@ -211,13 +222,20 @@ namespace Rts.Client.Ui
         public bool PickerOpen => picker.IsShown();
         public void ClosePicker() => picker.Close();
 
+        public void HandleKeys(UnityEngine.InputSystem.Keyboard keys)
+        {
+            if (hud.OwnsSelectedBase(out _) && !keys.ctrlKey.isPressed && !keys.altKey.isPressed) { structures.HandleKeys(keys); }
+        }
+
+        internal void PressStructure(StructureType type) => structures.Press(type);
+
         public void Refresh(int index)
         {
             view = hud.Bases[index];
             if (index != shownBase)
             {
                 shownBase = index;
-                shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = -1;
+                shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = shownShield = shownShieldNumber = -1;
                 title.text = Words.BaseName(index);
                 picker.Close();
             }
@@ -225,12 +243,16 @@ namespace Rts.Client.Ui
             bool own = hud.OwnsSelectedBase(out _);
             ShowOwner(info);
             ShowTier(info, own);
+            ShowShield(info);
             ShowStatus(info, own);
+            structures.Show(own);
+            levels.Show(!own && info.IsExplored);
+            if (own) { structures.Refresh(view); } else { levels.Set(info); }
 
             Color by = info.CapturingFaction > 0 ? hud.TextColorOf(info.CapturingFaction) : Color.white;
             core.Set(info.IsExplored ? hud.ColorOf(info.Owner) : new Color(0.4f, 0.44f, 0.48f), info.IsVisible ? info.CaptureProgress : 0f, by);
             EnableInClassList("base--unseen", !info.IsVisible);
-            for (int i = 0; i < slots.Length; i++) { slots[i].Set(view.Turrets[i], own, info.IsVisible); }
+            for (int i = 0; i < slots.Length; i++) { slots[i].Set(hud, view.Turrets[i], info.Owner, own, info.IsVisible); }
             if (picker.IsShown())
             {
                 if (own && view.Turrets[picker.Slot].State == TurretState.Empty) { picker.Refresh(); } else { picker.Close(); }
@@ -238,6 +260,7 @@ namespace Rts.Client.Ui
             production.Show(own);
             productionLine.Show(own);
             parent.EnableInClassList("selection--compact", !own);
+            parent.EnableInClassList("selection--base", own);
             EnableInClassList("base--foreign", !own);
             if (own) { ShowQueue(info); }
         }
@@ -262,24 +285,56 @@ namespace Rts.Client.Ui
         private void ShowTier(in BaseInfo info, bool own)
         {
             int key = info.IsExplored ? info.Tier * 2 + (own ? 1 : 0) : 0;
-            if (key == shownTier) { return; }
+            if (key == shownTier && info.Levels == shownLevels) { return; }
             shownTier = key;
+            shownLevels = info.Levels;
             facts.Show(info.IsExplored);
             if (!info.IsExplored) { return; }
             for (int i = 0; i < pips.childCount; i++) { pips[i].EnableInClassList("pip--on", i < info.Tier); }
             hud.Text.Clear().Add("Tier ").Add(info.Tier).To(tier);
-            BaseTierDef def = hud.TierOf(view);
-            hud.Text.Clear().Add('+').AddShort(def.MetalPerSecond, 1).Add(" metal, +").AddShort(def.EnergyPerSecond, 1).Add(" energy").To(income);
+            hud.Text.Clear().Add('+').AddShort(hud.LevelOf(view, StructureType.Refinery).MetalPerSecond, 1).Add(" metal, +")
+                .AddShort(hud.LevelOf(view, StructureType.Reactor).EnergyPerSecond, 1).Add(" energy per second").To(income);
+            hud.Text.Clear().Add("Structures up to level ").Add(hud.TierOf(view).MaxStructureLevel).To(growth);
+            growth.Show(own);
+        }
+
+        private void ShowShield(in BaseInfo info)
+        {
+            StructureLevelDef def = hud.LevelOf(view, StructureType.Shield);
+            bool any = info.IsExplored && def.ShieldHp > 0f;
+            shieldRow.Show(any);
+            if (!any) { return; }
+            int down = hud.SecondsUntil(info.ShieldDownUntil);
+            int state = (down > 0 ? 1 : 0) + info.LevelOf(StructureType.Shield) * 2;
+            if (state != shownShield)
+            {
+                shownShield = state;
+                shownShieldNumber = -1;
+                if (down > 0) { shield.text = "Shield down, back in"; }
+                else { hud.Text.Clear().Add("Shield, ").Add(Mathf.RoundToInt(def.ShieldReduction * 100f)).Add("% less damage").To(shield); }
+                shieldBar.Tone = down > 0 ? "bad" : "";
+                shieldRow.EnableInClassList("base__statusrow--danger", down > 0);
+            }
+            shieldBar.Value = down > 0 ? 1f - down / hud.Data.ShieldDownTime : info.ShieldHp / def.ShieldHp;
+            int number = down > 0 ? down : Mathf.CeilToInt(info.ShieldHp);
+            if (number == shownShieldNumber) { return; }
+            shownShieldNumber = number;
+            hud.Text.Clear();
+            if (down > 0) { hud.Text.AddClock(number); } else { hud.Text.Add(number); }
+            hud.Text.To(shieldNumber);
         }
 
         private void ShowStatus(in BaseInfo info, bool own)
         {
             int state;
             float progress = 0f;
+            int safe = hud.SecondsUntil(info.ProtectedUntil);
             if (!info.IsExplored) { state = 1; }
             else if (!info.IsVisible) { state = 2; }
             else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = info.CaptureProgress; }
             else if (info.IsUpgrading) { state = 5; progress = info.UpgradeProgress; }
+            else if (info.IsHome) { state = 11; }
+            else if (safe > 0) { state = 10; progress = safe / hud.Data.CaptureProtection; }
             else if (info.IsConquerable) { state = own || hud.RelationTo(info.Owner) == Relation.Ally ? 6 : hud.IsWatching ? 9 : 7; }
             else if (!hud.IsWatching && (info.Owner == 0 || hud.RelationTo(info.Owner) == Relation.Enemy)) { state = 8; }
             else { state = 0; }
@@ -300,9 +355,11 @@ namespace Rts.Client.Ui
                     case 7: status.text = "No turrets left. Send a conqueror."; break;
                     case 8: status.text = "Destroy the turrets, then send a conqueror."; break;
                     case 9: status.text = "No turrets left"; break;
+                    case 10: status.text = own ? "Just captured. Turrets can't be hurt for" : "Just captured. Its turrets can't be hurt for"; break;
+                    case 11: status.text = own ? "Your home base. It can't be damaged or taken." : "A home base. It can't be damaged or taken."; break;
                     default: status.text = ""; break;
                 }
-                bool bar = state >= 3 && state <= 5;
+                bool bar = state >= 3 && state <= 5 || state == 10;
                 statusRow.Show(state != 0);
                 statusBar.Show(bar);
                 statusNumber.Show(bar);
@@ -312,10 +369,12 @@ namespace Rts.Client.Ui
                 statusBar.Tone = danger ? "bad" : state == 4 ? "warn" : "";
             }
             statusBar.Value = progress;
-            int percent = Mathf.FloorToInt(progress * 100f);
+            int percent = state == 10 ? safe : Mathf.FloorToInt(progress * 100f);
             if (percent == shownPercent) { return; }
             shownPercent = percent;
-            hud.Text.Clear().Add(percent).Add('%').To(statusNumber);
+            hud.Text.Clear();
+            if (state == 10) { hud.Text.AddClock(safe); } else { hud.Text.Add(percent).Add('%'); }
+            hud.Text.To(statusNumber);
         }
 
         private void ShowQueue(in BaseInfo info)
@@ -326,14 +385,14 @@ namespace Rts.Client.Ui
                 if (type != queue[i].Shown)
                 {
                     queue[i].Shown = type;
-                    queue[i].Picture.Icon = type >= 0 ? Icons.Of((UnitType)type) : Icon.None;
+                    queue[i].Picture.Set(type >= 0 ? hud.Pictures.Unit((UnitType)type, hud.Faction) : null, type >= 0 ? Icons.Of((UnitType)type) : Icon.None);
                     queue[i].EnableInClassList("queue__slot--empty", type < 0);
                 }
             }
             bool busy = info.QueueLength > 0;
             float work = 0f;
             for (int i = 0; i < info.QueueLength && i < queue.Length; i++) { work += hud.Data.Units[(int)view.Queue[i]].BuildTime * (i == 0 ? 1f - info.ProductionProgress : 1f); }
-            int total = Mathf.CeilToInt(work / hud.TierOf(view).BuildSpeed);
+            int total = Mathf.CeilToInt(work / hud.BuildSpeedOf(view));
             if (total != shownAllDone)
             {
                 shownAllDone = total;
@@ -351,7 +410,7 @@ namespace Rts.Client.Ui
             whileBusy.Show(busy);
             if (!busy) { shownSeconds = -1; return; }
             UnitDef unit = hud.Data.Units[(int)view.Queue[0]];
-            int seconds = Mathf.CeilToInt(unit.BuildTime / hud.TierOf(view).BuildSpeed * (1f - info.ProductionProgress));
+            int seconds = Mathf.CeilToInt(unit.BuildTime / hud.BuildSpeedOf(view) * (1f - info.ProductionProgress));
             if (building.text != unit.Name) { building.text = unit.Name; }
             if (seconds == shownSeconds) { return; }
             shownSeconds = seconds;
@@ -407,7 +466,7 @@ namespace Rts.Client.Ui
             TextBuffer text = hud.Text.Clear();
             if (turret.State == TurretState.Building)
             {
-                int seconds = Mathf.CeilToInt(def.BuildTime / hud.TierOf(view).BuildSpeed * (1f - turret.Progress));
+                int seconds = Mathf.CeilToInt(def.BuildTime / hud.BuildSpeedOf(view) * (1f - turret.Progress));
                 text.Add("Under construction, ").Add(seconds).Add(" s left. ");
             }
             text.Add("Hull ").Add(Mathf.CeilToInt(turret.Hp)).Add(" / ").Add(Mathf.CeilToInt(turret.MaxHp)).Add(". Range ").AddShort(def.Weapon.Range, 0).Add('.');
@@ -442,6 +501,7 @@ namespace Rts.Client.Ui
     {
         private readonly HudState hud;
         private readonly UiButton[] options;
+        private readonly PictureView[] pictures;
         private int baseIndex;
         private VisualElement anchor;
 
@@ -453,19 +513,21 @@ namespace Rts.Client.Ui
             this.AddClasses("panel picker");
             Add(Ui.Text("Build a turret", "heading"));
             options = new UiButton[hud.Data.Turrets.Length];
+            pictures = new PictureView[options.Length];
             for (int i = 0; i < options.Length; i++)
             {
                 var type = (TurretType)i;
                 TurretDef def = hud.Data.Turrets[i];
                 var button = new UiButton("picker__option", c => { if (!c.Right) { Build(type); } });
-                button.With(new IconView(Icons.Of(type), "picker__icon"),
+                pictures[i] = new PictureView("picker__picture", "picker__icon");
+                button.With(pictures[i],
                     Ui.Box("picker__text").With(Ui.Text(def.Name, "picker__name"), CostView.Create(def.Cost)));
                 button.Tip(t =>
                 {
                     t.Title = def.Name + " turret";
                     t.HasCost = true;
                     t.Cost = def.Cost;
-                    t.Seconds = def.BuildTime / hud.TierOf(hud.Bases[baseIndex]).BuildSpeed;
+                    t.Seconds = def.BuildTime / hud.BuildSpeedOf(hud.Bases[baseIndex]);
                     t.Body = hud.Text.Clear().Add(Words.About(type)).Add(" Range ").AddShort(def.Weapon.Range, 0).Add(", ")
                         .AddShort(def.Weapon.Damage / def.Weapon.Cooldown, 0).Add(" damage per second.").ToString();
                     t.Problem = hud.WhyNotAfford(def.Cost);
@@ -491,7 +553,11 @@ namespace Rts.Client.Ui
 
         public void Refresh()
         {
-            for (int i = 0; i < options.Length; i++) { options[i].Blocked = !hud.CanAfford(hud.Data.Turrets[i].Cost); }
+            for (int i = 0; i < options.Length; i++)
+            {
+                options[i].Blocked = !hud.CanAfford(hud.Data.Turrets[i].Cost);
+                pictures[i].Set(hud.Pictures.Turret((TurretType)i, hud.Faction), Icons.Of((TurretType)i));
+            }
         }
 
         private void Build(TurretType type)

@@ -5,7 +5,7 @@ namespace Rts.Sim
     // The only entry point for player and AI input. Nothing in a command is trusted.
     public sealed partial class World
     {
-        private const float FormationSpacing = 1.4f; // Of two unit radii; wide enough that resting slots never touch
+        private const float FormationSpacing = 2.2f; // Of two unit radii; wide enough that the shape shows and ships can turn
 
         private readonly int[] _commandUnits;
         private readonly float[] _commandKeys;
@@ -56,6 +56,8 @@ namespace Rts.Sim
                 case CommandType.CancelTurret:
                 case CommandType.UpgradeBase:
                 case CommandType.CancelUpgrade:
+                case CommandType.UpgradeStructure:
+                case CommandType.CancelStructure:
                     return ApplyToBase(faction, command);
                 default:
                     return RejectReason.UnknownCommand;
@@ -118,6 +120,29 @@ namespace Rts.Sim
                     if (!TrySpend(faction, _data.BaseTiers[_bTier[b]].UpgradeCost)) return RejectReason.InsufficientResources;
                     _bUpgrade[b] = 0f;
                     return RejectReason.None;
+                case CommandType.UpgradeStructure:
+                {
+                    if (command.ItemType < 0 || command.ItemType >= StructureCount) return RejectReason.InvalidType;
+                    var type = (StructureType)command.ItemType;
+                    int s = b * StructureCount + command.ItemType;
+                    if (_sLevel[s] >= _data.Structures[command.ItemType].Levels.Length) return RejectReason.MaxTier;
+                    if (_sUpgrade[s] >= 0f) return RejectReason.AlreadyUpgrading;
+                    if (_sLevel[s] >= _data.LevelLimit(type, _bTier[b] + 1)) return RejectReason.TierTooLow;
+                    // A home base cannot be hurt, so a better shield would be money for nothing.
+                    if (type == StructureType.Shield && IsSafeHome(b)) return RejectReason.HomeBase;
+                    if (!TrySpend(faction, LevelOf(b, type).UpgradeCost)) return RejectReason.InsufficientResources;
+                    _sUpgrade[s] = 0f;
+                    return RejectReason.None;
+                }
+                case CommandType.CancelStructure:
+                {
+                    if (command.ItemType < 0 || command.ItemType >= StructureCount) return RejectReason.InvalidType;
+                    int s = b * StructureCount + command.ItemType;
+                    if (_sUpgrade[s] < 0f) return RejectReason.NotUpgrading;
+                    Refund(faction, LevelOf(b, (StructureType)command.ItemType).UpgradeCost);
+                    _sUpgrade[s] = -1f;
+                    return RejectReason.None;
+                }
                 default: // CancelUpgrade
                     if (_bUpgrade[b] < 0f) return RejectReason.NotUpgrading;
                     Refund(faction, _data.BaseTiers[_bTier[b]].UpgradeCost);
@@ -167,6 +192,17 @@ namespace Rts.Sim
             if (count == 0) return RejectReason.NoValidUnits;
 
             Vec2 targetPosition = default;
+            if (command.Type == CommandType.Attack || command.Type == CommandType.Capture)
+            {
+                // Say why, but only to someone who sees the base and so knows already.
+                int b = command.Target.Kind == EntityKind.Base ? command.Target.Index
+                    : command.Target.Kind == EntityKind.Turret ? command.Target.Index / TurretSlots : -1;
+                if (IsBaseIndex(b) && !AreAllied(faction, _bOwner[b]) && IsVisible(faction, _bPos[b]))
+                {
+                    if (IsSafeHome(b)) return RejectReason.HomeBase;
+                    if (command.Type == CommandType.Attack && IsUntouchable(b)) return RejectReason.Protected;
+                }
+            }
             if (command.Type == CommandType.Attack)
             {
                 if (!CanAttack(faction, command.Target, out targetPosition)) return RejectReason.InvalidTarget;
@@ -306,9 +342,10 @@ namespace Rts.Sim
         }
 
         /// <summary>
-        /// Gives every unit its own slot in a block around the destination, facing the way the group travels.
-        /// Sturdy units stand in front, artillery at the back. Slots go to units by their side of the group, so
-        /// paths rarely cross. All of them travel at the speed of the slowest.
+        /// Gives every unit its own slot in a diamond around the destination, one corner pointing the way the group
+        /// travels. Sturdy units stand in front, artillery at the back. Slots go to units by their side of the group,
+        /// so paths rarely cross. Everyone sets its speed so that all arrive together: the diamond takes shape on
+        /// the way, not only at its end.
         /// </summary>
         private void OrderFormation(OrderType type, int count, Vec2 destination, bool queued)
         {
@@ -335,28 +372,44 @@ namespace Rts.Sim
             }
             Array.Sort(_commandKeys, _commandUnits, 0, count);
 
-            int columns = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(count * 1.6f)));
-            int rows = (count + columns - 1) / columns;
+            // Rows of 1, 2, ... side, ... 2, 1 ships, each half a gap further out than the one before: a square on its
+            // corner. When the last rows stay empty the diamond has a blunt tail. Two ships fly side by side.
+            int side = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(count) - 1e-4f));
             float spacing = largest * 2f * FormationSpacing;
-            for (int row = 0; row < rows; row++)
+            float across = spacing * 1.41421356f, along = spacing * 0.70710678f;
+            float depth = 0f;
+            for (int row = 0, left = count; left > 0; row++)
             {
-                int first = row * columns, inRow = Math.Min(columns, count - first);
+                int inRow = Math.Min(left, DiamondRow(row, side, count));
+                depth += row * along * inRow;
+                left -= inRow;
+            }
+            depth /= count; // The middle of the ships, not of the full diamond, goes to the destination
+            float travel = MathF.Max(1f, (destination - center).Length);
+            for (int row = 0, first = 0; first < count; row++)
+            {
+                int inRow = Math.Min(DiamondRow(row, side, count), count - first);
                 for (int k = first; k < first + inRow; k++)
                     _commandKeys[k] = Vec2.Dot(LastWaypoint(_commandUnits[k], queued), right);
                 Array.Sort(_commandKeys, _commandUnits, first, inRow);
                 for (int column = 0; column < inRow; column++)
                 {
                     int i = _commandUnits[first + column];
-                    Vec2 slot = destination + right * ((column - (inRow - 1) * 0.5f) * spacing)
-                                            - forward * ((row - (rows - 1) * 0.5f) * spacing);
+                    Vec2 slot = destination + right * ((column - (inRow - 1) * 0.5f) * across) - forward * (row * along - depth);
+                    slot = FreePoint(slot, _unitRadius[_uType[i]]);
+                    Vec2 origin = LastWaypoint(i, queued);
+                    float pace = SimMath.Clamp(Vec2.Distance(slot, origin) / travel, 0.6f, 1.6f);
                     Give(i, new Order
                     {
-                        Type = type, Position = FreePoint(slot, _unitRadius[_uType[i]]), SpeedCap = slowest,
-                        Origin = LastWaypoint(i, queued)
+                        Type = type, Position = slot, SpeedCap = MathF.Min(slowest * pace, _unitStats[_uType[i]].Speed), Origin = origin
                     }, queued);
                 }
+                first += inRow;
             }
         }
+
+        private static int DiamondRow(int row, int side, int count) =>
+            count == 2 ? 2 : Math.Max(1, row < side ? row + 1 : side * 2 - 1 - row);
 
         // Spreads Conquerors along the edge of the base, starting from the side they come from.
         private void OrderCapture(int count, EntityId target, bool queued)

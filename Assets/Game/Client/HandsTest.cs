@@ -66,6 +66,20 @@ namespace Rts.Client
             yield return Picture("hands_order");
             yield return Until(() => match.Units.TryGet(first, out UnitView now) && Vector3.Distance(now.Position, start) > 15f, 10f, "a right click sends them");
 
+            // Pointing at a ship shows how far it shoots
+            if (match.Units.TryGet(first, out UnitView pointed))
+            {
+                match.Camera.FocusOn(pointed.Position, true);
+                yield return Frames(3);
+                for (int i = 0; i < 20 && match.PointedUnit == 0; i++)
+                {
+                    if (match.Units.TryGet(first, out pointed)) { yield return MoveTo(OnScreen(match, pointed.Position)); }
+                }
+                Check(match.PointedUnit != 0, "the pointer finds a ship");
+                yield return Frames(3);
+                yield return Picture("hands_range");
+            }
+
             // The base, its keys, its buttons and its turret ring
             match.Camera.FocusOn(home, true);
             yield return Frames(3);
@@ -87,6 +101,9 @@ namespace Rts.Client
                 yield return ClickElement(turret);
                 yield return Until(() => Home(match).Turrets.Any(t => t.State == TurretState.Building), 8f, "a click builds the turret");
             }
+
+            yield return Tap(Key.Z);
+            yield return Until(() => Home(match).Info.IsUpgradingStructure(StructureType.Refinery), 5f, "Z upgrades the refinery");
 
             // Groups, order modes
             yield return Tap(Key.Digit1);

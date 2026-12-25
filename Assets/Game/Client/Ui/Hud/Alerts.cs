@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Rts.Client.Ui
 {
-    internal enum AlertKind { BaseAttacked, BaseLost, BaseThreatened, BaseCaptured, BaseOpen, UnitReady, UpgradeDone, PlayerOut, Alliance, ClanNews }
+    internal enum AlertKind { BaseAttacked, BaseLost, BaseThreatened, ShieldBroken, BaseCaptured, BaseOpen, UnitReady, StructureDone, UpgradeDone, PlayerOut, Alliance, ClanNews }
 
     internal sealed class Alert
     {
@@ -96,19 +96,20 @@ namespace Rts.Client.Ui
     {
         private sealed class Card : UiButton
         {
-            private readonly IconView icon = new IconView(Icon.None, "alert__icon");
+            private readonly PictureView picture = new PictureView("alert__picture", "alert__icon");
             private readonly Label title = Ui.Text("", "alert__title"), count = Ui.Text("", "alert__count number");
             private string tone;
             public int Id = -1;
 
-            public Card() : base("panel alert") { this.With(Ui.Box("alert__edge"), icon, title, count); }
+            public Card() : base("panel alert") { this.With(Ui.Box("alert__edge"), picture, title, count); }
 
             public void Set(HudState hud, Alert alert)
             {
                 bool isNew = alert.Id != Id;
                 Id = alert.Id;
                 this.Show(true);
-                icon.Icon = IconOf(alert);
+                picture.Set(alert.Kind == AlertKind.UnitReady ? hud.Pictures.Unit((UnitType)alert.Subject, hud.Faction) : null, IconOf(alert));
+                picture.EnableInClassList("alert__picture--photo", alert.Kind == AlertKind.UnitReady);
                 title.text = alert.Title;
                 bool many = alert.Count > 1 && alert.Kind != AlertKind.BaseAttacked;
                 count.Show(many);
@@ -142,6 +143,8 @@ namespace Rts.Client.Ui
                     case AlertKind.BaseOpen: return Icon.Capture;
                     case AlertKind.UnitReady: return Icons.Of((UnitType)alert.Subject);
                     case AlertKind.UpgradeDone: return Icon.Upgrade;
+                    case AlertKind.StructureDone: return Icons.Of((StructureType)(alert.Subject % World.StructureCount));
+                    case AlertKind.ShieldBroken: return Icon.Shield;
                     case AlertKind.PlayerOut: return Icon.Skull;
                     default: return Icon.Clan;
                 }
@@ -154,7 +157,9 @@ namespace Rts.Client.Ui
                     case AlertKind.BaseAttacked:
                     case AlertKind.BaseLost:
                     case AlertKind.BaseThreatened: return "alert--bad";
+                    case AlertKind.ShieldBroken: return "alert--bad";
                     case AlertKind.BaseCaptured:
+                    case AlertKind.StructureDone:
                     case AlertKind.UpgradeDone: return "alert--good";
                     case AlertKind.BaseOpen: return "alert--warn";
                     case AlertKind.ClanNews: return "alert--news";
@@ -325,6 +330,16 @@ namespace Rts.Client.Ui
                     break;
                 case SimEventType.BaseUpgraded:
                     if (e.Faction == me) { Add(AlertKind.UpgradeDone, e.Source.Index, Words.BaseName(e.Source.Index) + " reached tier " + e.Item, HudState.ToWorld(e.Position)); }
+                    break;
+                case SimEventType.StructureUpgraded:
+                    if (e.Faction == me)
+                    {
+                        string what = Words.Name((StructureType)e.Item) + (e.Value <= 1f ? " built at " : " level " + (int)e.Value + " at ");
+                        Add(AlertKind.StructureDone, e.Source.Index * World.StructureCount + e.Item, what + Words.BaseName(e.Source.Index), HudState.ToWorld(e.Position));
+                    }
+                    break;
+                case SimEventType.ShieldDown:
+                    if (e.Faction == me) { Add(AlertKind.ShieldBroken, e.Source.Index, "Shield down at " + Words.BaseName(e.Source.Index), HudState.ToWorld(e.Position)); }
                     break;
                 case SimEventType.FactionEliminated:
                     if (e.Faction != me) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left the match" : " is out")); }

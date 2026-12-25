@@ -29,6 +29,19 @@ namespace Rts.Sim
             _bProduction = new float[count];
             _bActiveTurrets = new int[count];
 
+            _bHome = new byte[count];
+            _bProtectedUntil = new int[count];
+            _bShield = new float[count];
+            _bShieldDownUntil = new int[count];
+            _bShieldHit = new int[count];
+            _sLevel = new byte[count * StructureCount];
+            _sUpgrade = new float[count * StructureCount];
+            for (int s = 0; s < _sLevel.Length; s++)
+            {
+                _sLevel[s] = (byte)FirstLevel(s % StructureCount);
+                _sUpgrade[s] = -1f;
+            }
+
             int turrets = count * TurretSlots;
             _tState = new byte[turrets];
             _tType = new byte[turrets];
@@ -46,6 +59,7 @@ namespace Rts.Sim
 
             _knownOwner = new ushort[(_factionCapacity + 1) * count];
             _knownTier = new byte[(_factionCapacity + 1) * count];
+            _knownLevels = new uint[(_factionCapacity + 1) * count];
             for (int k = 0; k < _knownOwner.Length; k++) _knownOwner[k] = UnknownOwner;
         }
 
@@ -62,6 +76,14 @@ namespace Rts.Sim
                 GameData.Require(spawn.Faction >= 0 && spawn.Faction <= _config.FactionCount, "a base has an unknown faction");
                 _bPos[b] = spawn.Position;
                 _bTier[b] = spawn.Tier - 1;
+                BaseTierDef tier = _data.BaseTiers[_bTier[b]];
+                for (int s = 0; s < StructureCount; s++)
+                {
+                    if (FirstLevel(s) == 0) continue;
+                    int level = s == (int)StructureType.Shield ? tier.NeutralShieldLevel : tier.NeutralStructureLevel;
+                    _sLevel[b * StructureCount + s] = (byte)Math.Min(level, _data.Structures[s].Levels.Length);
+                }
+                RestoreShield(b);
             }
             _asteroidPos = new Vec2[map.Asteroids.Length];
             _asteroidRadius = new float[map.Asteroids.Length];
@@ -84,7 +106,7 @@ namespace Rts.Sim
             {
                 _obstaclePos[b] = _bPos[b];
                 _obstacleRadius[b] = _data.BaseRadius;
-                _bSpawnDirection[b] = (-_bPos[b]).NormalizedOr(new Vec2(0f, 1f));
+                _bSpawnDirection[b] = PadDirection;
                 for (int s = 0; s < TurretSlots; s++)
                     _tPos[b * TurretSlots + s] = _bPos[b] + _turretOffsets[s];
             }
@@ -153,10 +175,13 @@ namespace Rts.Sim
         {
             for (int b = 0; b < _baseCount; b++)
             {
-                float work = _data.BaseTiers[_bTier[b]].BuildSpeed * _dt;
+                float work = LevelOf(b, StructureType.Shipyard).BuildSpeed * _dt;
                 for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
                     if (_tState[t] == (byte)TurretState.Building) UpdateConstruction(b, t, work);
                 if (_bUpgrade[b] >= 0f) UpdateUpgrade(b);
+                for (int s = 0; s < StructureCount; s++)
+                    if (_sUpgrade[b * StructureCount + s] >= 0f) UpdateStructure(b, s);
+                UpdateShield(b);
                 if (_bQueueCount[b] > 0) UpdateProduction(b, work);
             }
         }
@@ -194,6 +219,106 @@ namespace Rts.Sim
                 Position = _bPos[b], Item = _bTier[b] + 1
             });
         }
+
+        // ------------------------------------------------------------------ Structures
+
+        private StructureLevelDef LevelOf(int b, StructureType type) =>
+            _data.Level(type, _sLevel[b * StructureCount + (int)type]);
+
+        // 0 for what has to be built first.
+        private int FirstLevel(int structure) => _data.Structures[structure].Unbuilt != null ? 0 : 1;
+
+        private void UpdateStructure(int b, int structure)
+        {
+            int s = b * StructureCount + structure;
+            var type = (StructureType)structure;
+            _sUpgrade[s] += _dt;
+            if (_sUpgrade[s] < LevelOf(b, type).UpgradeTime - ProgressSlack) return;
+            float before = LevelOf(b, type).ShieldHp;
+            _sUpgrade[s] = -1f;
+            _sLevel[s]++;
+            // The new part of the shield comes charged. A broken one stays broken.
+            if (type == StructureType.Shield && _bShieldDownUntil[b] == 0)
+                _bShield[b] = MathF.Min(_bShield[b] + LevelOf(b, type).ShieldHp - before, LevelOf(b, type).ShieldHp);
+            if (type == StructureType.Radar) StampBaseVision(b);
+            RecomputeTotals(_bOwner[b]);
+            Emit(new SimEvent
+            {
+                Type = SimEventType.StructureUpgraded, Faction = _bOwner[b], Source = EntityId.ForBase(b),
+                Position = _bPos[b], Item = structure, Value = _sLevel[s]
+            });
+        }
+
+        /// <summary>Where a structure stands: on the ring, halfway between two turrets, or further out for the radar.</summary>
+        public Vec2 GetStructurePosition(int baseIndex, StructureType type) =>
+            IsBaseIndex(baseIndex) ? _bPos[baseIndex] + StructureOffset(type, _data.TurretRingRadius) : default;
+
+        /// <summary>The same relative to the base. Its back faces the station.</summary>
+        public static Vec2 StructureOffset(StructureType type, float ringRadius)
+        {
+            if (type == StructureType.Radar) return new Vec2(0f, ringRadius + 14f);
+            float angle = MathF.PI * 2f * ((int)type + 0.5f) / TurretSlots;
+            return new Vec2(MathF.Sin(angle), MathF.Cos(angle)) * ringRadius;
+        }
+
+        /// <summary>Direction from a base to the pad where its ships are built, and in which they leave.</summary>
+        public static readonly Vec2 PadDirection = new Vec2(-0.5f, 0.8660254f);
+
+        // ------------------------------------------------------------------ Shield and protection
+
+        // Nothing can hurt this base's turrets: its owner started here, or has only just taken it.
+        private bool IsUntouchable(int b) => IsSafeHome(b) || _tick < _bProtectedUntil[b];
+
+        private bool IsSafeHome(int b) => _bHome[b] != 0 && _data.SafeHomeBases;
+
+        private void RestoreShield(int b)
+        {
+            _bShield[b] = LevelOf(b, StructureType.Shield).ShieldHp;
+            _bShieldDownUntil[b] = 0;
+            _bShieldHit[b] = 0;
+        }
+
+        private void UpdateShield(int b)
+        {
+            StructureLevelDef level = LevelOf(b, StructureType.Shield);
+            if (_bShieldDownUntil[b] != 0)
+            {
+                if (_tick < _bShieldDownUntil[b]) return;
+                _bShieldDownUntil[b] = 0;
+                _bShield[b] = level.ShieldHp * _data.ShieldRestartShare;
+                Emit(new SimEvent
+                {
+                    Type = SimEventType.ShieldUp, Faction = _bOwner[b], Source = EntityId.ForBase(b), Position = _bPos[b]
+                });
+                return;
+            }
+            if (_bShield[b] >= level.ShieldHp) return;
+            bool quiet = _bShieldHit[b] == 0 || _tick - _bShieldHit[b] >= _data.ShieldQuietTime * _config.TickRate;
+            _bShield[b] = MathF.Min(level.ShieldHp, _bShield[b] + level.ShieldRecharge * _dt * (quiet ? 1f : 0.5f));
+        }
+
+        /// <summary>Takes the shield's share of the damage. Returns what is left for the turret.</summary>
+        private float AbsorbDamage(int b, float damage, int attacker)
+        {
+            float reduction = LevelOf(b, StructureType.Shield).ShieldReduction;
+            if (_bShieldDownUntil[b] != 0 || reduction <= 0f || _bShield[b] <= 0f) return damage;
+            _bShieldHit[b] = _tick;
+            float absorbed = MathF.Min(damage * reduction, _bShield[b]);
+            _bShield[b] -= absorbed;
+            if (_bShield[b] <= 0f)
+            {
+                _bShield[b] = 0f;
+                _bShieldDownUntil[b] = Math.Max(1, _tick + (int)MathF.Round(_data.ShieldDownTime * _config.TickRate));
+                Emit(new SimEvent
+                {
+                    Type = SimEventType.ShieldDown, Faction = _bOwner[b], OtherFaction = (ushort)attacker,
+                    Source = EntityId.ForBase(b), Position = _bPos[b]
+                });
+            }
+            return damage - absorbed;
+        }
+
+        // ------------------------------------------------------------------ Production
 
         private void UpdateProduction(int b, float work)
         {
@@ -241,7 +366,7 @@ namespace Rts.Sim
         {
             for (int b = 0; b < _baseCount; b++)
             {
-                if (_bActiveTurrets[b] == 0)
+                if (_bActiveTurrets[b] == 0 && !IsSafeHome(b))
                 {
                     UpdateCapture(b);
                     continue;
@@ -300,6 +425,7 @@ namespace Rts.Sim
             for (int s = 0; s < TurretSlots; s++) ClearTurret(b * TurretSlots + s);
             PlaceTurret(b * TurretSlots, (int)_data.CaptureTurret, true);
             EmitTurretBuilt(b * TurretSlots);
+            _bProtectedUntil[b] = _tick + (int)MathF.Round(_data.CaptureProtection * _config.TickRate);
             StampBaseVision(b);
             RememberBase(owner, b);
             Emit(new SimEvent
@@ -324,6 +450,10 @@ namespace Rts.Sim
             int old = _bOwner[b];
             _bOwner[b] = (ushort)owner;
             _bUpgrade[b] = -1f;
+            for (int s = b * StructureCount; s < (b + 1) * StructureCount; s++) _sUpgrade[s] = -1f;
+            _bHome[b] = 0;
+            _bProtectedUntil[b] = 0;
+            RestoreShield(b);
             _bHasRally[b] = 0;
             _bRally[b] = default;
             _bRallyCount[b] = 0;
@@ -349,6 +479,18 @@ namespace Rts.Sim
             if (faction != Neutral && !IsAliveFaction(faction)) return false;
             SetOwner(baseIndex, faction);
             StampBaseVision(baseIndex);
+            return true;
+        }
+
+        /// <summary>Server only: sets the level of a structure (1-based, 0 for none, clamped) and stops its upgrade.</summary>
+        public bool SetStructureLevel(int baseIndex, StructureType type, int level)
+        {
+            if (!IsBaseIndex(baseIndex) || (int)type >= StructureCount) return false;
+            int s = baseIndex * StructureCount + (int)type;
+            _sLevel[s] = (byte)Math.Max(FirstLevel((int)type), Math.Min(level, _data.Structures[(int)type].Levels.Length));
+            _sUpgrade[s] = -1f;
+            if (type == StructureType.Shield) RestoreShield(baseIndex);
+            RecomputeTotals(_bOwner[baseIndex]);
             return true;
         }
 

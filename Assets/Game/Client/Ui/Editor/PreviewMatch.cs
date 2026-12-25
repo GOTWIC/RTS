@@ -31,6 +31,7 @@ namespace Rts.Client.Ui.Editor
         {
             var config = new WorldConfig { Seed = seed, FactionCount = factions, MaxFactions = factions };
             config.MapSettings.BaseCount = bases;
+            config.MapHalfSize = MapGenerator.HalfSizeFor(bases);
             Data = config.Data;
             Server = new ServerGame(new World(config), (to, data, delivery) => wire.Add((-to, data.ToArray())), new ServerGame.Settings { AllowSpectators = true, MaxClanSize = 4 });
             for (int f = 2; f <= factions; f++) { Server.SetBrain(f, new CommanderBrain((Difficulty)(f % 4), Personality.Create(seed, f), seed + (ulong)f)); }

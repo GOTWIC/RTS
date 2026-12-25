@@ -59,8 +59,8 @@ internal static class Program
             {
                 Seed = ulong.Parse(Text("seed", "1"), CultureInfo.InvariantCulture),
                 FactionCount = humans + ai, MaxFactions = humans + ai + slots,
-                MapHalfSize = Math.Max(700f, 2400f * MathF.Sqrt(bases / 150f)),
-                MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 4 },
+                MapHalfSize = MapGenerator.HalfSizeFor(bases),
+                MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 2 },
                 Match = new MatchRules { Mode = mode == "last" ? MatchMode.LastStanding : mode == "domination" ? MatchMode.Domination : MatchMode.Endless }
             }
         };

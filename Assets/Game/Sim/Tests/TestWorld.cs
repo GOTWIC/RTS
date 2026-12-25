@@ -22,6 +22,7 @@ namespace Rts.Sim.Tests
             bases.AddRange(extraBases);
             GameData data = GameData.CreateDefault();
             data.StartTurrets = new TurretType[0];
+            data.SafeHomeBases = false; // Most tests fight over the only bases there are. RulesTests covers the rule.
             return new WorldConfig
             {
                 Seed = 7, MapHalfSize = 1000f, FactionCount = factions, MaxUnits = 2048, MaxProjectiles = 1024,

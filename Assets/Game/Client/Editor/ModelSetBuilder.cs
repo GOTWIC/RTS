@@ -33,6 +33,10 @@ namespace Rts.Client.Editor
             public string FinishedName => Name.StartsWith("Turret") ? "Turret_" + Name.Substring(6) : Name.StartsWith("Station") ? "Station_T" + Name.Substring(7) : Name == "Missile" ? null : "Ship_" + Name;
             /// <summary>Longest horizontal side after scaling, in world units.</summary>
             public float Size;
+            /// <summary>Above 0: the model is scaled by this instead. Keeps the levels of a structure in proportion.</summary>
+            public float Scale;
+            /// <summary>Name of the textures, where several models share them.</summary>
+            public string Textures;
             public int[] Budget;
             public Color Tint = Color.white;
             /// <summary>Property of TurretMovement that points at the part that turns.</summary>
@@ -42,29 +46,29 @@ namespace Rts.Client.Editor
         // Until every role has its own finished model, some share one at another size
         private static readonly Source[] Units =
         {
-            new Source { Name = "Scout", Path = Prefabs + "Unit1.prefab", Size = 7.5f, Budget = ShipBudget, Tint = new Color(0.75f, 0.85f, 1f) },
-            new Source { Name = "Fighter", Path = Prefabs + "Unit1.prefab", Size = 11f, Budget = ShipBudget },
-            new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 22f, Budget = ShipBudget },
-            new Source { Name = "Artillery", Path = Prefabs + "Unit2.prefab", Size = 21f, Budget = ShipBudget, Tint = new Color(1f, 0.82f, 0.7f) },
-            new Source { Name = "Conqueror", Path = Prefabs + "Unit3.prefab", Size = 20f, Budget = ShipBudget },
-            new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 13f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) }
+            new Source { Name = "Scout", Path = Prefabs + "Unit1.prefab", Size = 3.75f, Budget = ShipBudget, Tint = new Color(0.75f, 0.85f, 1f) },
+            new Source { Name = "Fighter", Path = Prefabs + "Unit1.prefab", Size = 5.5f, Budget = ShipBudget },
+            new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 11f, Budget = ShipBudget },
+            new Source { Name = "Artillery", Path = Prefabs + "Unit2.prefab", Size = 10.5f, Budget = ShipBudget, Tint = new Color(1f, 0.82f, 0.7f) },
+            new Source { Name = "Conqueror", Path = Prefabs + "Unit3.prefab", Size = 10f, Budget = ShipBudget },
+            new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 6.5f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) }
         };
 
         private static readonly Source[] Turrets =
         {
-            new Source { Name = "TurretMissile", Path = Prefabs + "Turret1.prefab", Size = 15f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(1f, 0.85f, 0.75f) },
-            new Source { Name = "TurretLaser", Path = Prefabs + "Turret1.prefab", Size = 13f, Budget = TurretBudget, AimProperty = "horizontalModule" },
-            new Source { Name = "TurretFlak", Path = Prefabs + "Turret1.prefab", Size = 11f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(0.85f, 1f, 0.9f) }
+            new Source { Name = "TurretMissile", Path = Prefabs + "Turret1.prefab", Size = 7.5f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(1f, 0.85f, 0.75f) },
+            new Source { Name = "TurretLaser", Path = Prefabs + "Turret1.prefab", Size = 6.5f, Budget = TurretBudget, AimProperty = "horizontalModule" },
+            new Source { Name = "TurretFlak", Path = Prefabs + "Turret1.prefab", Size = 5.5f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(0.85f, 1f, 0.9f) }
         };
 
         private static readonly Source[] Stations =
         {
-            new Source { Name = "Station1", Path = Prefabs + "Station1.prefab", Size = 40f, Budget = StationBudget },
-            new Source { Name = "Station2", Path = Prefabs + "Station3.prefab", Size = 48f, Budget = StationBudget },
-            new Source { Name = "Station3", Path = Prefabs + "Station2.prefab", Size = 50f, Budget = StationBudget }
+            new Source { Name = "Station1", Path = Prefabs + "Station1.prefab", Size = 54f, Budget = StationBudget },
+            new Source { Name = "Station2", Path = Prefabs + "Station3.prefab", Size = 60f, Budget = StationBudget },
+            new Source { Name = "Station3", Path = Prefabs + "Station2.prefab", Size = 63f, Budget = StationBudget }
         };
 
-        private static readonly Source Missile = new Source { Name = "Missile", Path = "Assets/MyAssets/ImportedAssets/heatseeker-air-air-missile/source/Heatseeker AA missile/Heatseeker AA missile_FBX.fbx", Size = 4.5f, Budget = new[] { 900, 300 } };
+        private static readonly Source Missile = new Source { Name = "Missile", Path = "Assets/MyAssets/ImportedAssets/heatseeker-air-air-missile/source/Heatseeker AA missile/Heatseeker AA missile_FBX.fbx", Size = 2.3f, Budget = new[] { 900, 300 } };
 
         private static readonly Dictionary<(Material, Color), Material> Converted = new Dictionary<(Material, Color), Material>();
 
@@ -100,12 +104,40 @@ namespace Rts.Client.Editor
             set.Turrets = Turrets.Select(One).ToArray();
             set.Stations = Stations.Select(One).ToArray();
             set.Missiles = One(Missile);
+            set.Structures = Structures.Select(Levels).ToArray();
+            set.Ring = Deck();
             set.Asteroids = AsteroidBuilder.Build(Output);
 
             if (created) { AssetDatabase.CreateAsset(set, AssetPath); }
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
             Debug.Log("CI: PASS model set built");
+        }
+
+        // Indexed by structure type. The scale turns the units of the model files into those of the game
+        private static readonly (string Name, float Scale)[] Structures =
+        {
+            ("Struct_Refinery", 2.5f), ("Struct_Reactor", 2.5f), ("Struct_Storage", 2.5f), ("Struct_Shield", 2.5f), ("Struct_Shipyard", 2.5f), ("Struct_Radar", 2.5f)
+        };
+        private const float RingScale = 2.5f;
+
+        /// <summary>Every level of a structure is a model of its own; they share their textures.</summary>
+        private static ModelVariants Levels((string Name, float Scale) structure)
+        {
+            var levels = new List<Model>();
+            for (int level = 1; File.Exists($"{Finished}{structure.Name}_L{level}.fbx"); level++)
+            {
+                levels.Add(Import(new Source { Name = structure.Name, Size = 14f, Scale = structure.Scale, Textures = structure.Name }, $"{Finished}{structure.Name}_L{level}.fbx"));
+            }
+            if (levels.Count == 0) { Debug.LogWarning("no model for " + structure.Name); }
+            return new ModelVariants { Designs = levels.ToArray() };
+        }
+
+        private static ModelVariants Deck()
+        {
+            string path = Finished + "Station_Ring.fbx";
+            if (!File.Exists(path)) { Debug.LogWarning("no model for the ring"); return new ModelVariants(); }
+            return new ModelVariants { Designs = new[] { Import(new Source { Name = "Station_Ring", Size = 110f, Scale = RingScale }, path) } };
         }
 
         /// <summary>Our own finished designs replace the placeholder. Several of them alternate between the players.</summary>
@@ -134,17 +166,19 @@ namespace Rts.Client.Editor
             {
                 instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 MeshFilter[] meshes = instance.GetComponentsInChildren<MeshFilter>();
-                Transform head = instance.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Head");
+                // Turrets have a Head that aims, radars a part called Spin that goes round by itself
+                Transform head = instance.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Head" || t.name == "Spin");
+                bool spins = head != null && head.name == "Spin";
                 Bounds bounds = default;
                 foreach (MeshFilter m in meshes.Where(m => m.name.EndsWith("_LOD0")))
                 {
                     Bounds b = m.GetComponent<MeshRenderer>().bounds;
                     if (bounds.size == Vector3.zero) { bounds = b; } else { bounds.Encapsulate(b); }
                 }
-                float scale = source.Size / Mathf.Max(bounds.size.x, bounds.size.z);
-                Vector3 origin = head != null ? new Vector3(head.position.x, 0f, head.position.z) : Vector3.zero;
+                float scale = source.Scale > 0f ? source.Scale : source.Size / Mathf.Max(bounds.size.x, bounds.size.z);
+                Vector3 origin = head != null && source.Scale <= 0f ? new Vector3(head.position.x, 0f, head.position.z) : Vector3.zero;
                 Matrix4x4 toModel = Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-origin);
-                Material material = FinishedMaterial(source, name, bounds.min.y * scale, bounds.max.y * scale);
+                Material material = FinishedMaterial(source, name, source.Textures ?? name, bounds.min.y * scale, bounds.max.y * scale);
 
                 var parts = new List<ModelPart>();
                 foreach (bool aims in new[] { false, true })
@@ -153,30 +187,31 @@ namespace Rts.Client.Editor
                     for (int level = 0; level < 6; level++)
                     {
                         CombineInstance[] pieces = meshes.Where(m => m.name.EndsWith("_LOD" + level) && (head != null && m.transform.IsChildOf(head)) == aims)
-                            .Select(m => new CombineInstance { mesh = m.sharedMesh, transform = toModel * m.transform.localToWorldMatrix }).ToArray();
+                            .Select(m => new CombineInstance { mesh = m.sharedMesh, transform = (aims && spins ? Matrix4x4.Translate(-toModel.MultiplyPoint3x4(head.position)) : Matrix4x4.identity) * toModel * m.transform.localToWorldMatrix }).ToArray();
                         if (pieces.Length == 0) { continue; }
                         var mesh = new Mesh { indexFormat = IndexFormat.UInt32, name = $"{name}_{(aims ? "Head" : "Body")}_LOD{lods.Count}" };
                         mesh.CombineMeshes(pieces, true, true);
                         MeshUtility.Optimize(mesh);
                         lods.Add(Save(mesh, $"{Output}/{mesh.name}.asset"));
                     }
-                    if (lods.Count > 0) { parts.Add(new ModelPart { Name = aims ? "Head" : "Body", Motion = aims ? PartMotion.Aim : PartMotion.Fixed, Lods = lods.ToArray(), Materials = new[] { material } }); }
+                    if (lods.Count > 0) { parts.Add(new ModelPart { Name = aims ? "Head" : "Body", Motion = !aims ? PartMotion.Fixed : spins ? PartMotion.Spin : PartMotion.Aim, SpinSpeed = 26f, Local = aims && spins ? Matrix4x4.Translate(toModel.MultiplyPoint3x4(head.position)) : Matrix4x4.identity, Lods = lods.ToArray(), Materials = new[] { material } }); }
                 }
                 Vector3[] Points(string kind) => instance.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith(kind)).OrderBy(t => t.name).Select(t => toModel.MultiplyPoint3x4(t.position)).ToArray();
                 Vector3[] muzzles = Points("Muzzle"), engines = Points("Engine"), grips = Points("Grip");
                 Debug.Log($"CI: finished model {name}: {string.Join(", ", parts.Select(p => p.Name + " " + string.Join("/", p.Lods.Select(Triangles)) + " tris"))}, {muzzles.Length} muzzles, {engines.Length} engines");
                 return new Model
                 {
-                    Name = name, Parts = parts.ToArray(), Radius = bounds.extents.magnitude * scale,
-                    Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines, Grips = grips
+                    Name = name, Parts = parts.ToArray(), Radius = Mathf.Max(bounds.extents.magnitude, new Vector3(bounds.center.x, 0f, bounds.center.z).magnitude) * scale,
+                    Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines, Grips = grips,
+                    Smoke = Points("Smoke"), Weld = Points("Weld"), Core = Points("Core")
                 };
             }
             finally { Object.DestroyImmediate(instance); }
         }
 
-        private static Material FinishedMaterial(Source source, string name, float lowest, float highest)
+        private static Material FinishedMaterial(Source source, string name, string textures, float lowest, float highest)
         {
-            Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{Finished}{name}_{kind}.png");
+            Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{Finished}{textures}_{kind}.png");
             var material = new Material(Shader.Find("RTS/Hull")) { enableInstancing = true, name = name };
             material.SetTexture("_BaseMap", Map("BaseColor"));
             material.SetTexture("_BumpMap", Map("Normal"));

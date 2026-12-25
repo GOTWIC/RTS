@@ -31,12 +31,16 @@ namespace Rts.Client.Ui
             Context = context;
             Game.ClansChanged += OnNames;
             Game.PlayersChanged += OnNames;
+            Pictures = new Pictures(this);
         }
+
+        public readonly Pictures Pictures;
 
         public void Dispose()
         {
             Game.ClansChanged -= OnNames;
             Game.PlayersChanged -= OnNames;
+            Pictures.Dispose();
         }
 
         /// <summary>Changes whenever a name or a clan may read differently.</summary>
@@ -58,14 +62,20 @@ namespace Rts.Client.Ui
         public bool IsPlaying => Faction > 0 && Game.Economy.State != FactionState.Eliminated;
         public bool IsWatching => Faction == 0;
 
-        public float MatchSeconds
+        public float MatchSeconds => Tick / (float)Game.TickRate;
+
+        /// <summary>The latest one the server told us about.</summary>
+        public int Tick
         {
             get
             {
                 IReadOnlyList<ClientGame.Frame> frames = Game.Frames;
-                return frames.Count == 0 ? 0f : frames[frames.Count - 1].Tick / (float)Game.TickRate;
+                return frames.Count == 0 ? 0 : (int)frames[frames.Count - 1].Tick;
             }
         }
+
+        /// <summary>Whole seconds until a tick, 0 when it has passed.</summary>
+        public int SecondsUntil(int tick) => Mathf.Max(0, Mathf.CeilToInt((tick - Tick) / (float)Game.TickRate));
 
         public Relation RelationTo(int faction) =>
             faction == 0 ? Relation.Neutral : IsWatching ? Relation.Other : faction == Faction ? Relation.Own :
@@ -144,6 +154,20 @@ namespace Rts.Client.Ui
             if (view.Info.Tier >= Data.BaseTiers.Length) { return "Already at the highest tier"; }
             return view.Info.IsUpgrading ? null : WhyNotAfford(Data.BaseTiers[Mathf.Max(0, view.Info.Tier - 1)].UpgradeCost);
         }
+
+        public string WhyNotUpgrade(BaseView view, StructureType type)
+        {
+            int level = view.Info.LevelOf(type);
+            if (view.Info.IsUpgradingStructure(type)) { return null; }
+            if (level >= Data.Structures[(int)type].Levels.Length) { return "Already at the highest level"; }
+            if (level >= Data.LevelLimit(type, view.Info.Tier)) { return "Upgrade the base to tier " + (view.Info.Tier + 1) + " first"; }
+            return WhyNotAfford(Data.Level(type, level).UpgradeCost);
+        }
+
+        public StructureLevelDef LevelOf(BaseView view, StructureType type) => Data.Level(type, view.Info.LevelOf(type));
+
+        /// <summary>How fast a base builds ships and turrets. Never 0, so it is safe to divide by.</summary>
+        public float BuildSpeedOf(BaseView view) => Mathf.Max(0.1f, LevelOf(view, StructureType.Shipyard).BuildSpeed);
 
         public BaseTierDef TierOf(BaseView view) => Data.BaseTiers[Mathf.Clamp(view.Info.Tier - 1, 0, Data.BaseTiers.Length - 1)];
 

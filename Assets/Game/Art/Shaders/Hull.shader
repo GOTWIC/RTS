@@ -90,43 +90,13 @@ Shader "RTS/Hull"
             #endif
         }
 
-        float Hash(float3 p)
-        {
-            p = frac(p * 0.3183099 + 0.1);
-            p *= 17.0;
-            return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
+        #include "Construction.hlsl"
 
-        float Noise(float3 p)
-        {
-            float3 i = floor(p), f = frac(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x),
-                             lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
-                        lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x),
-                             lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
-        }
-
-        // The ribs of a hull that has no plates yet: where the surface crosses a lattice.
-        bool IsRib(float3 positionOS)
-        {
-            float cell = max((_BuildMax - _BuildMin) * 0.2, 0.5);
-            float3 p = positionOS / cell + 0.13;
-            float3 away = abs(frac(p) - 0.5);
-            // A surface that lies inside a plane of the lattice would be filled completely
-            float3 slope = fwidth(p);
-            float3 rib = step(0.44, away) * step(max(slope.x, max(slope.y, slope.z)) * 0.12, slope);
-            return rib.x + rib.y + rib.z > 0;
-        }
-
-        // Things under construction are plated from the bottom up along a ragged edge; above it only the ribs stand.
-        // Returns the distance to that edge as a fraction of the height; clips what is not there yet.
+        // Clips what is not there yet; RTS/Hologram draws it as an outline. Returns the distance to the edge between them.
         float ClipUnbuilt(float3 positionOS, float built)
         {
-            if (built >= 1.0) { return 1.0; }
-            float height = saturate((positionOS.y - _BuildMin) / max(_BuildMax - _BuildMin, 0.001));
-            float edge = built * 1.1 - height - 0.1 * Noise(positionOS * 4.0);
-            clip(edge < 0 && !IsRib(positionOS) ? -1 : 1);
+            float edge = BuildEdge(positionOS, built, _BuildMin, _BuildMax);
+            clip(edge);
             return edge;
         }
 
@@ -242,8 +212,6 @@ Shader "RTS/Hull"
                     float flicker = 0.75 + 0.25 * sin(_Time.y * 7.0 + burn * 40.0);
                     emission += half3(1.0, 0.2, 0.03) * (hot * 2.6 * flicker);
                 }
-
-                if (edge < 0) { albedo = 0.3; metallic = 0.5; smoothness = 0.45; occlusion = 1; emission = team * 0.05; }
 
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
                 float3 bitangent = input.tangentWS.w * cross(input.normalWS, input.tangentWS.xyz);

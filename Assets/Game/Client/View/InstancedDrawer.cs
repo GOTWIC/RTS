@@ -43,6 +43,9 @@ namespace Rts.Client
         // Share of the screen height a model has to fill for each level of detail
         private static readonly float[] LodHeights = { 0.16f, 0.06f, 0.018f };
 
+        // Outlines of what is not built yet, one per hull material. Kept for the whole session
+        private static readonly Dictionary<Material, Material> Holograms = new Dictionary<Material, Material>();
+
         private readonly Dictionary<(Mesh, Material), Batch> lookup = new Dictionary<(Mesh, Material), Batch>();
         private readonly List<Batch> batches = new List<Batch>();
         private readonly Plane[] planes = new Plane[6];
@@ -105,9 +108,32 @@ namespace Rts.Client
                 {
                     matrix *= Matrix4x4.Rotate(Quaternion.Euler(0f, time * part.SpinSpeed % 360f, 0f));
                 }
-                Get(part.Lods[Mathf.Min(lod, part.Lods.Length - 1)], part.Materials, lod < 3).Add(matrix, teamVector, stateVector);
+                Mesh mesh = part.Lods[Mathf.Min(lod, part.Lods.Length - 1)];
+                Get(mesh, part.Materials, lod < 3).Add(matrix, teamVector, stateVector);
+                if (state.y < 1f) { Get(mesh, HologramsOf(part), false).Add(matrix, teamVector, stateVector); }
             }
             DrawnInstances++;
+        }
+
+        private readonly Dictionary<ModelPart, Material[]> outlines = new Dictionary<ModelPart, Material[]>();
+
+        private Material[] HologramsOf(ModelPart part)
+        {
+            if (outlines.TryGetValue(part, out Material[] list)) { return list; }
+            list = new Material[part.Materials.Length];
+            for (int i = 0; i < list.Length; i++)
+            {
+                Material hull = part.Materials[i];
+                if (!Holograms.TryGetValue(hull, out list[i]) || list[i] == null)
+                {
+                    list[i] = new Material(GameAssets.Shader("RTS/Hologram")) { enableInstancing = true, renderQueue = 3000 };
+                    if (hull.HasProperty("_BumpMap")) { list[i].SetTexture("_BumpMap", hull.GetTexture("_BumpMap")); }
+                    if (hull.HasProperty("_BuildMin")) { list[i].SetFloat("_BuildMin", hull.GetFloat("_BuildMin")); list[i].SetFloat("_BuildMax", hull.GetFloat("_BuildMax")); }
+                    Holograms[hull] = list[i];
+                }
+            }
+            outlines.Add(part, list);
+            return list;
         }
 
         private Batch Get(Mesh mesh, Material[] materials, bool shadows)

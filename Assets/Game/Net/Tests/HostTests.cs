@@ -18,7 +18,7 @@ namespace Rts.Net.Tests
         {
             Port = port,
             HumanSlots = 2,
-            World = new WorldConfig { Seed = 3, FactionCount = 4, MaxFactions = 8, MapHalfSize = 900, MapSettings = new MapSettings { BaseCount = 16, AsteroidFields = 4 } }
+            World = new WorldConfig { Seed = 3, FactionCount = 4, MaxFactions = 8, MapHalfSize = 1200, MapSettings = new MapSettings { BaseCount = 16, AsteroidFields = 4 } }
         };
 
         private static ClientGame Play(ILink link, string name, string token)
@@ -139,7 +139,7 @@ namespace Rts.Net.Tests
             options.HumanSlots = 24;
             options.World.MaxFactions = 32;
             options.World.MapSettings.BaseCount = 40;
-            options.World.MapHalfSize = 1600;
+            options.World.MapHalfSize = MapGenerator.HalfSizeFor(40);
             using (var host = new ServerHost(options))
             {
                 ILink[] links = Enumerable.Range(0, 19).Select(i => (ILink)new NetworkLink(own.ToString(), port)).ToArray();

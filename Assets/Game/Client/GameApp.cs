@@ -125,8 +125,8 @@ namespace Rts.Client
                     Seed = seed,
                     FactionCount = options.Opponents + humans,
                     MaxFactions = options.Opponents + humans + (open ? 32 : 0),
-                    MapHalfSize = Mathf.Max(700f, 2400f * Mathf.Sqrt(bases / 150f)),
-                    MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = Mathf.Max(4, bases / 4) },
+                    MapHalfSize = MapGenerator.HalfSizeFor(bases),
+                    MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = Mathf.Max(6, bases / 2) },
                     Match = new MatchRules { Mode = options.Mode }
                 }
             };

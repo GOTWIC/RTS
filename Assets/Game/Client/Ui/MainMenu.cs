@@ -279,7 +279,7 @@ namespace Rts.Client.Ui
             SettingsView.Row(form, "Difficulty", new UiChoice(Levels, options.Difficulty, i => { options.Difficulty = i == 4 ? -1 : i; Describe(); }));
             form.Add(levelNote);
             SettingsView.Row(form, "Bases on the map", bases);
-            SettingsView.Row(form, "Goal", new UiChoice(new[] { "Last one standing", "Domination", "Endless" }, (int)options.Mode, i => { options.Mode = (MatchMode)i; Describe(); }));
+            SettingsView.Row(form, "Goal", new UiChoice(new[] { Words.Name(MatchMode.LastStanding), Words.Name(MatchMode.Domination), Words.Name(MatchMode.Endless) }, (int)options.Mode, i => { options.Mode = (MatchMode)i; Describe(); }));
             form.Add(modeNote);
             SettingsView.Row(form, "Map number", seed);
             if (kind == Kind.Host) { SettingsView.Row(form, "Port", port); }

@@ -76,16 +76,50 @@ namespace Rts.Sim
         public WeaponDef Weapon = new WeaponDef();
     }
 
+    /// <summary>One level of a structure: everything the base gets from it. Each kind of structure fills in its own part.</summary>
+    public sealed class StructureLevelDef
+    {
+        public float MetalPerSecond;
+        public float EnergyPerSecond;
+        public int MetalStorage;
+        public int EnergyStorage;
+        /// <summary>Multiplier on unit and turret build speed. 0 for structures that have nothing to do with it.</summary>
+        public float BuildSpeed;
+        /// <summary>Share of the damage to turrets that the shield takes instead, 0 to 1.</summary>
+        public float ShieldReduction;
+        public float ShieldHp;
+        /// <summary>Hit points per second. Half of it while the base is under fire.</summary>
+        public float ShieldRecharge;
+        /// <summary>How far the base sees with it, if that is further than it does anyway.</summary>
+        public float Vision;
+        /// <summary>Price and duration of going from this level to the next one. Unused for the last level.</summary>
+        public Cost UpgradeCost;
+        public float UpgradeTime = 30f;
+    }
+
+    /// <summary>A part of a base that is upgraded on its own.</summary>
+    public sealed class StructureDef
+    {
+        public string Name = "";
+        /// <summary>
+        /// Set for structures that bases start without: what it takes to build one. Null for those that every base
+        /// has at least at level 1.
+        /// </summary>
+        public StructureLevelDef Unbuilt;
+        /// <summary>Level 1 is index 0.</summary>
+        public StructureLevelDef[] Levels = Array.Empty<StructureLevelDef>();
+    }
+
+    /// <summary>The station itself. It limits how far the structures around it can grow.</summary>
     public sealed class BaseTierDef
     {
-        public float MetalPerSecond = 4f;
-        public float EnergyPerSecond = 2f;
-        public int MetalStorage = 1000;
-        public int EnergyStorage = 500;
         public int Population = 20;
-        /// <summary>Multiplier on unit and turret build speed.</summary>
-        public float BuildSpeed = 1f;
         public float Vision = 300f;
+        /// <summary>Structures can be upgraded up to this level.</summary>
+        public int MaxStructureLevel = 1;
+        /// <summary>Level of the structures of a neutral base, and of its shield generator.</summary>
+        public int NeutralStructureLevel = 1;
+        public int NeutralShieldLevel = 1;
         /// <summary>Price and duration of going from this tier to the next one. Unused for the last tier.</summary>
         public Cost UpgradeCost;
         public float UpgradeTime = 30f;
@@ -106,22 +140,39 @@ namespace Rts.Sim
         public UnitDef[] Units = Array.Empty<UnitDef>();
         /// <summary>Indexed by <see cref="TurretType"/>.</summary>
         public TurretDef[] Turrets = Array.Empty<TurretDef>();
+        /// <summary>Indexed by <see cref="StructureType"/>.</summary>
+        public StructureDef[] Structures = Array.Empty<StructureDef>();
         /// <summary>Tier 1 is index 0.</summary>
         public BaseTierDef[] BaseTiers = Array.Empty<BaseTierDef>();
         /// <summary>Damage multiplier, [damage type, armour class].</summary>
         public float[,] DamageTable = new float[DamageTypeCount, ArmourClassCount];
 
         // Bases and capture
-        public float BaseRadius = 40f;
-        /// <summary>Distance of the six turrets from the base centre.</summary>
-        public float TurretRingRadius = 30f;
-        public float TurretRadius = 6f;
-        public float CaptureRadius = 95f;
+        public float BaseRadius = 58f;
+        /// <summary>Distance of the six turrets, and of the structures between them, from the base centre.</summary>
+        public float TurretRingRadius = 46f;
+        public float TurretRadius = 3f;
+        public float CaptureRadius = 105f;
         public float CaptureTime = 8f;
         /// <summary>Capture progress lost per second while nobody is capturing, as a multiple of the gain rate.</summary>
         public float CaptureDecayRate = 1.5f;
         /// <summary>Built instantly for the new owner of a captured base.</summary>
         public TurretType CaptureTurret = TurretType.Laser;
+        /// <summary>
+        /// Nobody can take the base a faction started on, or hurt its turrets. So nobody is ever wiped out, and
+        /// matches are decided by the bases in between.
+        /// </summary>
+        public bool SafeHomeBases = true;
+        /// <summary>Seconds after a capture in which no turret of the base can be hurt, however new it is.</summary>
+        public float CaptureProtection = 300f;
+
+        // Shields
+        /// <summary>Seconds a shield stays off once it has broken down. It does not recharge during that time.</summary>
+        public float ShieldDownTime = 300f;
+        /// <summary>Share of its hit points a shield has when it comes back.</summary>
+        public float ShieldRestartShare = 0.25f;
+        /// <summary>Seconds without damage until a shield recharges at full speed again.</summary>
+        public float ShieldQuietTime = 5f;
 
         // Faction start
         public Cost StartResources = new Cost(600, 300);
@@ -143,61 +194,61 @@ namespace Rts.Sim
                     new UnitDef
                     {
                         Name = "Scout", Cost = new Cost(40, 0), BuildTime = 5f, MaxHp = 60f, Armour = ArmourClass.Light,
-                        Speed = 75f, Acceleration = 90f, TurnRateDegrees = 300f, Radius = 3f, Vision = 380f,
+                        Speed = 75f, Acceleration = 90f, TurnRateDegrees = 300f, Radius = 1.5f, Vision = 380f,
                         AcquireRange = 90f, TargetPriority = 0.8f, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 4f, Range = 65f,
-                            Cooldown = 0.6f, FireArcDegrees = 60f
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 1.4f, Range = 65f,
+                            Cooldown = 0.2f, FireArcDegrees = 100f
                         }
                     },
                     new UnitDef
                     {
                         Name = "Fighter", Cost = new Cost(60, 0), BuildTime = 7f, MaxHp = 110f,
                         Armour = ArmourClass.Light, Speed = 52f, Acceleration = 60f, TurnRateDegrees = 240f,
-                        Radius = 3.5f, Vision = 200f, AcquireRange = 130f, FormationRank = 1,
+                        Radius = 1.75f, Vision = 200f, AcquireRange = 130f, FormationRank = 1,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 9f, Range = 75f,
-                            Cooldown = 0.6f, FireArcDegrees = 50f
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 3f, Range = 75f,
+                            Cooldown = 0.2f, FireArcDegrees = 80f
                         }
                     },
                     new UnitDef
                     {
                         Name = "Frigate", Cost = new Cost(140, 20), BuildTime = 14f, MaxHp = 400f,
                         Armour = ArmourClass.Heavy, Speed = 34f, Acceleration = 25f, TurnRateDegrees = 100f,
-                        Radius = 6f, Vision = 200f, AcquireRange = 140f, Population = 2, FormationRank = 0,
+                        Radius = 3f, Vision = 200f, AcquireRange = 140f, Population = 2, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Flak, Damage = 24f, Range = 90f,
-                            Cooldown = 0.8f, ProjectileSpeed = 180f
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Flak, Damage = 10.5f, Range = 90f,
+                            Cooldown = 0.35f, ProjectileSpeed = 180f, FireArcDegrees = 290f
                         }
                     },
                     new UnitDef
                     {
                         Name = "Artillery", Cost = new Cost(170, 60), BuildTime = 18f, MaxHp = 150f,
-                        Armour = ArmourClass.Medium, Speed = 24f, Acceleration = 15f, TurnRateDegrees = 60f,
-                        Radius = 6f, Vision = 170f, AcquireRange = 260f, Population = 3, TargetPriority = 1.3f,
+                        Armour = ArmourClass.Medium, Speed = 24f, Acceleration = 15f, TurnRateDegrees = 120f,
+                        Radius = 3f, Vision = 170f, AcquireRange = 260f, Population = 3, TargetPriority = 1.3f,
                         FormationRank = 4,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Ballistic, DamageType = DamageType.Siege, Damage = 85f, Range = 260f,
-                            MinRange = 70f, Cooldown = 4f, ProjectileSpeed = 130f, SplashRadius = 24f, Scatter = 5f,
-                            FireArcDegrees = 30f
+                            Kind = ProjectileKind.Ballistic, DamageType = DamageType.Siege, Damage = 64f, Range = 260f,
+                            MinRange = 70f, Cooldown = 3f, ProjectileSpeed = 130f, SplashRadius = 15f, Scatter = 4f,
+                            FireArcDegrees = 35f
                         }
                     },
                     new UnitDef
                     {
                         Name = "Conqueror", Cost = new Cost(220, 100), BuildTime = 25f, MaxHp = 450f,
                         Armour = ArmourClass.Heavy, Speed = 30f, Acceleration = 20f, TurnRateDegrees = 90f,
-                        Radius = 7f, Vision = 180f, CanCapture = true, Population = 3, TargetPriority = 1.5f,
+                        Radius = 3.5f, Vision = 180f, CanCapture = true, Population = 3, TargetPriority = 1.5f,
                         FormationRank = 3
                     },
                     new UnitDef
                     {
                         Name = "Support", Cost = new Cost(90, 35), BuildTime = 13f, MaxHp = 220f,
                         Armour = ArmourClass.Medium, Speed = 38f, Acceleration = 35f, TurnRateDegrees = 160f,
-                        Radius = 5f, Vision = 200f, AcquireRange = 150f, RepairPerSecond = 26f, RepairRange = 90f,
+                        Radius = 2.5f, Vision = 200f, AcquireRange = 150f, RepairPerSecond = 26f, RepairRange = 90f,
                         Population = 2, TargetPriority = 1.3f, FormationRank = 2
                     }
                 },
@@ -208,8 +259,8 @@ namespace Rts.Sim
                         Name = "Missile", Cost = new Cost(180, 80), BuildTime = 20f, MaxHp = 600f, TurnRateDegrees = 120f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 55f, Range = 210f,
-                            Cooldown = 2.5f, ProjectileSpeed = 130f, SplashRadius = 16f, FireArcDegrees = 30f
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 18f, Range = 210f,
+                            Cooldown = 0.8f, ProjectileSpeed = 130f, SplashRadius = 9f, FireArcDegrees = 60f
                         }
                     },
                     new TurretDef
@@ -217,8 +268,8 @@ namespace Rts.Sim
                         Name = "Laser", Cost = new Cost(140, 60), BuildTime = 15f, MaxHp = 550f, TurnRateDegrees = 240f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Laser, Damage = 12f, Range = 170f,
-                            Cooldown = 0.35f, FireArcDegrees = 20f
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Laser, Damage = 5f, Range = 170f,
+                            Cooldown = 0.15f, FireArcDegrees = 20f
                         }
                     },
                     new TurretDef
@@ -226,8 +277,79 @@ namespace Rts.Sim
                         Name = "Flak", Cost = new Cost(120, 30), BuildTime = 12f, MaxHp = 550f, TurnRateDegrees = 300f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 9f, Range = 140f,
-                            Cooldown = 0.25f, FireArcDegrees = 40f
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 3.6f, Range = 140f,
+                            Cooldown = 0.1f, FireArcDegrees = 40f
+                        }
+                    }
+                },
+                Structures = new[]
+                {
+                    new StructureDef
+                    {
+                        Name = "Refinery", Levels = new[]
+                        {
+                            new StructureLevelDef { MetalPerSecond = 9f, UpgradeCost = new Cost(150, 60), UpgradeTime = 20f },
+                            new StructureLevelDef { MetalPerSecond = 12f, UpgradeCost = new Cost(320, 140), UpgradeTime = 35f },
+                            new StructureLevelDef { MetalPerSecond = 16f, UpgradeCost = new Cost(700, 320), UpgradeTime = 60f },
+                            new StructureLevelDef { MetalPerSecond = 21f, UpgradeCost = new Cost(1400, 700), UpgradeTime = 100f },
+                            new StructureLevelDef { MetalPerSecond = 28f }
+                        }
+                    },
+                    new StructureDef
+                    {
+                        Name = "Reactor", Levels = new[]
+                        {
+                            new StructureLevelDef { EnergyPerSecond = 2.9f, UpgradeCost = new Cost(150, 40), UpgradeTime = 20f },
+                            new StructureLevelDef { EnergyPerSecond = 4f, UpgradeCost = new Cost(320, 100), UpgradeTime = 35f },
+                            new StructureLevelDef { EnergyPerSecond = 5.6f, UpgradeCost = new Cost(700, 240), UpgradeTime = 60f },
+                            new StructureLevelDef { EnergyPerSecond = 7.8f, UpgradeCost = new Cost(1400, 550), UpgradeTime = 100f },
+                            new StructureLevelDef { EnergyPerSecond = 11f }
+                        }
+                    },
+                    new StructureDef
+                    {
+                        Name = "Storage", Levels = new[]
+                        {
+                            new StructureLevelDef { MetalStorage = 1000, EnergyStorage = 500, UpgradeCost = new Cost(120, 40), UpgradeTime = 15f },
+                            new StructureLevelDef { MetalStorage = 1500, EnergyStorage = 750, UpgradeCost = new Cost(250, 90), UpgradeTime = 25f },
+                            new StructureLevelDef { MetalStorage = 2200, EnergyStorage = 1100, UpgradeCost = new Cost(500, 200), UpgradeTime = 45f },
+                            new StructureLevelDef { MetalStorage = 3300, EnergyStorage = 1700, UpgradeCost = new Cost(1000, 450), UpgradeTime = 75f },
+                            new StructureLevelDef { MetalStorage = 5000, EnergyStorage = 2600 }
+                        }
+                    },
+                    // Dear and slow on purpose: a full shield makes turrets untouchable for as long as it lasts
+                    new StructureDef
+                    {
+                        Name = "Shield generator", Levels = new[]
+                        {
+                            new StructureLevelDef { ShieldReduction = 0.2f, ShieldHp = 500f, ShieldRecharge = 5f, UpgradeCost = new Cost(700, 450), UpgradeTime = 120f },
+                            new StructureLevelDef { ShieldReduction = 0.4f, ShieldHp = 1100f, ShieldRecharge = 10f, UpgradeCost = new Cost(1500, 1000), UpgradeTime = 240f },
+                            new StructureLevelDef { ShieldReduction = 0.6f, ShieldHp = 2000f, ShieldRecharge = 18f, UpgradeCost = new Cost(3000, 2000), UpgradeTime = 480f },
+                            new StructureLevelDef { ShieldReduction = 0.8f, ShieldHp = 3400f, ShieldRecharge = 30f, UpgradeCost = new Cost(6000, 4000), UpgradeTime = 900f },
+                            new StructureLevelDef { ShieldReduction = 1f, ShieldHp = 5500f, ShieldRecharge = 50f }
+                        }
+                    },
+                    new StructureDef
+                    {
+                        Name = "Shipyard", Levels = new[]
+                        {
+                            new StructureLevelDef { BuildSpeed = 1f, UpgradeCost = new Cost(160, 60), UpgradeTime = 20f },
+                            new StructureLevelDef { BuildSpeed = 1.2f, UpgradeCost = new Cost(350, 150), UpgradeTime = 35f },
+                            new StructureLevelDef { BuildSpeed = 1.4f, UpgradeCost = new Cost(750, 350), UpgradeTime = 60f },
+                            new StructureLevelDef { BuildSpeed = 1.7f, UpgradeCost = new Cost(1500, 750), UpgradeTime = 100f },
+                            new StructureLevelDef { BuildSpeed = 2f }
+                        }
+                    },
+                    new StructureDef
+                    {
+                        Name = "Radar", Unbuilt = new StructureLevelDef { UpgradeCost = new Cost(200, 120), UpgradeTime = 25f },
+                        Levels = new[]
+                        {
+                            new StructureLevelDef { Vision = 500f, UpgradeCost = new Cost(300, 200), UpgradeTime = 40f },
+                            new StructureLevelDef { Vision = 650f, UpgradeCost = new Cost(600, 400), UpgradeTime = 60f },
+                            new StructureLevelDef { Vision = 850f, UpgradeCost = new Cost(1200, 800), UpgradeTime = 90f },
+                            new StructureLevelDef { Vision = 1100f, UpgradeCost = new Cost(2200, 1500), UpgradeTime = 130f },
+                            new StructureLevelDef { Vision = 1400f }
                         }
                     }
                 },
@@ -235,22 +357,20 @@ namespace Rts.Sim
                 {
                     new BaseTierDef
                     {
-                        MetalPerSecond = 9f, EnergyPerSecond = 2.9f, MetalStorage = 1000, EnergyStorage = 500,
-                        Population = 25, BuildSpeed = 1f, Vision = 300f, UpgradeCost = new Cost(400, 200),
-                        UpgradeTime = 40f,
+                        Population = 25, Vision = 300f, UpgradeCost = new Cost(300, 150), UpgradeTime = 40f,
+                        MaxStructureLevel = 2, NeutralStructureLevel = 1, NeutralShieldLevel = 1,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 15f, EnergyPerSecond = 5.2f, MetalStorage = 2000, EnergyStorage = 1000,
-                        Population = 40, BuildSpeed = 1.25f, Vision = 340f, UpgradeCost = new Cost(900, 500),
-                        UpgradeTime = 70f,
+                        Population = 40, Vision = 340f, UpgradeCost = new Cost(800, 400), UpgradeTime = 70f,
+                        MaxStructureLevel = 4, NeutralStructureLevel = 3, NeutralShieldLevel = 1,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak, TurretType.Missile }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 24f, EnergyPerSecond = 9f, MetalStorage = 3500, EnergyStorage = 1800,
-                        Population = 60, BuildSpeed = 1.5f, Vision = 380f,
+                        Population = 60, Vision = 380f,
+                        MaxStructureLevel = 5, NeutralStructureLevel = 4, NeutralShieldLevel = 2,
                         NeutralGarrison = new[]
                         {
                             TurretType.Laser, TurretType.Missile, TurretType.Flak, TurretType.Laser, TurretType.Missile
@@ -271,6 +391,22 @@ namespace Rts.Sim
             };
             return data;
         }
+
+        /// <summary>What a structure gives at a level (1-based, 0 if it is not built, out of range values are clamped).</summary>
+        public StructureLevelDef Level(StructureType type, int level)
+        {
+            if (level <= 0 && Structures[(int)type].Unbuilt != null) return Structures[(int)type].Unbuilt;
+            StructureLevelDef[] levels = Structures[(int)type].Levels;
+            return levels[Math.Max(0, Math.Min(level, levels.Length) - 1)];
+        }
+
+        /// <summary>How far a base sees.</summary>
+        public float VisionOf(int tier, int radarLevel) =>
+            Math.Max(BaseTiers[Math.Max(0, Math.Min(tier, BaseTiers.Length) - 1)].Vision, Level(StructureType.Radar, radarLevel).Vision);
+
+        /// <summary>Highest level a structure can have at a base of this tier (1-based).</summary>
+        public int LevelLimit(StructureType type, int tier) =>
+            Math.Min(Structures[(int)type].Levels.Length, BaseTiers[Math.Max(0, Math.Min(tier, BaseTiers.Length) - 1)].MaxStructureLevel);
 
         /// <summary>Throws <see cref="ArgumentException"/> when a value would break the simulation.</summary>
         public void Validate()
@@ -314,15 +450,41 @@ namespace Rts.Sim
             foreach (BaseTierDef tier in BaseTiers)
             {
                 Require(tier != null && tier.NeutralGarrison != null, "a base tier is incomplete");
-                NotNegative(tier.MetalPerSecond, "tier MetalPerSecond");
-                NotNegative(tier.EnergyPerSecond, "tier EnergyPerSecond");
-                Require(tier.MetalStorage >= 0 && tier.EnergyStorage >= 0 && tier.Population >= 0, "a tier limit is negative");
-                Positive(tier.BuildSpeed, "tier BuildSpeed");
+                Require(tier.Population >= 0, "a tier limit is negative");
+                Require(tier.MaxStructureLevel >= 1 && tier.NeutralStructureLevel >= 1 && tier.NeutralShieldLevel >= 1, "structure levels start at 1");
                 NotNegative(tier.Vision, "tier Vision");
                 NotNegative(tier.UpgradeTime, "tier UpgradeTime");
                 CheckCost(tier.UpgradeCost);
                 CheckTurrets(tier.NeutralGarrison);
             }
+            Require(Structures != null && Structures.Length == World.StructureCount, "every kind of structure is needed");
+            foreach (StructureDef structure in Structures)
+            {
+                Require(structure != null && structure.Levels != null && structure.Levels.Length >= 1 &&
+                        structure.Levels.Length <= World.MaxStructureLevels, "a structure needs 1 to 7 levels");
+                for (int k = structure.Unbuilt != null ? -1 : 0; k < structure.Levels.Length; k++)
+                {
+                    StructureLevelDef level = k < 0 ? structure.Unbuilt : structure.Levels[k];
+                    Require(level != null, "a structure level is null");
+                    NotNegative(level.Vision, "structure Vision");
+                    NotNegative(level.MetalPerSecond, "structure MetalPerSecond");
+                    NotNegative(level.EnergyPerSecond, "structure EnergyPerSecond");
+                    Require(level.MetalStorage >= 0 && level.EnergyStorage >= 0, "a storage is negative");
+                    NotNegative(level.BuildSpeed, "structure BuildSpeed");
+                    NotNegative(level.ShieldReduction, "structure ShieldReduction");
+                    Require(level.ShieldReduction <= 1f, "structure ShieldReduction is above 1");
+                    NotNegative(level.ShieldHp, "structure ShieldHp");
+                    NotNegative(level.ShieldRecharge, "structure ShieldRecharge");
+                    NotNegative(level.UpgradeTime, "structure UpgradeTime");
+                    CheckCost(level.UpgradeCost);
+                }
+            }
+            foreach (StructureLevelDef level in Structures[(int)StructureType.Shipyard].Levels) Positive(level.BuildSpeed, "shipyard BuildSpeed");
+            NotNegative(CaptureProtection, nameof(CaptureProtection));
+            NotNegative(ShieldDownTime, nameof(ShieldDownTime));
+            NotNegative(ShieldQuietTime, nameof(ShieldQuietTime));
+            NotNegative(ShieldRestartShare, nameof(ShieldRestartShare));
+            Require(ShieldRestartShare <= 1f, "ShieldRestartShare is above 1");
             Positive(BaseRadius, nameof(BaseRadius));
             NotNegative(TurretRingRadius, nameof(TurretRingRadius));
             Positive(TurretRadius, nameof(TurretRadius));

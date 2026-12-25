@@ -23,6 +23,8 @@ namespace Rts.Session
             w.WriteBool(Info.IsVisible);
             w.WriteVar((uint)Info.Owner);
             w.Write((uint)Info.Tier, 4);
+            w.WriteBool(Info.IsHome);
+            w.Write(Info.Levels, World.StructureCount * BaseInfo.LevelBits);
 
             if (Info.IsVisible)
             {
@@ -30,6 +32,16 @@ namespace Rts.Session
                 w.WriteBool(Info.IsContested);
                 w.WriteVar((uint)Info.CapturingFaction);
                 w.Write(Quantizer.Fraction(Info.CaptureProgress), 8);
+                // Times as the tick they end at: a countdown would make the base change every tick
+                WriteTime(w, Info.ProtectedUntil);
+                WriteTime(w, Info.ShieldDownUntil);
+                w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.ShieldHp)));
+                w.WriteBool(Info.IsBuilding);
+                if (Info.IsBuilding)
+                {
+                    w.Write((uint)Info.Building, 6);
+                    w.Write(Quantizer.Fraction(Info.ProductionProgress), 8);
+                }
                 for (int i = 0; i < Turrets.Length; i++)
                 {
                     ref TurretInfo t = ref Turrets[i];
@@ -52,11 +64,23 @@ namespace Rts.Session
             WirePosition(w, q, Info.SpawnPoint);
             w.WriteBool(Info.IsUpgrading);
             if (Info.IsUpgrading) { w.Write(Quantizer.Fraction(Info.UpgradeProgress), 8); }
+            w.Write(Info.StructuresUpgrading, World.StructureCount);
+            for (int i = 0; i < World.StructureCount; i++)
+            {
+                if (Info.IsUpgradingStructure((StructureType)i)) { w.Write(Quantizer.Fraction(Info.StructureProgress[(StructureType)i]), 8); }
+            }
             int queued = Math.Min(Info.QueueLength, QueueSlots);
             w.Write((uint)queued, 3);
             for (int i = 0; i < queued; i++) { w.Write((uint)Queue[i], 6); }
-            if (queued > 0) { w.Write(Quantizer.Fraction(Info.ProductionProgress), 8); }
         }
+
+        private static void WriteTime(BitWriter w, int tick)
+        {
+            w.WriteBool(tick > 0);
+            if (tick > 0) { w.WriteVar((uint)tick); }
+        }
+
+        private static int ReadTime(ref BitReader r) => r.ReadBool() ? (int)Math.Min(r.ReadVar(), int.MaxValue) : 0;
 
         /// <summary>Reads into the entry of the array that the message names. Position is fixed and kept.</summary>
         public static bool TryRead(ref BitReader r, in Quantizer q, BaseView[] bases, out int index)
@@ -75,12 +99,23 @@ namespace Rts.Session
                 info.IsVisible = r.ReadBool();
                 info.Owner = (int)r.ReadVar();
                 info.Tier = (int)r.Read(4);
+                info.IsHome = r.ReadBool();
+                info.Levels = r.Read(World.StructureCount * BaseInfo.LevelBits);
                 if (info.IsVisible)
                 {
                     info.IsConquerable = r.ReadBool();
                     info.IsContested = r.ReadBool();
                     info.CapturingFaction = (int)r.ReadVar();
                     info.CaptureProgress = Quantizer.Fraction((byte)r.Read(8));
+                    info.ProtectedUntil = ReadTime(ref r);
+                    info.ShieldDownUntil = ReadTime(ref r);
+                    info.ShieldHp = r.ReadVar();
+                    info.IsBuilding = r.ReadBool();
+                    if (info.IsBuilding)
+                    {
+                        info.Building = (UnitType)r.Read(6);
+                        info.ProductionProgress = Quantizer.Fraction((byte)r.Read(8));
+                    }
                     for (int i = 0; i < view.Turrets.Length; i++)
                     {
                         var state = (TurretState)r.Read(2);
@@ -110,10 +145,14 @@ namespace Rts.Session
                     info.SpawnPoint = Wire.ReadPosition(ref r, q);
                     info.IsUpgrading = r.ReadBool();
                     if (info.IsUpgrading) { info.UpgradeProgress = Quantizer.Fraction((byte)r.Read(8)); }
+                    info.StructuresUpgrading = (byte)r.Read(World.StructureCount);
+                    for (int i = 0; i < World.StructureCount; i++)
+                    {
+                        if (info.IsUpgradingStructure((StructureType)i)) { info.StructureProgress[(StructureType)i] = Quantizer.Fraction((byte)r.Read(8)); }
+                    }
                     info.QueueLength = (int)r.Read(3);
                     if (info.QueueLength > QueueSlots) { return false; }
                     for (int i = 0; i < info.QueueLength; i++) { view.Queue[i] = (UnitType)r.Read(6); }
-                    if (info.QueueLength > 0) { info.ProductionProgress = Quantizer.Fraction((byte)r.Read(8)); }
                 }
             }
             view.Info = info;

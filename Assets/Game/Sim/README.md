@@ -162,6 +162,18 @@ All numbers are in `GameData`.
   count, because a capture uses the Conqueror up. Any hostile unit in the circle contests: progress decays. A turret
   finished in time cancels the capture. The new owner gets one free turret; queue, upgrade and rally point are cleared
   without a refund.
+- **Home bases** (`GameData.SafeHomeBases`) can't be damaged or captured, so nobody is wiped out. They don't count for
+  Domination or Conquest, which are decided by the bases in between.
+- **Protection.** For `CaptureProtection` seconds after a capture no turret of the base can be hurt. Turrets built in
+  that time share what is left of it; they don't extend it.
+- **Structures.** Every base has a refinery, reactor, storage, shield generator and shipyard at level 1 or higher, and
+  can build a radar. Each is upgraded on its own; the tier of the station limits the level. All numbers are in
+  `GameData.Structures`.
+- **Shields** take `ShieldReduction` of the damage to turrets out of their own hit points. They recharge all the time, at
+  half speed until `ShieldQuietTime` seconds passed without damage. At 0 the shield is off for `ShieldDownTime`, then
+  comes back with `ShieldRestartShare`.
+- **Fire arcs.** A weapon fires at anything within `FireArcDegrees` around the bow and only turns for targets outside.
+- **Formation.** Groups fly in a diamond, front ranks first, each ship at the pace that brings all of them in together.
 - **Turrets under construction** can be shot, and do not protect the base until finished.
 - **Counters.** Frigates beat fighters, fighters beat artillery, artillery beats frigates and turrets.
 - **Vision matters for shooting.** A side only targets what it (or an ally) sees. Artillery outranges its own sight,
@@ -169,7 +181,7 @@ All numbers are in `GameData`.
 - **Resources.** Income stops at the storage cap. Refunds may go above it. The population cap counts queued units.
 - **Movement.** Moving units pass through each other softly; resting units spread out until they no longer overlap.
 - **Elimination.** No bases and no Conquerors. The remaining units are removed.
-- **Alliances** win LastStanding and Domination together.
+- **Alliances** win LastStanding (shown as Conquest) and Domination together.
 
 ## Files
 

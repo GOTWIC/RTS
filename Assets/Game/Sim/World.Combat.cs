@@ -8,6 +8,7 @@ namespace Rts.Sim
         // Turrets are worth shooting, but not while something that can chase you is just as close.
         private const float TurretPriority = 0.8f;
         private const float BuildingTurretPriority = 0.4f;
+        private const float OutOfArcPriority = 0.45f;
 
         // ------------------------------------------------------------------ Resolving ids
 
@@ -33,6 +34,7 @@ namespace Rts.Sim
         {
             int best = -1;
             float bestDistance = float.MaxValue;
+            if (IsUntouchable(b)) return -1;
             for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
             {
                 if (_tState[t] == (byte)TurretState.Empty || _tHp[t] <= 0f) continue;
@@ -77,6 +79,7 @@ namespace Rts.Sim
             if (id.IsNone) return false;
             int owner = FactionOf(id);
             if (owner < 0 || AreAllied(faction, owner)) return false;
+            if (id.Kind == EntityKind.Turret && IsUntouchable(id.Index / TurretSlots)) return false;
             GetTargetPosition(id, out position, out radius);
             return IsVisible(faction, position);
         }
@@ -85,9 +88,11 @@ namespace Rts.Sim
 
         /// <summary>
         /// Best visible enemy in range. The score rewards damage bonuses, low hit points and closeness, so units
-        /// prefer what they counter without running past everything else.
+        /// prefer what they counter without running past everything else. With a facing and the cosine of half a fire
+        /// arc, targets in the arc come first: a ship that need not turn keeps firing.
         /// </summary>
-        private EntityId AcquireEnemy(int faction, Vec2 center, float range, float minRange, int damageRow)
+        private EntityId AcquireEnemy(int faction, Vec2 center, float range, float minRange, int damageRow,
+            Vec2 facing = default, float arcCos = -2f)
         {
             float best = 0f;
             int bestUnit = -1;
@@ -128,6 +133,7 @@ namespace Rts.Sim
                         ref readonly UnitRuntime stats = ref _unitStats[_uType[j]];
                         float score = _damageTable[damageRow + stats.Armour] * stats.Priority *
                                       (1.5f - 0.5f * hp / stats.MaxHp) / (0.3f + d2 * inverseRange2);
+                        if (arcCos > -1f && !InArc(dx * facing.X + dz * facing.Z, d2, arcCos)) score *= OutOfArcPriority;
                         if (score <= best || !IsVisible(faction, positions[k])) continue;
                         best = score;
                         bestUnit = j;
@@ -140,7 +146,7 @@ namespace Rts.Sim
             for (int n = _baseGrid.Start[baseCell]; n < _baseGrid.Start[baseCell + 1]; n++)
             {
                 int b = _baseGrid.Items[n];
-                if (AreAllied(faction, _bOwner[b])) continue;
+                if (AreAllied(faction, _bOwner[b]) || IsUntouchable(b)) continue;
                 for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
                 {
                     if (_tState[t] == (byte)TurretState.Empty || _tHp[t] <= 0f) continue;
@@ -151,6 +157,7 @@ namespace Rts.Sim
                     float priority = _tState[t] == (byte)TurretState.Active ? TurretPriority : BuildingTurretPriority;
                     float score = _damageTable[damageRow + stats.Armour] * priority *
                                   (1.5f - 0.5f * _tHp[t] / stats.MaxHp) / (0.3f + d2 * inverseRange2);
+                    if (arcCos > -1f && !InArc(Vec2.Dot(_tPos[t] - center, facing), d2, arcCos)) score *= OutOfArcPriority;
                     if (score <= best || !IsVisible(faction, _tPos[t])) continue;
                     best = score;
                     bestTurret = t;
@@ -159,6 +166,11 @@ namespace Rts.Sim
             if (bestTurret >= 0) return TurretId(bestTurret);
             return bestUnit >= 0 ? _units.IdOf(bestUnit) : EntityId.None;
         }
+
+        // Whether a point lies in a cone, from its distance squared and its length along the cone's axis.
+        private static bool InArc(float along, float distance2, float arcCos) => arcCos >= 0f
+            ? along > 0f && along * along >= arcCos * arcCos * distance2
+            : along > 0f || along * along <= arcCos * arcCos * distance2;
 
         // Slots of living units around a point, in _scratch. withRadius counts units whose edge reaches in.
         private int CollectUnits(Vec2 center, float range, bool withRadius)
@@ -337,9 +349,10 @@ namespace Rts.Sim
 
         private void DamageTurret(int t, float damage, int damageRow, int attacker, EntityId source)
         {
-            int victim = _bOwner[t / TurretSlots];
-            if (_tHp[t] <= 0f || AreAllied(attacker, victim)) return;
-            float dealt = MathF.Min(damage * _damageTable[damageRow + _turretStats[_tType[t]].Armour], _tHp[t]);
+            int b = t / TurretSlots, victim = _bOwner[b];
+            if (_tHp[t] <= 0f || AreAllied(attacker, victim) || IsUntouchable(b)) return;
+            damage *= _damageTable[damageRow + _turretStats[_tType[t]].Armour];
+            float dealt = MathF.Min(AbsorbDamage(b, damage, attacker), _tHp[t]);
             _tHp[t] -= dealt;
             RecordHit(TurretId(t), _tPos[t], victim, attacker, source, dealt);
             if (_tHp[t] > 0f) return;

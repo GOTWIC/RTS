@@ -64,10 +64,52 @@ namespace Rts.Client.Ui
         {
             switch (type)
             {
-                case TurretType.Missile: return "Long range, heavy hits with splash. Slow to reload.";
-                case TurretType.Laser: return "Steady damage against every hull. Never misses.";
-                case TurretType.Flak: return "Shreds light ships that come close.";
+                case TurretType.Missile: return "Long range. Every missile hurts all ships around its target.";
+                case TurretType.Laser: return "A rapid beam that hurts every hull and never misses.";
+                case TurretType.Flak: return "A wall of fire that shreds light ships.";
                 default: return "";
+            }
+        }
+
+        public static string Name(StructureType type)
+        {
+            switch (type)
+            {
+                case StructureType.Refinery: return "Refinery";
+                case StructureType.Reactor: return "Reactor";
+                case StructureType.Storage: return "Storage";
+                case StructureType.Shield: return "Shield";
+                case StructureType.Shipyard: return "Shipyard";
+                default: return "Radar";
+            }
+        }
+
+        public static string About(StructureType type)
+        {
+            switch (type)
+            {
+                case StructureType.Refinery: return "Turns asteroids into metal.";
+                case StructureType.Reactor: return "Makes energy.";
+                case StructureType.Storage: return "Metal and energy above the limit are lost. All your bases share their storage.";
+                case StructureType.Shield: return "Takes part of the damage meant for the turrets, until its own strength is used up. Then it is off for five minutes.";
+                case StructureType.Shipyard: return "Builds ships and turrets. A bigger yard builds faster.";
+                default: return "Sees through the fog of war far around the base.";
+            }
+        }
+
+        /// <summary>What a level of a structure gives, in the middle of a sentence.</summary>
+        public static string Effect(StructureType type, StructureLevelDef level, BaseTierDef tier)
+        {
+            var text = new TextBuffer();
+            switch (type)
+            {
+                case StructureType.Refinery: return text.AddShort(level.MetalPerSecond, 1).Add(" metal per second").ToString();
+                case StructureType.Reactor: return text.AddShort(level.EnergyPerSecond, 1).Add(" energy per second").ToString();
+                case StructureType.Storage: return text.Add(level.MetalStorage).Add(" metal and ").Add(level.EnergyStorage).Add(" energy").ToString();
+                case StructureType.Shield:
+                    return text.Add((int)(level.ShieldReduction * 100f + 0.5f)).Add("% less damage, strength ").Add((int)level.ShieldHp).Add(", recharges ").AddShort(level.ShieldRecharge, 0).Add(" per second").ToString();
+                case StructureType.Shipyard: return text.Add((int)(level.BuildSpeed * 100f + 0.5f)).Add("% building speed").ToString();
+                default: return text.Add("sees as far as ").AddShort(level.Vision, 0).Add(", without radar ").AddShort(tier.Vision, 0).ToString();
             }
         }
 
@@ -119,7 +161,7 @@ namespace Rts.Client.Ui
         {
             switch (mode)
             {
-                case MatchMode.LastStanding: return "Last one standing";
+                case MatchMode.LastStanding: return "Conquest";
                 case MatchMode.Domination: return "Domination";
                 default: return "Endless";
             }
@@ -129,8 +171,8 @@ namespace Rts.Client.Ui
         {
             switch (mode)
             {
-                case MatchMode.LastStanding: return "The last player or clan with a base wins.";
-                case MatchMode.Domination: return "Hold 60% of all bases for two minutes to win.";
+                case MatchMode.LastStanding: return "Home bases are safe. Take 90% of all the others to win.";
+                case MatchMode.Domination: return "Home bases are safe. Hold 60% of all the others for two minutes to win.";
                 default: return "Nobody wins. The world keeps going.";
             }
         }
@@ -159,6 +201,9 @@ namespace Rts.Client.Ui
                 case RejectReason.MaxTier: return "Already at the highest tier";
                 case RejectReason.AlreadyUpgrading: return "Already upgrading";
                 case RejectReason.NotUpgrading: return "No upgrade to cancel";
+                case RejectReason.TierTooLow: return "Upgrade the base first";
+                case RejectReason.HomeBase: return "Home bases can't be attacked or taken";
+                case RejectReason.Protected: return "This base was just captured and is still protected";
                 default: return "That order didn't work";
             }
         }

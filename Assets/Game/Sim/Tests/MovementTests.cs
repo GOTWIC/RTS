@@ -139,9 +139,9 @@ namespace Rts.Sim.Tests
                 foreach (EntityId id in ids)
                 {
                     Vec2 p = world.Unit(id).Position;
-                    Assert.GreaterOrEqual(p.Length, config.Data.BaseRadius + 6f - 0.1f, "inside the base");
+                    Assert.GreaterOrEqual(p.Length, config.Data.BaseRadius + 3f - 0.1f, "inside the base");
                     foreach (Asteroid rock in config.Map.Asteroids)
-                        Assert.GreaterOrEqual(Vec2.Distance(p, rock.Position), rock.Radius + 6f - 0.1f, "inside a rock");
+                        Assert.GreaterOrEqual(Vec2.Distance(p, rock.Position), rock.Radius + 3f - 0.1f, "inside a rock");
                 }
             }
             foreach (EntityId id in ids)
@@ -194,8 +194,8 @@ namespace Rts.Sim.Tests
             world.Run(15f);
             Assert.AreEqual(OrderType.Idle, world.Unit(inside).Order);
             Assert.AreEqual(OrderType.Idle, world.Unit(outside).Order);
-            Assert.Less(world.Unit(inside).Position.Length, 60f);
-            Assert.AreEqual(997f, world.Unit(outside).Position.X, 1.5f);
+            Assert.Less(world.Unit(inside).Position.Length, world.Data.BaseRadius + 10f);
+            Assert.AreEqual(998.5f, world.Unit(outside).Position.X, 1.5f);
         }
 
         [Test]
@@ -207,7 +207,7 @@ namespace Rts.Sim.Tests
             world.Run(20f);
             for (int a = 0; a < ids.Length; a++)
                 for (int b = 0; b < a; b++)
-                    Assert.Greater(Vec2.Distance(world.Unit(ids[a]).Position, world.Unit(ids[b]).Position), 6.5f);
+                    Assert.Greater(Vec2.Distance(world.Unit(ids[a]).Position, world.Unit(ids[b]).Position), 3.25f);
         }
 
         [Test]

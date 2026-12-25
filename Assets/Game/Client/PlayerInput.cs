@@ -33,6 +33,8 @@ namespace Rts.Client
         public uint HoveredUnit { get; private set; }
         /// <summary>Under the pointer: a base index, or -1.</summary>
         public int HoveredBase { get; private set; } = -1;
+        /// <summary>Under the pointer: base index times six plus the slot of a turret, or -1.</summary>
+        public int HoveredTurret { get; private set; } = -1;
 
         public PlayerInput(MatchView match, Camera camera)
         {
@@ -54,7 +56,7 @@ namespace Rts.Client
 
             Vector2 pointer = mouse.position.ReadValue();
             HoveredUnit = 0;
-            HoveredBase = -1;
+            HoveredBase = HoveredTurret = -1;
             if (!pointerOverUi) { Hover(pointer); }
 
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
@@ -131,17 +133,27 @@ namespace Rts.Client
             {
                 Vector3 screen = camera.WorldToScreenPoint(unit.Position);
                 if (screen.z <= 0f || unit.Type >= match.Data.Units.Length) { continue; }
-                float reach = Mathf.Max(PickPixels, match.Data.Units[unit.Type].Radius * 1.3f * pixelsPerUnit / screen.z);
+                float reach = Mathf.Max(PickPixels, match.Data.Units[unit.Type].Radius * 1.7f * pixelsPerUnit / screen.z);
                 float distance = ((Vector2)screen - pointer).magnitude / reach;
                 if (distance < 1f && distance < best) { best = distance; HoveredUnit = unit.Id; }
             }
             if (HoveredUnit != 0 || !match.Camera.TryGetGroundPoint(pointer, out Vector3 ground)) { return; }
             HoveredBase = BaseAt(ground);
+            if (HoveredBase < 0) { return; }
+            TurretInfo[] turrets = Game.Bases[HoveredBase].Turrets;
+            for (int slot = 0; slot < turrets.Length; slot++)
+            {
+                if (turrets[slot].State == TurretState.Empty) { continue; }
+                // Turrets stand up, and people point at the middle of what they see
+                Vector2 screen = camera.WorldToScreenPoint(new Vector3(turrets[slot].Position.X, 2.5f, turrets[slot].Position.Z));
+                Vector2 edge = camera.WorldToScreenPoint(new Vector3(turrets[slot].Position.X, 2.5f, turrets[slot].Position.Z) + camera.transform.right * 4.2f);
+                if ((screen - pointer).magnitude < Mathf.Max(PickPixels * 0.6f, (edge - screen).magnitude)) { HoveredTurret = HoveredBase * 6 + slot; return; }
+            }
         }
 
         private int BaseAt(Vector3 ground)
         {
-            float radius = match.Data.BaseRadius + 4f;
+            float radius = match.Data.BaseRadius + 8f;
             foreach (BaseView view in Game.Bases)
             {
                 float dx = view.Info.Position.X - ground.x, dz = view.Info.Position.Z - ground.z;
@@ -266,7 +278,7 @@ namespace Rts.Client
             Vector3 place = new Vector3(info.Position.X, 0f, info.Position.Z);
             if (fighters > 0) { match.Send(Command.AttackMove(ids, fighters, info.Position, queue)); }
             if (conquerors > 0) { match.Send(Command.Capture(some, conquerors, index, queue)); }
-            Confirm(place, conquerors > 0 ? CaptureColor : AttackColor, "OrderAttack", 46f);
+            Confirm(place, conquerors > 0 ? CaptureColor : AttackColor, "OrderAttack", 72f);
         }
 
         private void TargetedOrder(Vector2 pointer, bool queue)
@@ -308,9 +320,11 @@ namespace Rts.Client
             }
         }
 
-        private void Confirm(Vector3 place, Color color, string sound, float size = 14f)
+        private void Confirm(Vector3 place, Color color, string sound, float size = 9f)
         {
-            match.Markers.AddPing(place, color, size);
+            // Readable at every zoom
+            float pixels = 2f * Vector3.Distance(camera.transform.position, place) * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
+            match.Markers.AddPing(place, color, Mathf.Max(size, pixels * 34f));
             match.PlayUi(sound);
         }
     }

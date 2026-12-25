@@ -48,7 +48,7 @@ namespace Rts.Chatter.Tests
             this.realTime = realTime;
             var world = new World(new WorldConfig
             {
-                Seed = seed, FactionCount = players, MapHalfSize = 900f, MaxUnits = 4096, MapSettings = new MapSettings { BaseCount = players * 4, AsteroidFields = 6 }
+                Seed = seed, FactionCount = players, MapHalfSize = MapGenerator.HalfSizeFor(players * 4), MaxUnits = 4096, MapSettings = new MapSettings { BaseCount = players * 4, AsteroidFields = 6 }
             });
             Game = new ServerGame(world, (connection, data, delivery) => { });
             for (int f = 2; f <= players; f++) { Game.SetBrain(f, brains ? new CommanderBrain(Difficulty.Hard, Personality.Create(seed, f), seed + (ulong)f) : (IBrain)new Idle(Personality.Create(seed, f).Name)); }

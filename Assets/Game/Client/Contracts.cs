@@ -41,7 +41,7 @@ namespace Rts.Client
         public int Difficulty = 1;
         /// <summary>Number of bases on the map.</summary>
         public int Bases = 60;
-        public MatchMode Mode = MatchMode.LastStanding;
+        public MatchMode Mode = MatchMode.Domination;
         /// <summary>0 picks one at random.</summary>
         public ulong Seed;
         /// <summary>Only watch AIs play each other.</summary>

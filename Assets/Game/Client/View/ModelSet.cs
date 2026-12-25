@@ -39,6 +39,8 @@ namespace Rts.Client
         /// <summary>Tips of the arms that hold a station during a capture. Left first, empty for most models.</summary>
         public Vector3[] Grips = Array.Empty<Vector3>();
         public Vector3[] Engines = Array.Empty<Vector3>();
+        /// <summary>Chimneys, the tips of welding arms, and glowing cores of structures. Empty where there are none.</summary>
+        public Vector3[] Smoke = Array.Empty<Vector3>(), Weld = Array.Empty<Vector3>(), Core = Array.Empty<Vector3>();
 
         public bool IsUsable => Parts.Length > 0;
     }
@@ -61,12 +63,22 @@ namespace Rts.Client
         [Tooltip("Indexed by unit type")] public ModelVariants[] Units = Array.Empty<ModelVariants>();
         [Tooltip("Indexed by turret type")] public ModelVariants[] Turrets = Array.Empty<ModelVariants>();
         [Tooltip("Indexed by base tier, tier 1 first")] public ModelVariants[] Stations = Array.Empty<ModelVariants>();
+        [Tooltip("Indexed by structure type; its designs are the levels")] public ModelVariants[] Structures = Array.Empty<ModelVariants>();
+        [Tooltip("The deck around every station that turrets and structures stand on")] public ModelVariants Ring = new ModelVariants();
         public ModelVariants Asteroids = new ModelVariants();
         public ModelVariants Missiles = new ModelVariants();
 
         public Model Unit(int type, int owner) => Pick(Units, type, owner);
         public Model Turret(TurretType type, int owner) => Pick(Turrets, (int)type, owner);
         public Model Station(int tier, int owner) => Pick(Stations, Mathf.Clamp(tier - 1, 0, Mathf.Max(0, Stations.Length - 1)), owner);
+
+        /// <param name="level">1-based. Null when the structure is not built.</param>
+        public Model Structure(StructureType type, int level)
+        {
+            if (level <= 0 || (int)type >= Structures.Length || Structures[(int)type].Designs.Length == 0) { return null; }
+            Model[] levels = Structures[(int)type].Designs;
+            return levels[Mathf.Min(level, levels.Length) - 1];
+        }
 
         private static Model Pick(ModelVariants[] list, int index, int owner) =>
             index >= 0 && index < list.Length ? list[index].For(owner) : null;

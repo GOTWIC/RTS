@@ -21,7 +21,9 @@ namespace Rts.Client.Ui
         Damage, Range, Speed, Armour, Vision, Repair, Target,
         // Interface
         Menu, Players, Chat, Close, Warning, Check, Info, ChevronRight, ChevronDown, ChevronLeft, Plus, Minus,
-        Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help, Clan
+        Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help, Clan,
+        // Structures
+        Storage, Shield, Shipyard, Radar
     }
 
     /// <summary>
@@ -51,6 +53,19 @@ namespace Rts.Client.Ui
         public static Icon Of(UnitType type) => (int)type < 6 ? Icon.Scout + (int)type : Icon.Fighter;
         public static Icon Of(TurretType type) => (int)type < 3 ? Icon.Missile + (int)type : Icon.Laser;
 
+        public static Icon Of(StructureType type)
+        {
+            switch (type)
+            {
+                case StructureType.Refinery: return Icon.Metal;
+                case StructureType.Reactor: return Icon.Energy;
+                case StructureType.Storage: return Icon.Storage;
+                case StructureType.Shield: return Icon.Shield;
+                case StructureType.Shipyard: return Icon.Shipyard;
+                default: return Icon.Radar;
+            }
+        }
+
         private static string Source(Icon icon)
         {
             switch (icon)
@@ -71,6 +86,14 @@ namespace Rts.Client.Ui
                 case Icon.Missile: return "s:M4 21 H20|f:M6.4 18.6 L8 9 C8.2 6 9 4 10 2.6 C11 4 11.6 6 11.4 9 L10.6 18.6 Z|f:M13.6 18.6 L14 9 C14.2 6 15 4 16 2.6 C17 4 17.6 6 17.4 9 L17.8 18.6 Z";
                 case Icon.Laser: return "s:M4 21 H20|f:M8 18.6 L9.4 12.4 H14.6 L16 18.6 Z|s:M12 10.4 V2|s.55:M7.2 9.4 L5 5.2|s.55:M16.8 9.4 L19 5.2";
                 case Icon.Flak: return "s:M4 21 H20|f:M7.6 18.6 V14.6 H16.4 V18.6 Z|f:M8.2 12.8 V7.6 H10 V12.8 Z|f:M11.1 12.8 V5.6 H12.9 V12.8 Z|f:M14 12.8 V7.6 H15.8 V12.8 Z|f.6:O 6 4.6 1.2|f.6:O 12 2.6 1.2|f.6:O 18 4.6 1.2";
+
+                // Two tanks and a crate
+                case Icon.Storage: return "s:M4 8 C4 5.6 10.4 5.6 10.4 8 V20 H4 Z M13.6 12.4 H20.6 V20 H13.6 Z|s.55:M4 12 H10.4 M4 16 H10.4 M17.1 12.4 V20|s:M2 22 H22";
+                // A dome over a generator
+                case Icon.Shield: return "s:M2.6 18.4 C2.6 6 21.4 6 21.4 18.4|s.5:M6.8 18.4 C6.8 10.6 17.2 10.6 17.2 18.4|f:M10 14.6 H14 V20 H10 Z|s:M2 21.4 H22";
+                // A crane over a hull
+                case Icon.Shipyard: return "s:M5 21.6 V3.6 H20.4 M5 8.6 L10 3.6|s.6:M16.6 3.6 V9.4|f:M9.4 12 H19.6 L22.4 15 L19.6 18 H9.4 Z|s:M2 21.6 H22";
+                case Icon.Radar: return "s:M4.6 5.4 C3 12.4 9.6 18.8 16.6 17.4 Z|s:M10.6 11.4 L15.4 6.6|f:O 16.4 5.6 1.8|s:M9.6 17 L7.4 21.6 H15.4 L13.4 17.6|s.5:M19.4 2.4 C22 5 22 8 20.4 10";
 
                 case Icon.Metal: return "f:M7.6 5 H16.4 L21.4 18.4 H2.6 Z M9.3 7.4 L6.1 16 H17.9 L14.7 7.4 Z|f.45:M9.3 7.4 H14.7 L17.9 16 H6.1 Z|s:M2.6 21 H21.4";
                 case Icon.Energy: return "f:M14.4 1.8 L4.6 13.6 H11 L9.4 22.2 L19.4 10 H12.8 Z";

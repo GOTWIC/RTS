@@ -78,6 +78,8 @@ namespace Rts.Client
         public event Action<string, Vector3, float> Hum;
         /// <summary>Raised with a turret's id and the point it fires at, so its head can turn there.</summary>
         public event Action<EntityId, Vector3> TurretFired;
+        /// <summary>Raised with a turret's id and the place the shot came from, so a shield can show the hit.</summary>
+        public event Action<EntityId, Vector3> TurretHit;
 
         public Particles Particles => particles;
         public int ActiveShots => shots.Count;
@@ -128,7 +130,15 @@ namespace Rts.Client
                 case SimEventType.TurretDestroyed: DestroyTurret(e); break;
                 case SimEventType.BaseConquerable:
                     Sound?.Invoke("BaseFalling", Ground(e.Position), 1f);
-                    for (int i = 0; i < 7; i++) { Blast(Ground(e.Position) + Random.insideUnitSphere * 26f, Random.Range(5f, 10f), 0.4f); }
+                    for (int i = 0; i < 9; i++) { Blast(Ground(e.Position) + Random.insideUnitSphere * 42f, Random.Range(4f, 9f), 0.4f); }
+                    break;
+                case SimEventType.ShieldDown:
+                    Sound?.Invoke("BaseFalling", Ground(e.Position), 0.8f);
+                    Glow(Ground(e.Position) + Vector3.up * 14f, 95f, new Color(0.25f, 0.55f, 1f, 1.1f), 0.5f);
+                    particles.Add(new Particle { Kind = EffectKind.Shock, Position = Ground(e.Position) + Vector3.up * 8f, StartSize = 60f, EndSize = 95f, Life = 0.7f, Color = new Color(0.4f, 0.7f, 1f, 0.5f) });
+                    break;
+                case SimEventType.ShieldUp:
+                    Glow(Ground(e.Position) + Vector3.up * 14f, 80f, new Color(0.25f, 0.6f, 1f, 0.7f), 0.8f);
                     break;
             }
         }
@@ -138,7 +148,7 @@ namespace Rts.Client
         private Vector3 PlaceOf(EntityId id, Vec2 fallback)
         {
             if (id.Kind == EntityKind.Unit && units.TryGet(id.Value, out UnitView unit)) { return unit.Position; }
-            return Ground(fallback) + Vector3.up * (id.Kind == EntityKind.Turret ? 4f : UnitLayout.Height(0, id.Value));
+            return Ground(fallback) + Vector3.up * (id.Kind == EntityKind.Turret ? 2.5f : UnitLayout.Height(0, id.Value));
         }
 
         private void Fire(in SimEvent e)
@@ -162,7 +172,7 @@ namespace Rts.Client
             direction.Normalize();
 
             Model model = turret ? models.Turret((TurretType)(weapon - unitTypes), e.Faction) : models.Unit(weapon, e.Faction);
-            Vector3 muzzle = model != null && model.Muzzles.Length > 0 ? model.Muzzles[Random.Range(0, model.Muzzles.Length)] : new Vector3(0f, 0f, 4f);
+            Vector3 muzzle = model != null && model.Muzzles.Length > 0 ? model.Muzzles[Random.Range(0, model.Muzzles.Length)] : new Vector3(0f, 0f, 2f);
             Quaternion facing = Quaternion.LookRotation(new Vector3(direction.x, 0.0001f, direction.z));
             if (!turret && units.TryGet(e.Source.Value, out UnitView own)) { facing = Quaternion.Euler(0f, own.Yaw, 0f); center = own.Position; }
             else if (turret) { center = Ground(e.Position); TurretFired?.Invoke(e.Source, goal); }
@@ -175,31 +185,33 @@ namespace Rts.Client
                     Vector3 half = (goal - start) * 0.5f;
                     Color beam = Color.Lerp(team, Color.white, 0.12f).linear * 1.6f;
                     beam.a = 1f;
-                    particles.Add(new Particle { Kind = EffectKind.Beam, Position = start + half, HalfLine = half, StartSize = 1.5f, EndSize = 0.9f, Life = 0.17f, Color = beam });
-                    Glow(start, 4.5f, beam, 0.12f);
-                    Glow(goal, 5.5f, beam, 0.2f);
-                    Sparks(goal, -direction, 3, 26f, new Color(beam.r, beam.g, beam.b, 1f));
-                    Sound?.Invoke("TurretLaser", start, 1f);
+                    particles.Add(new Particle { Kind = EffectKind.Beam, Position = start + half, HalfLine = half, StartSize = 0.8f, EndSize = 0.45f, Life = 0.15f, Color = beam });
+                    Glow(start, 2.4f, beam, 0.1f);
+                    Glow(goal, 2.8f, beam, 0.16f);
+                    if (Random.value < 0.5f) { Sparks(goal, -direction, 2, 20f, new Color(beam.r, beam.g, beam.b, 1f)); }
+                    if (Random.value < 0.2f) { Puff(goal, 0.5f, 2.2f, 1.1f, 0.4f); }
+                    if (Random.value < 0.45f) { Sound?.Invoke("TurretLaser", start, 0.8f); }
                     break;
 
                 case ProjectileKind.Instant:
                     bool flak = def.DamageType == DamageType.Flak;
-                    int rounds = turret ? 2 : weapon == (int)UnitType.Fighter ? 2 : 1;
+                    int rounds = turret ? 2 : 1;
                     Vector3 side = Vector3.Cross(Vector3.up, direction);
                     for (int i = 0; i < rounds; i++)
                     {
-                        Vector3 from = start + side * ((i - (rounds - 1) * 0.5f) * 2.4f);
-                        Vector3 to = goal + Random.insideUnitSphere * 2.2f;
-                        Tracer(from, to, 420f, 0.24f, KineticColor, i * 0.05f);
+                        Vector3 from = start + side * ((i - (rounds - 1) * 0.5f) * 1.2f);
+                        Vector3 to = goal + Random.insideUnitSphere * 1.6f;
+                        Tracer(from, to, 380f, turret ? 0.17f : 0.13f, KineticColor, i * 0.04f);
                     }
-                    Glow(start, turret ? 4f : 2.6f, KineticColor, 0.07f);
-                    if (flak && Random.value < 0.6f)
+                    Glow(start, turret ? 2.3f : 1.5f, KineticColor, 0.06f);
+                    if (Random.value < (turret ? 0.3f : 0.16f)) { Puff(start + direction * 0.6f, 0.25f, turret ? 1.8f : 1.1f, 0.9f, 0.32f, direction * 5f); }
+                    if (flak && Random.value < 0.4f)
                     {
-                        Vector3 burst = goal + Random.insideUnitSphere * 5f;
-                        particles.Add(new Particle { Kind = EffectKind.Smoke, Position = burst, StartSize = 1f, EndSize = 3.4f, Life = 0.8f, Color = SmokeColor });
-                        Glow(burst, 4f, ShellColor, 0.12f);
+                        Vector3 burst = goal + Random.insideUnitSphere * 3.5f;
+                        Puff(burst, 0.5f, Random.Range(1.8f, 3.2f), Random.Range(0.9f, 1.7f), 0.75f);
+                        Glow(burst, 2.4f, ShellColor, 0.1f);
                     }
-                    Sound?.Invoke(flak ? "FlakBurst" : weapon == (int)UnitType.Scout ? "LaserLight" : "FighterGun", start, 1f);
+                    if (Random.value < 0.4f) { Sound?.Invoke(flak ? "FlakBurst" : weapon == (int)UnitType.Scout ? "LaserLight" : "FighterGun", start, 0.85f); }
                     break;
 
                 default:
@@ -216,19 +228,25 @@ namespace Rts.Client
                     shot.Done = false;
                     shots.Add(shot);
                     bool siege = def.Kind == ProjectileKind.Ballistic;
-                    Glow(start, siege ? 13f : 6f, ShellColor, siege ? 0.16f : 0.1f);
+                    Glow(start, siege ? 8f : 3f, ShellColor, siege ? 0.16f : 0.08f);
                     if (siege)
                     {
-                        Flash(start, 60f, 5f, 0.12f);
-                        for (int i = 0; i < 4; i++)
+                        Flash(start, 40f, 5f, 0.12f);
+                        for (int i = 0; i < 9; i++)
                         {
                             particles.Add(new Particle
                             {
-                                Kind = EffectKind.Smoke, Position = start, Velocity = direction * Random.Range(6f, 22f) + Random.insideUnitSphere * 4f, Drag = 2.5f,
-                                StartSize = 1.2f, EndSize = Random.Range(4f, 6.5f), Life = Random.Range(0.8f, 1.4f), Color = SmokeColor
+                                Kind = EffectKind.Smoke, Position = start, Velocity = direction * Random.Range(3f, 20f) + Random.insideUnitSphere * 3f, Drag = 2.5f, Rotation = Random.value * 6.28f,
+                                StartSize = 0.7f, EndSize = Random.Range(2.5f, 4.6f), Life = Random.Range(1.2f, 2.6f), Color = SmokeColor
                             });
                         }
                     }
+                    else if (def.DamageType == DamageType.Explosive)
+                    {
+                        // The launcher is wrapped in its own exhaust
+                        for (int i = 0; i < 4; i++) { Puff(start - direction * Random.Range(0.5f, 3f), 0.5f, Random.Range(1.8f, 3f), Random.Range(1f, 2f), 0.5f, -direction * Random.Range(2f, 9f) + Random.insideUnitSphere * 1.5f); }
+                    }
+                    else if (Random.value < 0.6f) { Puff(start + direction * 0.8f, 0.3f, Random.Range(1.3f, 2.1f), Random.Range(0.8f, 1.5f), 0.4f, direction * 6f); }
                     Sound?.Invoke(siege ? "ArtilleryLaunch" : def.DamageType == DamageType.Explosive ? "MissileLaunch" : "FrigateCannon", start, 1f);
                     break;
             }
@@ -266,7 +284,7 @@ namespace Rts.Client
                 DrawShot(s, before, deltaTime, missile, drawer);
                 if (!s.Done) { continue; }
                 // Splash weapons get their explosion from the server's own event
-                if (s.Definition.SplashRadius <= 0f) { Glow(s.Position, 5f, ShellColor, 0.12f); Sparks(s.Position, -s.Direction, 4, 30f, ShellColor); }
+                if (s.Definition.SplashRadius <= 0f) { Glow(s.Position, 2.8f, ShellColor, 0.1f); Sparks(s.Position, -s.Direction, 3, 22f, ShellColor); if (Random.value < 0.5f) { Puff(s.Position, 0.4f, Random.Range(1.5f, 2.6f), Random.Range(0.8f, 1.6f), 0.6f); } }
                 spareShots.Push(s);
                 shots[i] = shots[shots.Count - 1];
                 shots.RemoveAt(shots.Count - 1);
@@ -280,27 +298,27 @@ namespace Rts.Client
             {
                 Model model = models.Missiles.For(0);
                 if (model != null) { drawer.Add(model, s.Position, Quaternion.LookRotation(s.Direction), 1f, s.Color, new Vector3(0f, 1f, 0f), 0f, 0f); }
-                particles.AddNow(EffectKind.Exhaust, s.Position - s.Direction * 5.2f, s.Direction, new Vector2(1.1f, 4f), new Color(1f, 0.55f, 0.2f, 1.6f), 0f, s.Age);
+                particles.AddNow(EffectKind.Exhaust, s.Position - s.Direction * 2.6f, s.Direction, new Vector2(0.55f, 2f), new Color(1f, 0.55f, 0.2f, 1.6f), 0f, s.Age);
             }
             else
             {
                 Color hot = siege ? new Color(1f, 0.5f, 0.16f, 1.5f) : ShellColor;
-                particles.AddNow(EffectKind.Tracer, s.Position - s.Direction * (siege ? 5f : 3f), s.Direction, new Vector2(siege ? 1.5f : 0.75f, siege ? 6f : 4.5f), hot, 0f, 0f);
-                particles.AddNow(EffectKind.Glow, s.Position, Vector3.zero, new Vector2(siege ? 5.5f : 2.6f, 1f), hot, 0f, 0f);
+                particles.AddNow(EffectKind.Tracer, s.Position - s.Direction * (siege ? 3f : 1.6f), s.Direction, new Vector2(siege ? 0.9f : 0.38f, siege ? 3.6f : 2.4f), hot, 0f, 0f);
+                particles.AddNow(EffectKind.Glow, s.Position, Vector3.zero, new Vector2(siege ? 3.2f : 1.4f, 1f), hot, 0f, 0f);
             }
 
             if (!missile && !siege) { return; }
             s.TrailTimer += deltaTime;
-            float interval = missile ? 0.011f : 0.016f;
+            float interval = missile ? 0.013f : 0.016f;
             while (s.TrailTimer > interval)
             {
                 s.TrailTimer -= interval;
-                Vector3 place = Vector3.Lerp(before, s.Position, deltaTime > 0f ? 1f - s.TrailTimer / deltaTime : 1f) - s.Direction * (missile ? 6.5f : 3f);
+                Vector3 place = Vector3.Lerp(before, s.Position, deltaTime > 0f ? 1f - s.TrailTimer / deltaTime : 1f) - s.Direction * (missile ? 3.2f : 1.8f);
                 particles.Add(new Particle
                 {
-                    Kind = EffectKind.Smoke, Position = place, Velocity = Random.insideUnitSphere * 1.3f - s.Direction * 5f, Drag = 1.5f,
-                    StartSize = missile ? 1.1f : 0.8f, EndSize = Random.Range(2.8f, 4.4f), Life = Random.Range(0.6f, 1.2f), Rotation = Random.value * 6.28f,
-                    Color = new Color(0.4f, 0.39f, 0.38f, missile ? 0.34f : 0.16f)
+                    Kind = EffectKind.Smoke, Position = place, Velocity = Random.insideUnitSphere * 0.9f - s.Direction * 4f, Drag = 1.5f,
+                    StartSize = missile ? 0.9f : 0.75f, EndSize = Random.Range(2.6f, 4.4f), Life = Random.Range(1f, 2.1f), Rotation = Random.value * 6.28f,
+                    Color = new Color(0.4f, 0.39f, 0.38f, missile ? 0.27f : 0.17f)
                 });
             }
         }
@@ -310,16 +328,19 @@ namespace Rts.Client
             Vector3 place = PlaceOf(e.Target, e.Position);
             Vector3 from = PlaceOf(e.Source, e.Position);
             Vector3 back = (from - place).sqrMagnitude > 1f ? (from - place).normalized : Vector3.up;
-            place += back * 1.5f + Random.insideUnitSphere * 1.5f;
-            Sparks(place, back, Mathf.Clamp((int)(e.Value * 0.35f), 2, 9), 34f, KineticColor);
-            Glow(place, Mathf.Clamp(1.5f + e.Value * 0.06f, 2f, 6f), KineticColor, 0.1f);
-            if (Random.value < 0.35f) { Sound?.Invoke("HitHull", place, Mathf.Clamp01(0.4f + e.Value / 60f)); }
+            if (e.Target.Kind == EntityKind.Turret) { TurretHit?.Invoke(e.Target, from); }
+            place += back * 0.8f + Random.insideUnitSphere * 0.9f;
+            Sparks(place, back, Mathf.Clamp((int)(e.Value * 0.4f), 1, 8), 24f, KineticColor);
+            Glow(place, Mathf.Clamp(0.9f + e.Value * 0.05f, 1f, 4f), KineticColor, 0.08f);
+            if (Random.value < Mathf.Clamp(e.Value * 0.05f, 0.1f, 0.7f)) { Puff(place, 0.3f, Mathf.Clamp(1.2f + e.Value * 0.05f, 1.3f, 3.5f), Random.Range(0.8f, 1.8f), 0.6f, back * 2.5f); }
+            if (Random.value < 0.2f) { Sound?.Invoke("HitHull", place, Mathf.Clamp01(0.4f + e.Value / 60f)); }
         }
 
         private void Explode(in SimEvent e)
         {
             Vector3 place = Ground(e.Position) + Vector3.up * 2f;
-            Blast(place, Mathf.Max(6f, e.Value * 0.62f), 1f);
+            Blast(place, Mathf.Max(4.5f, e.Value * 0.62f), 1f);
+            Linger(place, Mathf.Max(4.5f, e.Value * 0.62f), 3);
             Sound?.Invoke("ShellExplosion", place, 1f);
         }
 
@@ -369,7 +390,7 @@ namespace Rts.Client
                     // The beam wanders over the hull like a welder
                     float phase = time * 2.3f + r.Source.Index * 1.7f;
                     // On top of the hull: inside it, the beam would end at the outer wall
-                    float reach = r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView hull) && hull.Type < data.Units.Length ? data.Units[hull.Type].Radius : 4f;
+                    float reach = r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView hull) && hull.Type < data.Units.Length ? data.Units[hull.Type].Radius : 2.5f;
                     Vector3 spot = r.To + new Vector3(Mathf.Sin(phase) * reach * 0.4f, reach * 0.75f, Mathf.Cos(phase * 1.31f) * reach * 0.4f);
                     half = (spot - r.From) * 0.5f;
                     float strength = Mathf.Clamp01((r.Until - time) * 6f);
@@ -378,10 +399,10 @@ namespace Rts.Client
                     {
                         Vector3 start = arms != null && arms.Length > 0 ? r.From + turned * arms[n] : r.From;
                         Vector3 line = (spot - start) * 0.5f;
-                        particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(0.5f, line.magnitude), new Color(0.2f, 0.95f, 0.6f, (beams > 1 ? 0.13f : 0.2f) * strength), 0f, (r.Source.Index * 0.37f + n * 0.5f) % 1f);
-                        particles.AddNow(EffectKind.Glow, start, Vector3.zero, new Vector2(1.2f, 1f), new Color(0.35f, 1f, 0.7f, 0.6f * strength), 0f, 0f);
+                        particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(0.32f, line.magnitude), new Color(0.2f, 0.95f, 0.6f, (beams > 1 ? 0.13f : 0.2f) * strength), 0f, (r.Source.Index * 0.37f + n * 0.5f) % 1f);
+                        particles.AddNow(EffectKind.Glow, start, Vector3.zero, new Vector2(0.8f, 1f), new Color(0.35f, 1f, 0.7f, 0.6f * strength), 0f, 0f);
                     }
-                    particles.AddNow(EffectKind.Glow, spot, Vector3.zero, new Vector2(3.2f, 1f), new Color(0.35f, 1f, 0.7f, 0.9f * strength), 0f, 0f);
+                    particles.AddNow(EffectKind.Glow, spot, Vector3.zero, new Vector2(2f, 1f), new Color(0.35f, 1f, 0.7f, 0.9f * strength), 0f, 0f);
                     r.SparkTimer -= deltaTime;
                     if (r.SparkTimer <= 0f)
                     {
@@ -404,7 +425,7 @@ namespace Rts.Client
             Color color = Color.Lerp(team, Color.white, 0.2f).linear;
             Vector3 side = turned * Vector3.right, near = unit.Position - station;
             near.y = 0f;
-            near = near.normalized * 13f;
+            near = near.normalized * (data.TurretRingRadius - 6f);
             for (int n = 0; n < arms.Length && n < 2; n++)
             {
                 Vector3 start = unit.Position + turned * arms[n];
@@ -413,8 +434,8 @@ namespace Rts.Client
                 Vector3 goal = station + near + side * (Mathf.Sign(arms[n].x) * (6f + Mathf.Sin(phase) * 4f)) + Vector3.up * (4f + Mathf.Sin(phase * 1.7f) * 3f);
                 Vector3 line = (goal - start) * 0.5f;
                 color.a = 0.35f + 0.5f * progress;
-                particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(1.1f, line.magnitude), color, 0f, n * 0.5f);
-                particles.AddNow(EffectKind.Glow, goal, Vector3.zero, new Vector2(5f, 1f), color, 0f, 0f);
+                particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(0.7f, line.magnitude), color, 0f, n * 0.5f);
+                particles.AddNow(EffectKind.Glow, goal, Vector3.zero, new Vector2(3.5f, 1f), color, 0f, 0f);
                 if (Random.value < Time.deltaTime * 9f) { Sparks(goal, (-line).normalized, 2, 18f, new Color(color.r, color.g, color.b, 1f)); }
             }
         }
@@ -431,14 +452,14 @@ namespace Rts.Client
 
             Model model = models.Unit(type, e.Faction);
             float size = data.Units[type].Radius;
-            bool large = size >= 5.5f;
-            Blast(place, large ? size * 1.3f : size * 2.3f, large ? 0.8f : 1f);
+            bool large = size >= 2.4f;
+            Blast(place, large ? size * 1.7f : size * 2.6f, large ? 0.8f : 1f);
             Sound?.Invoke(large ? "ShipDeathLarge" : "ShipDeathSmall", place, 1f);
             if (model == null || wrecks.Count > 80) { return; }
             wrecks.Add(new Wreck
             {
                 Model = model, Position = place, Rotation = Quaternion.Euler(0f, yaw, 0f), Team = colorOf(e.Faction), Size = size,
-                Velocity = velocity * 0.6f + Random.insideUnitSphere * 3f, Spin = Random.insideUnitSphere * (large ? 32f : 170f),
+                Velocity = velocity * 0.6f + Random.insideUnitSphere * 2f, Spin = Random.insideUnitSphere * (large ? 32f : 170f),
                 // The sound of large ships has its main blast about this late
                 Life = large ? Random.Range(1.05f, 1.35f) : Random.Range(0.25f, 0.6f), NextBurst = 0.15f
             });
@@ -447,8 +468,9 @@ namespace Rts.Client
         private void DestroyTurret(in SimEvent e)
         {
             Vector3 place = Ground(e.Position) + Vector3.up * 3f;
-            Blast(place, 13f, 1f);
-            Debris(place, 14, 34f);
+            Blast(place, 9f, 1.2f);
+            Linger(place, 9f, 6);
+            Debris(place, 14, 26f);
             Sound?.Invoke("TurretDestroyed", place, 1f);
         }
 
@@ -464,12 +486,14 @@ namespace Rts.Client
                 if (w.NextBurst <= 0f)
                 {
                     w.NextBurst = Random.Range(0.08f, 0.24f);
-                    Blast(w.Position + w.Rotation * new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-1.3f, 1.3f)) * w.Size, w.Size * Random.Range(0.3f, 0.6f), 0.3f);
+                    Blast(w.Position + w.Rotation * new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-1.3f, 1.3f)) * w.Size, w.Size * Random.Range(0.4f, 0.8f), 0.3f);
                 }
+                Smoulder(w.Position, w.Size, 1f, deltaTime * 2f);
                 if (w.Age >= w.Life)
                 {
-                    Blast(w.Position, w.Size * 2.9f, 1.3f);
-                    Debris(w.Position, (int)(w.Size * 2.4f), 26f + w.Size * 3f);
+                    Blast(w.Position, w.Size * 3.5f, 1.3f);
+                    Linger(w.Position, w.Size * 3f, w.Size >= 2.4f ? 5 : 2);
+                    Debris(w.Position, (int)(w.Size * 4f), 18f + w.Size * 4f);
                     wrecks.RemoveAt(i);
                     continue;
                 }
@@ -499,7 +523,7 @@ namespace Rts.Client
                 particles.Add(new Particle
                 {
                     Kind = EffectKind.Smoke, Position = place + offset * radius * 0.4f, Velocity = offset * radius * 0.8f, Drag = 1.6f, Rotation = Random.value * 6.28f, Spin = Random.Range(-0.25f, 0.25f),
-                    StartSize = radius * 0.5f, EndSize = radius * Random.Range(1.2f, 1.7f), Life = Random.Range(1.2f, 2.1f), Color = new Color(0.13f, 0.125f, 0.125f, 0.5f)
+                    StartSize = radius * 0.5f, EndSize = radius * Random.Range(1.2f, 1.7f), Life = Random.Range(1.6f, 3.2f), Color = new Color(0.13f, 0.125f, 0.125f, 0.55f)
                 });
             }
             Glow(place, radius * 3.4f, new Color(1f, 0.62f, 0.3f, 1.4f * Mathf.Min(1f, strength)), 0.24f);
@@ -517,10 +541,81 @@ namespace Rts.Client
             if (Random.value > deltaTime * 3.5f) { return; }
             Vector2 spot = Random.insideUnitCircle * radius;
             Vector3 place = middle + new Vector3(spot.x, height * Random.Range(0.3f, 1f), spot.y);
-            Glow(place, 2.2f, new Color(0.62f, 0.8f, 1f, 2f), 0.14f);
-            Glow(place, 0.8f, new Color(0.9f, 0.95f, 1f, 3f), 0.22f);
-            Sparks(place, Vector3.up, Random.Range(4, 9), 11f, new Color(1f, 0.72f, 0.4f, 1f));
-            if (Random.value < 0.4f) { Sound?.Invoke("Weld", place, 1f); }
+            Arc(place);
+        }
+
+        /// <summary>The tip of a welding arm that is at work. Call every frame.</summary>
+        public void Torch(Vector3 place, float deltaTime)
+        {
+            if (Random.value < deltaTime * 4f) { Arc(place + Random.insideUnitSphere * 0.25f); }
+        }
+
+        private void Arc(Vector3 place)
+        {
+            Glow(place, 1.5f, new Color(0.62f, 0.8f, 1f, 2f), 0.14f);
+            Glow(place, 0.55f, new Color(0.9f, 0.95f, 1f, 3f), 0.22f);
+            Sparks(place, Vector3.up, Random.Range(3, 7), 8f, new Color(1f, 0.72f, 0.4f, 1f));
+            if (Random.value < 0.3f) { Puff(place, 0.2f, 1.1f, 1.2f, 0.25f, Vector3.up * 1.5f); }
+            if (Random.value < 0.35f) { Sound?.Invoke("Weld", place, 1f); }
+        }
+
+        /// <summary>Light runs over a ship that has just been completed.</summary>
+        public void Finish(Vector3 place, float size)
+        {
+            Glow(place, size * 4.5f, new Color(0.45f, 0.75f, 1f, 1.1f), 0.55f);
+            particles.Add(new Particle { Kind = EffectKind.Shock, Position = place, StartSize = size * 2.2f, EndSize = size * 4f, Life = 0.6f, Color = new Color(0.5f, 0.8f, 1f, 0.55f) });
+            for (int i = 0; i < 5; i++) { Sparks(place + Random.insideUnitSphere * size, Vector3.up, 4, 9f, new Color(0.7f, 0.88f, 1f, 1f)); }
+        }
+
+        /// <summary>Smoke from something damaged, with flames once it is nearly gone. Call every frame.</summary>
+        /// <param name="damage">0 to 1.</param>
+        public void Smoulder(Vector3 place, float size, float damage, float deltaTime)
+        {
+            // Leave room for the effects of the fight itself
+            if (particles.Count > 9000 || Random.value > deltaTime * Mathf.Lerp(3f, 15f, damage)) { return; }
+            Vector3 spot = place + Random.insideUnitSphere * size * 0.6f;
+            Puff(spot, size * 0.25f, size * Random.Range(0.9f, 1.6f), Random.Range(1.2f, 2.6f), 0.35f + 0.35f * damage, Vector3.up * 1.2f + Random.insideUnitSphere * 0.7f);
+            if (damage > 0.7f && Random.value < 0.35f)
+            {
+                particles.Add(new Particle { Kind = EffectKind.Fire, Position = spot, Velocity = Vector3.up, Rotation = Random.value * 6.28f, StartSize = size * 0.2f, EndSize = size * 0.7f, Life = Random.Range(0.4f, 0.8f), Color = SmokeColor });
+            }
+        }
+
+        /// <summary>Steam and smoke from a stack. Call every frame.</summary>
+        public void Chimney(Vector3 place, float deltaTime)
+        {
+            if (particles.Count > 9000 || Random.value > deltaTime * 4.5f) { return; }
+            particles.Add(new Particle
+            {
+                Kind = EffectKind.Smoke, Position = place, Velocity = Vector3.up * Random.Range(2.2f, 3.4f) + new Vector3(0.9f, 0f, 0.5f), Drag = 0.35f, Rotation = Random.value * 6.28f, Spin = Random.Range(-0.3f, 0.3f),
+                StartSize = 0.45f, EndSize = Random.Range(1.8f, 3f), Life = Random.Range(2.2f, 3.6f), Color = new Color(0.5f, 0.5f, 0.52f, 0.3f)
+            });
+        }
+
+        /// <summary>The pulsing heart of a reactor or a shield generator. Call every frame.</summary>
+        public void Core(Vector3 place, Color color, float seconds)
+        {
+            float pulse = 0.55f + 0.2f * Mathf.Sin(seconds * 2.1f + place.x);
+            particles.AddNow(EffectKind.Glow, place, Vector3.zero, new Vector2(2.6f, 1f), new Color(color.r, color.g, color.b, pulse), 0f, 0f);
+        }
+
+        private void Puff(Vector3 place, float from, float to, float life, float strength, Vector3 velocity = default)
+        {
+            particles.Add(new Particle
+            {
+                Kind = EffectKind.Smoke, Position = place, Velocity = velocity, Drag = 1.8f, Rotation = Random.value * 6.28f, Spin = Random.Range(-0.4f, 0.4f),
+                StartSize = from, EndSize = to, Life = life, Color = new Color(SmokeColor.r, SmokeColor.g, SmokeColor.b, strength)
+            });
+        }
+
+        /// <summary>Dark clouds that hang in place after a large explosion.</summary>
+        private void Linger(Vector3 place, float radius, int clouds)
+        {
+            if (particles.Count > 11000) { return; }
+            for (int i = 0; i < clouds; i++)
+            {
+                Puff(place + Random.insideUnitSphere * radius * 0.6f, radius * 0.35f, radius * Random.Range(0.9f, 1.5f), Random.Range(2.8f, 5f), 0.5f, Random.insideUnitSphere * radius * 0.25f + Vector3.up * 0.8f);
+            }
         }
 
         /// <summary>A new ship lets go of its station: gas from the clamps.</summary>
@@ -532,11 +627,11 @@ namespace Rts.Client
                 particles.Add(new Particle
                 {
                     Kind = EffectKind.Smoke, Position = place + way * size * 0.5f, Velocity = way * size * 1.6f, Drag = 2.4f, Rotation = Random.value * 6.28f, Spin = Random.Range(-0.4f, 0.4f),
-                    StartSize = size * 0.35f, EndSize = size * Random.Range(0.9f, 1.4f), Life = Random.Range(0.7f, 1.3f), Color = new Color(0.4f, 0.46f, 0.54f, 0.13f)
+                    StartSize = size * 0.35f, EndSize = size * Random.Range(0.9f, 1.4f), Life = Random.Range(0.7f, 1.3f), Color = new Color(0.4f, 0.46f, 0.54f, 0.22f)
                 });
             }
             Glow(place, size * 2.6f, new Color(0.5f, 0.72f, 1f, 0.8f), 0.4f);
-            Sound?.Invoke("ShipLaunch", place, Mathf.Clamp(0.5f + size * 0.09f, 0.6f, 1f));
+            Sound?.Invoke("ShipLaunch", place, Mathf.Clamp(0.5f + size * 0.18f, 0.6f, 1f));
         }
 
         private void Debris(Vector3 place, int pieces, float speed)
@@ -546,7 +641,7 @@ namespace Rts.Client
                 // Glowing fragments that keep burning on their way out
                 particles.Add(new Particle
                 {
-                    Kind = EffectKind.Glow, Position = place, Velocity = Random.onUnitSphere * speed * Random.Range(0.3f, 1f), Drag = 0.5f, StartSize = Random.Range(0.7f, 1.6f), EndSize = 0.3f,
+                    Kind = EffectKind.Glow, Position = place, Velocity = Random.onUnitSphere * speed * Random.Range(0.3f, 1f), Drag = 0.5f, StartSize = Random.Range(0.4f, 1f), EndSize = 0.2f,
                     Life = Random.Range(0.9f, 2.2f), Color = new Color(1f, 0.42f, 0.12f, 2.2f)
                 });
             }
@@ -563,7 +658,7 @@ namespace Rts.Client
                 Vector3 way = direction == Vector3.zero ? Random.onUnitSphere : (direction + Random.insideUnitSphere * 0.9f).normalized;
                 particles.Add(new Particle
                 {
-                    Kind = EffectKind.Tracer, Position = place, Velocity = way * speed * Random.Range(0.35f, 1.15f), Drag = 2.2f, StartSize = Random.Range(0.16f, 0.32f), EndSize = 0.08f,
+                    Kind = EffectKind.Tracer, Position = place, Velocity = way * speed * Random.Range(0.35f, 1.15f), Drag = 2.2f, StartSize = Random.Range(0.1f, 0.2f), EndSize = 0.05f,
                     Life = Random.Range(0.25f, 0.75f), Stretch = 0.09f, Color = new Color(color.r, color.g, color.b, 1.6f)
                 });
             }

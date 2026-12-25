@@ -1432,13 +1432,13 @@ Q:artillery"),
             (Topic.TipResources, @"
 more bases, that's all there is to it
 take more bases, every base gives metal and energy
-upgrade your bases, they make a lot more then
+upgrade your refineries, they make a lot more then
 energy is the tight one, don't spend it all on turrets and artillery
 C:just grab bases, the metal comes from there
 C:energy runs out first, fighters don't need any
-V:Every base brings income, and higher tiers bring more
+V:Every base brings income, and a bigger refinery brings more
 V:Mind your energy. Artillery, turrets and upgrades all want it
-H:bases are your income, upgraded ones earn a lot more
+H:bases are your income, refineries and reactors at a high level earn a lot more
 H:fighters cost no energy and frigates very little, build those when you're short
 Q:more bases
 Q:save energy"),
@@ -1446,6 +1446,7 @@ Q:save energy"),
             (Topic.TipScout, @"
 scouts see really far, just send one around
 one scout is enough, they're fast and cheap
+build a radar at your front base, sees really far
 C:send a scout, costs nothing
 V:A scout or two around the map early on is well worth it
 H:scouts have the best vision in the game, build one first
@@ -1476,10 +1477,10 @@ Q:they repair"),
 
             (Topic.TipUpgrade, @"
 upgrade once you have some spare metal, it pays back
-yeah upgrades are worth it, more income and faster building
+yeah upgrades are worth it, refinery first
 C:I always upgrade one base first
 V:Upgrade the safest base first
-H:upgraded bases earn more, build faster and give more population
+H:refinery and reactor first, then the station so they can grow further
 Q:worth it"),
 
             (Topic.TipStart, @"
@@ -1494,8 +1495,8 @@ Q:expand early"),
 mix your turrets and keep some ships at home
 more turrets and don't send your whole fleet away
 C:turrets plus a few ships, that usually does it
-V:A few different turrets, and a fleet that is close enough to come back
-H:laser and flak up close, missiles for range, frigates behind
+V:A few different turrets, a better shield, and a fleet that is close enough to come back
+H:upgrade the shield, laser and flak up close, missiles for range
 Q:turrets"),
 
             (Topic.TipGeneral, @"

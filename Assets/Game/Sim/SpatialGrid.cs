@@ -45,8 +45,9 @@ namespace Rts.Sim
         /// <summary>Column or row of a coordinate, clamped to the grid.</summary>
         public int CellCoordinate(float v)
         {
-            int c = (int)((v + _half) * _inverseCell);
-            return c < 0 ? 0 : c >= Width ? Width - 1 : c;
+            // Compared before the conversion: what an int can't hold turns into something else on every runtime
+            float c = (v + _half) * _inverseCell;
+            return !(c > 0f) ? 0 : c >= Width ? Width - 1 : (int)c;
         }
 
         public void Build(byte[] alive, Vec2[] positions, ushort[] factions, byte[] types, float[] radiusByType, int high)
@@ -155,8 +156,9 @@ namespace Rts.Sim
 
         private int Coordinate(float v)
         {
-            int c = (int)((v + _half) * _inverseCell);
-            return c < 0 ? 0 : c >= _width ? _width - 1 : c;
+            // Compared before the conversion: what an int can't hold turns into something else on every runtime
+            float c = (v + _half) * _inverseCell;
+            return !(c > 0f) ? 0 : c >= _width ? _width - 1 : (int)c;
         }
 
         private bool Touches(int x, int z, float cellSize, Vec2 center, float r)

@@ -12,16 +12,17 @@ namespace Rts.Sim.Tests
         public void IncomeFollowsTierAndStopsAtTheStorageCap()
         {
             World world = TestWorld.Create();
-            BaseTierDef tier = world.Data.BaseTiers[0];
+            float metal = world.Data.Level(StructureType.Refinery, 1).MetalPerSecond, energy = world.Data.Level(StructureType.Reactor, 1).EnergyPerSecond;
+            StructureLevelDef storage = world.Data.Level(StructureType.Storage, 1);
             world.SetResources(1, 0f, 0f);
             world.Run(10f);
-            Assert.AreEqual(tier.MetalPerSecond * 10f, world.Faction(1).Metal, 0.05f);
-            Assert.AreEqual(tier.EnergyPerSecond * 10f, world.Faction(1).Energy, 0.05f);
-            Assert.AreEqual(tier.MetalPerSecond * 10f, world.Faction(1).Stats.MetalEarned, 0.1f);
-            world.SetResources(1, tier.MetalStorage - 1f, tier.EnergyStorage - 1f);
+            Assert.AreEqual(metal * 10f, world.Faction(1).Metal, 0.05f);
+            Assert.AreEqual(energy * 10f, world.Faction(1).Energy, 0.05f);
+            Assert.AreEqual(metal * 10f, world.Faction(1).Stats.MetalEarned, 0.1f);
+            world.SetResources(1, storage.MetalStorage - 1f, storage.EnergyStorage - 1f);
             world.Run(10f);
-            Assert.AreEqual(tier.MetalStorage, world.Faction(1).Metal, 0.01f);
-            Assert.AreEqual(tier.EnergyStorage, world.Faction(1).Energy, 0.01f);
+            Assert.AreEqual(storage.MetalStorage, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(storage.EnergyStorage, world.Faction(1).Energy, 0.01f);
         }
 
         [Test]
@@ -32,8 +33,9 @@ namespace Rts.Sim.Tests
             Assert.IsTrue(world.SetBaseOwner(2, 1));
             FactionInfo after = world.Faction(1);
             BaseTierDef top = world.Data.BaseTiers[2];
-            Assert.AreEqual(before.MetalPerSecond + top.MetalPerSecond, after.MetalPerSecond, 1e-4f);
-            Assert.AreEqual(before.MetalStorage + top.MetalStorage, after.MetalStorage);
+            int level = top.NeutralStructureLevel;
+            Assert.AreEqual(before.MetalPerSecond + world.Data.Level(StructureType.Refinery, level).MetalPerSecond, after.MetalPerSecond, 1e-4f);
+            Assert.AreEqual(before.MetalStorage + world.Data.Level(StructureType.Storage, level).MetalStorage, after.MetalStorage);
             Assert.AreEqual(before.PopulationCap + top.Population, after.PopulationCap);
             Assert.AreEqual(2, after.BaseCount);
         }
@@ -54,7 +56,7 @@ namespace Rts.Sim.Tests
             Assert.Greater(world.Base(0).UpgradeProgress, 0.95f);
             Assert.IsTrue(world.Record(1f).Has(SimEventType.BaseUpgraded));
             Assert.AreEqual(2, world.Base(0).Tier);
-            Assert.AreEqual(world.Data.BaseTiers[1].MetalPerSecond, world.Faction(1).MetalPerSecond);
+            Assert.AreEqual(world.Data.BaseTiers[1].Population, world.Faction(1).PopulationCap);
         }
 
         [Test]
@@ -153,7 +155,7 @@ namespace Rts.Sim.Tests
             world.SetResources(1, 1000f, 1000f);
             world.Accept(1, Command.Train(0, UnitType.Frigate));
             world.Accept(1, Command.Train(2, UnitType.Frigate));
-            world.Run(world.Data.Units[(int)UnitType.Frigate].BuildTime / world.Data.BaseTiers[2].BuildSpeed + 0.2f);
+            world.Run(world.Data.Units[(int)UnitType.Frigate].BuildTime / world.Data.Level(StructureType.Shipyard, world.Data.BaseTiers[2].NeutralStructureLevel).BuildSpeed + 0.2f);
             Assert.AreEqual(1, world.Base(0).QueueLength);
             Assert.AreEqual(0, world.Base(2).QueueLength);
         }

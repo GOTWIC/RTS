@@ -111,7 +111,8 @@ namespace Rts.Client.Ui
             population = new Stat(Icon.Population, "Population");
             damage.Tip(FillDamage);
             range.Tip(t => { t.Title = "Range"; t.Body = shownType >= 0 && Unit.Weapon != null && Unit.Weapon.MinRange > 0f
-                ? $"Can't hit anything closer than {Unit.Weapon.MinRange:0}." : "Measured to the edge of the target."; });
+                ? $"Can't hit anything closer than {Unit.Weapon.MinRange:0}. Fires {Unit.Weapon.FireArcDegrees:0} degrees around its bow." : Unit.Weapon != null
+                ? $"Measured to the edge of the target. Fires {Unit.Weapon.FireArcDegrees:0} degrees around its bow." : "Measured to the edge of the target."; });
             speed.Tip("Speed", "Distance per second. A group moves at the pace of its slowest ship.");
             armour.Tip(FillArmour);
             vision.Tip("Vision", "How far it sees through the fog.");
@@ -291,12 +292,13 @@ namespace Rts.Client.Ui
             public readonly List<float> Hulls = new List<float>();
             public readonly Label Count = Ui.Text("", "tile__count number"), Name = Ui.Text("", "tile__name");
             public readonly HullChart Chart = new HullChart();
+            public readonly PictureView Picture = new PictureView("tile__picture", "tile__icon");
             public int Shown = -1;
 
-            public Tile(UnitType type, string name) : base("tile")
+            public Tile(string name) : base("tile")
             {
                 Name.text = name;
-                this.With(Ui.Box("tile__head").With(new IconView(Icons.Of(type), "tile__icon"), Count), Name, Chart);
+                this.With(Picture, Ui.Box("tile__shade"), Ui.Box("tile__head").With(Name, Count), Ui.Box("grow"), Chart);
             }
         }
 
@@ -320,7 +322,7 @@ namespace Rts.Client.Ui
             for (int i = 0; i < tiles.Length; i++)
             {
                 int type = i;
-                tiles[i] = new Tile((UnitType)i, hud.Data.Units[i].Name);
+                tiles[i] = new Tile(hud.Data.Units[i].Name);
                 tiles[i].Clicked += c => { if (!c.Right) { Pick(type, c.Shift); } };
                 tiles[i].Tip(t => { t.Title = hud.Data.Units[type].Name; t.Body = "Click to select only these. Shift-click to leave them out."; });
                 row.Add(tiles[i]);
@@ -358,11 +360,13 @@ namespace Rts.Client.Ui
             }
 
             TextBuffer text = hud.Text;
-            foreach (Tile tile in tiles)
+            for (int i = 0; i < tiles.Length; i++)
             {
+                Tile tile = tiles[i];
                 int n = tile.Hulls.Count;
                 if (n != tile.Shown) { tile.Shown = n; tile.Show(n > 0); text.Clear().Add(n).To(tile.Count); }
                 if (n == 0) { continue; }
+                tile.Picture.Set(hud.Pictures.Unit((UnitType)i, hud.Faction), Icons.Of((UnitType)i));
                 tile.Hulls.Sort(Descending);
                 tile.Chart.Set(tile.Hulls);
             }

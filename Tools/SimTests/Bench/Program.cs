@@ -102,7 +102,7 @@ internal static class Program
             world.SpawnUnit(UnitType.Fighter, 1 + k % 100, new Vec2(random.Range(-2300f, 2300f), random.Range(-2300f, 2300f)));
         world.Step();
         var ids = new EntityId[16384];
-        var all = new Rect2(new Vec2(-2400f, -2400f), new Vec2(2400f, 2400f));
+        var all = new Rect2(new Vec2(-3600f, -3600f), new Vec2(3600f, 3600f));
         var watch = Stopwatch.StartNew();
         long read = 0;
         const int rounds = 50;

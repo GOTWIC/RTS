@@ -6,6 +6,12 @@ namespace Rts.Sim
     /// <summary>Index into <see cref="GameData.Turrets"/>.</summary>
     public enum TurretType : byte { Missile, Laser, Flak }
 
+    /// <summary>
+    /// Index into <see cref="GameData.Structures"/>. The first five stand clockwise around the station, between the
+    /// turrets, followed by the pad where ships are built. The radar stands further out.
+    /// </summary>
+    public enum StructureType : byte { Refinery, Reactor, Storage, Shield, Shipyard, Radar }
+
     public enum TurretState : byte { Empty, Building, Active }
 
     public enum DamageType : byte { Kinetic, Flak, Laser, Explosive, Siege }
@@ -27,7 +33,14 @@ namespace Rts.Sim
     /// <summary>Who drives a faction. The simulation treats all of them the same.</summary>
     public enum FactionController : byte { None, Human, Ai }
 
-    public enum MatchMode : byte { LastStanding, Domination, Endless }
+    public enum MatchMode : byte
+    {
+        /// <summary>
+        /// Wins who is the last one with a base. With <see cref="GameData.SafeHomeBases"/>, where everyone keeps
+        /// one, wins who holds <see cref="MatchRules.ConquestShare"/> of all other bases.
+        /// </summary>
+        LastStanding, Domination, Endless
+    }
 
     public enum OrderType : int
     {
@@ -41,7 +54,8 @@ namespace Rts.Sim
         Move, AttackMove, Attack, Stop, HoldPosition, Patrol, Capture, Follow,
         // Base commands
         TrainUnit, CancelTraining, SetRally, ClearRally,
-        BuildTurret, CancelTurret, UpgradeBase, CancelUpgrade
+        BuildTurret, CancelTurret, UpgradeBase, CancelUpgrade,
+        UpgradeStructure, CancelStructure
     }
 
     /// <summary>Why a command was refused. <see cref="None"/> means it was accepted.</summary>
@@ -77,7 +91,13 @@ namespace Rts.Sim
         PopulationCap,
         MaxTier,
         AlreadyUpgrading,
-        NotUpgrading
+        NotUpgrading,
+        /// <summary>The station has to grow first.</summary>
+        TierTooLow,
+        /// <summary>Nobody can attack or take the base a player started on.</summary>
+        HomeBase,
+        /// <summary>The base was just captured and cannot be hurt yet.</summary>
+        Protected
     }
 
     public enum LoadError : byte

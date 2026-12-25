@@ -18,6 +18,7 @@ namespace Rts.Sim
         // What each faction last saw of each base, [faction * bases + base]
         private ushort[] _knownOwner;
         private byte[] _knownTier;
+        private uint[] _knownLevels;
 
         public int FogWidth => _fogWidth;
         public float FogCellSize => _fogCell;
@@ -84,8 +85,9 @@ namespace Rts.Sim
 
         private int FogCoordinate(float v)
         {
-            int c = (int)((v + _half) * _fogInverse);
-            return c < 0 ? 0 : c >= _fogWidth ? _fogWidth - 1 : c;
+            // Compared before the conversion: what an int can't hold turns into something else on every runtime
+            float c = (v + _half) * _fogInverse;
+            return !(c > 0f) ? 0 : c >= _fogWidth ? _fogWidth - 1 : (int)c;
         }
 
         // ------------------------------------------------------------------ Updating
@@ -111,7 +113,7 @@ namespace Rts.Sim
             for (int b = 0; b < _baseCount; b++)
             {
                 int f = _bOwner[b];
-                if (slice < 0 || f % interval == slice) Stamp(_fogOwn, f, _bPos[b], _data.BaseTiers[_bTier[b]].Vision);
+                if (slice < 0 || f % interval == slice) Stamp(_fogOwn, f, _bPos[b], VisionOf(b));
             }
 
             for (int f = 0; f <= _factionCapacity; f++)
@@ -171,7 +173,7 @@ namespace Rts.Sim
         // A base changed hands between two refreshes: the new owner must not wait for its turn to see it.
         private void StampBaseVision(int b)
         {
-            float radius = _data.BaseTiers[_bTier[b]].Vision;
+            float radius = VisionOf(b);
             for (int f = 0; f <= _factionCapacity; f++)
             {
                 if (!AreAllied(f, _bOwner[b]) || _fState[f] == (byte)FactionState.Unused) continue;
@@ -181,10 +183,20 @@ namespace Rts.Sim
             }
         }
 
+        private float VisionOf(int b) => _data.VisionOf(_bTier[b] + 1, _sLevel[b * StructureCount + (int)StructureType.Radar]);
+
+        private uint PackedLevels(int b)
+        {
+            uint levels = 0;
+            for (int s = 0; s < StructureCount; s++) levels |= (uint)_sLevel[b * StructureCount + s] << s * BaseInfo.LevelBits;
+            return levels;
+        }
+
         private void RememberBase(int faction, int b)
         {
             _knownOwner[faction * _baseCount + b] = _bOwner[b];
             _knownTier[faction * _baseCount + b] = (byte)_bTier[b];
+            _knownLevels[faction * _baseCount + b] = PackedLevels(b);
         }
 
         // For a faction id that is used again.
