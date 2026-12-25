@@ -310,19 +310,19 @@ def islands(w):
 
 def far_lod(w, name, target, parts):
     """Far LOD: every closed part gets triangles by its visible area and is reduced on its own, so parts never tear; the smallest go."""
-    area, faces = parts; big = .008 * sum(area); round_min = 44 if target > 800 else 26        # large round parts (engines) collapse to pyramids below this
+    area, faces = parts; big = .005 * sum(area); round_min = 44 if target > 800 else 26        # large round parts (engines) collapse to pyramids below this
     k = target / sum(a ** .6 for a in area); best = None; lo, hi = 0.0, None
 
     def make(k):
         out = bmesh.new()
         for a, fs in zip(area, faces):
             want = k * a ** .6
-            if a > big and len(fs) > 220: want = max(want, round_min)
-            if want < 5: continue
+            if a > big and len(fs) > 120: want = max(want, round_min)
+            if want < 6: continue
             bm = bmesh.new(); bm.from_mesh(w.data); bm.faces.ensure_lookup_table(); keep = set(fs)
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
             me = bpy.data.meshes.new("p"); bm.to_mesh(me); bm.free()
-            if len(me.polygons) > max(want, 10): r = decimated(me, max(want, 10)); bpy.data.meshes.remove(me); me = r
+            if len(me.polygons) > max(want, 12): r = decimated(me, max(want, 12)); bpy.data.meshes.remove(me); me = r
             out.from_mesh(me); bpy.data.meshes.remove(me)
         cull_hidden(out)
         return out

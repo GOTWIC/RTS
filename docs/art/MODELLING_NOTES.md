@@ -43,3 +43,6 @@ Rules used by `Tools/Blender` (`hs.py`, `parts.py`, `pbrmats.py`, `bake.py`, one
 - Far LODs: decimating the whole ship tears it apart, because its parts are separate closed shells. Give every part triangles by its visible area (area ^ 0.6), reduce each on its own, leave out the smallest, then remove hidden faces. Back faces fell from 10-20 % to under 1 %.
 - Before exporting new LODs for existing textures, compare the UVs of LOD0 with the exported file. A small change in a script can move every UV island (`bake.py -- <module> geometry` refuses in that case).
 - Many small deck tiles do not need chamfers in the game mesh; the normal map carries them. This halved the station triangles.
+- Large round parts (engines) need about 44 triangles in LOD2 and 26 in LOD3, boxes at least 12; with less they collapse to pyramids (`round_min` in `bake.far_lod`).
+- For a second design of a class, keep the one feature that names the class (long gun, claws, crane) and change everything that forms the outline: arms, pods, nacelles, an offset bridge.
+- Build in a staging folder (`RTS_ART_OUT`) and copy finished assets with `publish.sh`, so that Unity never sees half an asset.
