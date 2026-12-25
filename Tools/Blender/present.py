@@ -6,7 +6,7 @@ import bpy
 from mathutils import Vector, Matrix
 import studio as S, pbrmats, reference
 
-OUT = os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")
+OUT = os.environ.get("RTS_ART_OUT") or os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")       # RTS_ART_OUT: build elsewhere, then publish.sh
 TEXDIR = os.environ.get("RTS_TEXDIR", OUT)
 
 

@@ -7,20 +7,21 @@ from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 import fbxraw, studio as S
 
-OUT = os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")
+OUT = os.environ.get("RTS_ART_OUT") or os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")       # RTS_ART_OUT: build elsewhere, then publish.sh
 def rules(name):
     """Limits per family; empties come from the module that builds the asset."""
     mod = importlib.import_module(MODULES[name])
     base = dict(share=(.35, .08), lod3=620, tex=getattr(mod, "TEX", 2048), empties=list(mod.EMPTIES), head=getattr(mod, "HEAD", None) is not None, team=(.06, .30))
     if name.startswith("Turret"): base.update(lod0=(8000, 24000))
     elif name.startswith("Station"): base.update(lod0=(20000, 65000), share=(.35, .12), lod3=2700)
-    else: base.update(lod0=(8000 if name[5:] in ("Support", "Fighter", "Scout", "Fighter_B") else 12000, 40000))
+    else: base.update(lod0=(8000 if name[5:] in ("Support", "Fighter", "Scout", "Fighter_B", "Scout_B", "Support_B") else 12000, 40000))
     return base
 
 
 MODULES = {"Ship_Frigate": "frigate", "Ship_Artillery": "artillery", "Turret_Laser": "turret_laser", "Turret_Flak": "turret_flak", "Turret_Missile": "turret_missile",
            "Ship_Conqueror": "conqueror", "Ship_Support": "support", "Ship_Fighter": "fighter", "Ship_Scout": "scout",
-           "Station_T1": "station_t1", "Station_T2": "station_t2", "Station_T3": "station_t3", "Ship_Fighter_B": "fighter_b", "Ship_Frigate_B": "frigate_b"}
+           "Station_T1": "station_t1", "Station_T2": "station_t2", "Station_T3": "station_t3", "Ship_Fighter_B": "fighter_b", "Ship_Frigate_B": "frigate_b",
+           "Ship_Artillery_B": "artillery_b", "Ship_Scout_B": "scout_b", "Ship_Support_B": "support_b", "Ship_Conqueror_B": "conqueror_b"}
 
 
 def overlap(me, res=2048):

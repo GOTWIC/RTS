@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 import studio as S, pbrmats, hs
 
-OUT = os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")
+OUT = os.environ.get("RTS_ART_OUT") or os.path.join(S.ROOT, "Assets", "Game", "Art", "Models")       # RTS_ART_OUT: build elsewhere, then publish.sh
 
 
 def log(*a): print("  ", *a, flush=True)
@@ -310,12 +310,14 @@ def islands(w):
 
 def far_lod(w, name, target, parts):
     """Far LOD: every closed part gets triangles by its visible area and is reduced on its own, so parts never tear; the smallest go."""
-    area, faces = parts; k = target / sum(a ** .6 for a in area); best = None; lo, hi = 0.0, None
+    area, faces = parts; big = .008 * sum(area); round_min = 44 if target > 800 else 26        # large round parts (engines) collapse to pyramids below this
+    k = target / sum(a ** .6 for a in area); best = None; lo, hi = 0.0, None
 
     def make(k):
         out = bmesh.new()
         for a, fs in zip(area, faces):
             want = k * a ** .6
+            if a > big and len(fs) > 220: want = max(want, round_min)
             if want < 5: continue
             bm = bmesh.new(); bm.from_mesh(w.data); bm.faces.ensure_lookup_table(); keep = set(fs)
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
