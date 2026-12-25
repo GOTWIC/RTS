@@ -3,9 +3,9 @@ namespace Rts.Session
     public static class ProtocolInfo
     {
         /// <summary>Raise this whenever a message format changes. Server and client have to match.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
 
-        /// <summary>Largest unreliable packet. Below the limit of Mirror's KCP transport and of common networks.</summary>
+        /// <summary>Largest unreliable packet. Below the limit of the KCP transport and of common networks.</summary>
         public const int MaxPacket = 1100;
 
         public const int MaxNameLength = 20;
@@ -44,7 +44,7 @@ namespace Rts.Session
         Chat
     }
 
-    public enum RefuseReason : byte { None, WrongVersion, ServerFull, NameTaken, BadHello }
+    public enum RefuseReason : byte { None, WrongVersion, ServerFull, NameTaken, BadHello, NoSpectators }
 
     public enum ChatChannel : byte { All, Team, Private, System }
 

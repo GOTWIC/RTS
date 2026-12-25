@@ -124,7 +124,7 @@ namespace Rts.Sim
         public TurretType CaptureTurret = TurretType.Laser;
 
         // Faction start
-        public Cost StartResources = new Cost(400, 200);
+        public Cost StartResources = new Cost(600, 300);
         public TurretType[] StartTurrets = { TurretType.Laser, TurretType.Flak };
         public UnitType[] StartUnits = { UnitType.Scout, UnitType.Fighter, UnitType.Fighter, UnitType.Fighter };
         /// <summary>Hard limit per faction, whatever its bases allow.</summary>
@@ -235,21 +235,21 @@ namespace Rts.Sim
                 {
                     new BaseTierDef
                     {
-                        MetalPerSecond = 4f, EnergyPerSecond = 1.5f, MetalStorage = 1000, EnergyStorage = 500,
+                        MetalPerSecond = 9f, EnergyPerSecond = 3.5f, MetalStorage = 1000, EnergyStorage = 500,
                         Population = 25, BuildSpeed = 1f, Vision = 300f, UpgradeCost = new Cost(400, 200),
                         UpgradeTime = 40f,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 7f, EnergyPerSecond = 3f, MetalStorage = 2000, EnergyStorage = 1000,
+                        MetalPerSecond = 15f, EnergyPerSecond = 6.5f, MetalStorage = 2000, EnergyStorage = 1000,
                         Population = 40, BuildSpeed = 1.25f, Vision = 340f, UpgradeCost = new Cost(900, 500),
                         UpgradeTime = 70f,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak, TurretType.Missile }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 11f, EnergyPerSecond = 5f, MetalStorage = 3500, EnergyStorage = 1800,
+                        MetalPerSecond = 24f, EnergyPerSecond = 11f, MetalStorage = 3500, EnergyStorage = 1800,
                         Population = 60, BuildSpeed = 1.5f, Vision = 380f,
                         NeutralGarrison = new[]
                         {

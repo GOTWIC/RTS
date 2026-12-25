@@ -32,6 +32,8 @@ namespace Rts.Session
             public int MaxConnections = 200;
             /// <summary>Lets players join a running world that has no free human slot, if a neutral base is left.</summary>
             public bool AllowLateJoin = true;
+            /// <summary>Lets clients watch without playing. They see the whole map, so only for matches of AIs or friends.</summary>
+            public bool AllowSpectators;
             /// <summary>Takes over from a player who left. Null leaves their faction idle.</summary>
             public Func<int, IBrain> SubstituteBrain;
         }
@@ -50,6 +52,9 @@ namespace Rts.Session
         {
             public int Connection;
             public Player Player;
+            public bool Spectates => Player.Faction == 0;
+            /// <summary>Whose eyes this client sees through. Spectators see everything.</summary>
+            public int Viewer => Spectates ? World.ServerView : Player.Faction;
             public readonly SnapshotEncoder Snapshots = new SnapshotEncoder();
             public ulong[] BaseHashes;
             public ulong EconomyHash;
@@ -134,6 +139,7 @@ namespace Rts.Session
             waiting.Remove(connection);
             if (!clients.TryGetValue(connection, out Client client)) { return; }
             clients.Remove(connection);
+            if (client.Spectates) { return; }
             Player player = client.Player;
             player.Client = null;
             player.Brain = settings.SubstituteBrain?.Invoke(player.Faction);
@@ -157,7 +163,19 @@ namespace Rts.Session
             if (version != ProtocolInfo.Version) { Refuse(connection, RefuseReason.WrongVersion); return; }
             string name = CleanName(Wire.ReadString(ref r));
             string token = Wire.ReadString(ref r);
+            bool spectate = r.ReadBool();
             if (r.Failed || name.Length == 0 || token.Length < 8) { Refuse(connection, RefuseReason.BadHello); return; }
+
+            if (spectate)
+            {
+                if (!settings.AllowSpectators) { Refuse(connection, RefuseReason.NoSpectators); return; }
+                waiting.Remove(connection);
+                var viewer = new Client { Connection = connection, Player = new Player { Name = name }, BaseHashes = new ulong[World.BaseCount] };
+                clients.Add(connection, viewer);
+                playersChanged = true;
+                SendWelcome(viewer);
+                return;
+            }
 
             string hash = HashToken(token);
             Player player = null;
@@ -275,7 +293,7 @@ namespace Rts.Session
                     if (!r.Failed) { client.Snapshots.Acknowledge(tick); }
                     break;
                 case ClientMessage.Command:
-                    if (client.CommandBudget < 1f) { break; }
+                    if (client.Spectates || client.CommandBudget < 1f) { break; }
                     client.CommandBudget -= 1f;
                     if (Wire.TryReadCommand(ref r, World.Config.MaxUnitsPerCommand, out Command command))
                     {
@@ -294,7 +312,7 @@ namespace Rts.Session
             int to = (int)r.ReadVar();
             string text = CleanText(Wire.ReadString(ref r));
             if (r.Failed || channel == ChatChannel.System) { BadMessages++; return; }
-            if (text.Length == 0 || client.ChatBudget < 1f) { return; }
+            if (text.Length == 0 || client.Spectates || client.ChatBudget < 1f) { return; }
             client.ChatBudget -= 1f;
             Say(client.Player.Faction, channel, text, to);
         }
@@ -369,7 +387,7 @@ namespace Rts.Session
                 foreach (Client client in clients.Values)
                 {
                     SimEvent e = original;
-                    if (!World.FilterEvent(client.Player.Faction, ref e)) { continue; }
+                    if (!World.FilterEvent(client.Viewer, ref e)) { continue; }
                     if (!Wire.IsEffect(e.Type)) { client.Important.Add(e); }
                     else if (client.Effects.Count < MaxEffectsPerTick) { client.Effects.Add(e); }
                 }
@@ -446,7 +464,7 @@ namespace Rts.Session
 
         private void SendBases(Client client)
         {
-            int faction = client.Player.Faction, changed = 0;
+            int faction = client.Viewer, changed = 0;
             Begin(ServerMessage.Bases);
             // The count comes first, so collect the changed bases before writing it
             baseWriter.Reset();
@@ -499,7 +517,7 @@ namespace Rts.Session
 
         private void SendSnapshot(Client client)
         {
-            int faction = client.Player.Faction;
+            int faction = client.Viewer;
             float half = World.MapHalfSize;
             int count = World.QueryUnits(faction, new Rect2(new Vec2(-half, -half), new Vec2(half, half)), unitBuffer);
             visible.Clear();

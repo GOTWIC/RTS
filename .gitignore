@@ -80,3 +80,6 @@ __pycache__/
 !/Server/*.csproj
 *.save
 *.save.old
+
+# Downloaded language model for the chat of AI players: Tools/ChatLab/get-model.sh
+/Models/

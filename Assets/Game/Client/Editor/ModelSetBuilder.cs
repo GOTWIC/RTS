@@ -1,0 +1,417 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Rts.Sim;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace Rts.Client.Editor
+{
+    /// <summary>
+    /// Turns prefabs into the meshes and materials the instanced renderer draws: one combined mesh per moving
+    /// part, sized for its role, with automatically reduced levels of detail.
+    /// </summary>
+    public static class ModelSetBuilder
+    {
+        private const string Output = "Assets/Game/Art/ModelSet";
+        private const string AssetPath = "Assets/Game/Resources/ModelSet.asset";
+        private const string Prefabs = "Assets/MyAssets/PREFABS/";
+
+        private static readonly int[] ShipBudget = { 60000, 14000, 3500, 700 };
+        private static readonly int[] TurretBudget = { 24000, 7000, 1800, 400 };
+        private static readonly int[] StationBudget = { 160000, 45000, 11000, 2200 };
+
+        private sealed class Source
+        {
+            public string Name;
+            public string Path;
+            /// <summary>Longest horizontal side after scaling, in world units.</summary>
+            public float Size;
+            public int[] Budget;
+            public Color Tint = Color.white;
+            /// <summary>Property of TurretMovement that points at the part that turns.</summary>
+            public string AimProperty;
+        }
+
+        // Until every role has its own finished model, some share one at another size
+        private static readonly Source[] Units =
+        {
+            new Source { Name = "Scout", Path = Prefabs + "Unit1.prefab", Size = 7.5f, Budget = ShipBudget, Tint = new Color(0.75f, 0.85f, 1f) },
+            new Source { Name = "Fighter", Path = Prefabs + "Unit1.prefab", Size = 11f, Budget = ShipBudget },
+            new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 26f, Budget = ShipBudget },
+            new Source { Name = "Artillery", Path = Prefabs + "Unit2.prefab", Size = 21f, Budget = ShipBudget, Tint = new Color(1f, 0.82f, 0.7f) },
+            new Source { Name = "Conqueror", Path = Prefabs + "Unit3.prefab", Size = 20f, Budget = ShipBudget },
+            new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 13f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) }
+        };
+
+        private static readonly Source[] Turrets =
+        {
+            new Source { Name = "TurretMissile", Path = Prefabs + "Turret1.prefab", Size = 15f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(1f, 0.85f, 0.75f) },
+            new Source { Name = "TurretLaser", Path = Prefabs + "Turret1.prefab", Size = 13f, Budget = TurretBudget, AimProperty = "horizontalModule" },
+            new Source { Name = "TurretFlak", Path = Prefabs + "Turret1.prefab", Size = 11f, Budget = TurretBudget, AimProperty = "horizontalModule", Tint = new Color(0.85f, 1f, 0.9f) }
+        };
+
+        private static readonly Source[] Stations =
+        {
+            new Source { Name = "Station1", Path = Prefabs + "Station1.prefab", Size = 40f, Budget = StationBudget },
+            new Source { Name = "Station2", Path = Prefabs + "Station3.prefab", Size = 48f, Budget = StationBudget },
+            new Source { Name = "Station3", Path = Prefabs + "Station2.prefab", Size = 50f, Budget = StationBudget }
+        };
+
+        private static readonly Source Missile = new Source { Name = "Missile", Path = "Assets/MyAssets/ImportedAssets/heatseeker-air-air-missile/source/Heatseeker AA missile/Heatseeker AA missile_FBX.fbx", Size = 4.5f, Budget = new[] { 900, 300 } };
+
+        private static readonly Dictionary<(Material, Color), Material> Converted = new Dictionary<(Material, Color), Material>();
+
+        [MenuItem("RTS/Build Model Set")]
+        public static void Run()
+        {
+            try
+            {
+                Build();
+                if (Application.isBatchMode) { EditorApplication.Exit(0); }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Debug.Log("CI: FAIL model set: " + e.Message);
+                if (Application.isBatchMode) { EditorApplication.Exit(1); }
+            }
+        }
+
+        public static void Build()
+        {
+            Converted.Clear();
+            SkyBuilder.Build();
+            Directory.CreateDirectory(Output);
+            Directory.CreateDirectory(Path.GetDirectoryName(AssetPath));
+            AssetDatabase.Refresh();
+
+            var set = AssetDatabase.LoadAssetAtPath<ModelSet>(AssetPath);
+            bool created = set == null;
+            if (created) { set = ScriptableObject.CreateInstance<ModelSet>(); }
+
+            set.Units = Units.Select(One).ToArray();
+            set.Turrets = Turrets.Select(One).ToArray();
+            set.Stations = Stations.Select(One).ToArray();
+            set.Missiles = One(Missile);
+            set.Asteroids = AsteroidBuilder.Build(Output);
+
+            if (created) { AssetDatabase.CreateAsset(set, AssetPath); }
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssets();
+            Debug.Log("CI: PASS model set built");
+        }
+
+        private static ModelVariants One(Source source) => new ModelVariants { Designs = new[] { Convert(source) } };
+
+        private static Model Convert(Source source)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(source.Path);
+            if (prefab == null) { throw new FileNotFoundException(source.Path); }
+            GameObject instance = Object.Instantiate(prefab);
+            try
+            {
+                instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                FreezeSkinned(instance);
+                Transform aim = FindAim(instance, source.AimProperty);
+                List<MeshRenderer> renderers = instance.GetComponentsInChildren<MeshRenderer>().Where(IsHull).ToList();
+                if (renderers.Count == 0) { throw new InvalidOperationException(source.Name + " has nothing to draw"); }
+
+                Bounds bounds = renderers[0].bounds;
+                foreach (MeshRenderer r in renderers) { bounds.Encapsulate(r.bounds); }
+                float scale = source.Size / Mathf.Max(bounds.size.x, bounds.size.z);
+                // Turrets turn around their pivot and stand on the ground; everything else is centred
+                Vector3 pivot = aim != null ? new Vector3(aim.position.x, bounds.min.y, aim.position.z) : bounds.center;
+                Matrix4x4 toModel = Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-pivot);
+
+                var parts = new List<ModelPart>();
+                List<MeshRenderer> aiming = renderers.Where(r => aim != null && r.transform.IsChildOf(aim)).ToList();
+                AddPart(parts, source, "Body", PartMotion.Fixed, renderers.Except(aiming).ToList(), toModel, bounds, scale);
+                AddPart(parts, source, "Head", PartMotion.Aim, aiming, toModel, bounds, scale);
+
+                float height = bounds.size.y * scale;
+                var model = new Model
+                {
+                    Name = source.Name,
+                    Parts = parts.ToArray(),
+                    Radius = bounds.extents.magnitude * scale,
+                    Muzzles = new[] { new Vector3(0f, aim != null ? height * 0.6f : 0f, source.Size * (aim != null ? 0.55f : 0.45f)) },
+                    Engines = new[] { new Vector3(0f, 0f, -source.Size * 0.48f) }
+                };
+                Debug.Log($"CI: model {source.Name}: {string.Join(", ", parts.Select(p => p.Name + " " + string.Join("/", p.Lods.Select(Triangles)) + " tris, " + p.Materials.Length + " materials"))}");
+                return model;
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        /// <summary>Models from character tools come with bones. Only their pose at rest matters here.</summary>
+        private static void FreezeSkinned(GameObject instance)
+        {
+            foreach (SkinnedMeshRenderer skinned in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh { name = skinned.sharedMesh.name };
+                skinned.BakeMesh(mesh, true);
+                var still = new GameObject(skinned.name);
+                still.transform.SetParent(skinned.transform, false);
+                still.AddComponent<MeshFilter>().sharedMesh = mesh;
+                still.AddComponent<MeshRenderer>().sharedMaterials = skinned.sharedMaterials;
+            }
+        }
+
+        private static Transform FindAim(GameObject instance, string property)
+        {
+            if (property == null) { return null; }
+            foreach (MonoBehaviour script in instance.GetComponentsInChildren<MonoBehaviour>())
+            {
+                if (script == null) { continue; }
+                SerializedProperty found = new SerializedObject(script).FindProperty(property);
+                if (found != null && found.propertyType == SerializedPropertyType.ObjectReference) { return found.objectReferenceValue as Transform; }
+            }
+            throw new InvalidOperationException($"{instance.name} has no {property}");
+        }
+
+        private static bool IsHull(MeshRenderer r)
+        {
+            string name = r.name.ToLowerInvariant();
+            if (name.Contains("radar") || name.Contains("bounds") || name.Contains("minimap") || name.Contains("select")) { return false; }
+            Transform t = r.transform;
+            while (t != null)
+            {
+                if (t.name.Contains("Radar") || t.name.Contains("Minimap") || t.name.Contains("Selected")) { return false; }
+                t = t.parent;
+            }
+            var filter = r.GetComponent<MeshFilter>();
+            return r.enabled && filter != null && filter.sharedMesh != null && r.gameObject.layer != 5 && r.gameObject.layer != 12;
+        }
+
+        private static int Triangles(Mesh mesh)
+        {
+            long count = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++) { count += mesh.GetIndexCount(i) / 3; }
+            return (int)count;
+        }
+
+        private static void AddPart(List<ModelPart> parts, Source source, string name, PartMotion motion,
+            List<MeshRenderer> renderers, Matrix4x4 toModel, Bounds bounds, float scale)
+        {
+            if (renderers.Count == 0) { return; }
+
+            // One submesh per material keeps the number of draw calls at the number of materials
+            var byMaterial = new Dictionary<Material, List<CombineInstance>>();
+            foreach (MeshRenderer r in renderers)
+            {
+                Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                Material[] materials = r.sharedMaterials;
+                for (int sub = 0; sub < mesh.subMeshCount && materials.Length > 0; sub++)
+                {
+                    if (mesh.GetTopology(sub) != MeshTopology.Triangles || mesh.GetIndexCount(sub) == 0) { continue; }
+                    Material material = materials[Mathf.Min(sub, materials.Length - 1)];
+                    if (material == null) { continue; }
+                    if (!byMaterial.TryGetValue(material, out List<CombineInstance> list)) { byMaterial[material] = list = new List<CombineInstance>(); }
+                    list.Add(new CombineInstance { mesh = mesh, subMeshIndex = sub, transform = toModel * r.localToWorldMatrix });
+                }
+            }
+
+            // Reducing millions of triangles takes minutes, so only do it once per source and size
+            string label = source.Name + "_" + name;
+            Material[] converted = byMaterial.Keys.Select(m => ConvertMaterial(m, source, bounds.size.y * scale)).ToArray();
+            string stamp = $"{AssetDatabase.GetAssetDependencyHash(source.Path)}_{source.Size}_{string.Join("-", source.Budget)}_v1";
+            Mesh[] cached = Cached(label, stamp);
+            if (cached != null)
+            {
+                parts.Add(new ModelPart { Name = name, Motion = motion, Materials = converted, Lods = cached });
+                return;
+            }
+
+            var merged = new List<CombineInstance>();
+            foreach (KeyValuePair<Material, List<CombineInstance>> pair in byMaterial)
+            {
+                var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+                mesh.CombineMeshes(pair.Value.ToArray(), true, true);
+                merged.Add(new CombineInstance { mesh = mesh, transform = Matrix4x4.identity });
+            }
+            var combined = new Mesh { indexFormat = IndexFormat.UInt32 };
+            combined.CombineMeshes(merged.ToArray(), false, false);
+            foreach (CombineInstance c in merged) { Object.DestroyImmediate(c.mesh); }
+            if (!combined.HasVertexAttribute(VertexAttribute.Normal)) { combined.RecalculateNormals(); }
+            if (!combined.HasVertexAttribute(VertexAttribute.Tangent)) { combined.RecalculateTangents(); }
+
+            parts.Add(new ModelPart
+            {
+                Name = name,
+                Motion = motion,
+                Materials = converted,
+                Lods = MakeLods(combined, source.Budget, label)
+            });
+            Object.DestroyImmediate(combined);
+            Stamp(label, stamp);
+        }
+
+        private static Mesh[] Cached(string label, string stamp)
+        {
+            AssetImporter importer = AssetImporter.GetAtPath($"{Output}/{label}_LOD0.asset");
+            if (importer == null || importer.userData != stamp) { return null; }
+            var lods = new List<Mesh>();
+            for (int i = 0; i < 8; i++)
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{Output}/{label}_LOD{i}.asset");
+                if (mesh != null) { lods.Add(mesh); }
+            }
+            return lods.ToArray();
+        }
+
+        private static void Stamp(string label, string stamp)
+        {
+            AssetDatabase.SaveAssets();
+            AssetImporter importer = AssetImporter.GetAtPath($"{Output}/{label}_LOD0.asset");
+            importer.userData = stamp;
+            importer.SaveAndReimport();
+        }
+
+        /// <summary>Reduces the mesh step by step and saves the most detailed step within each budget.</summary>
+        private static Mesh[] MakeLods(Mesh mesh, int[] budgets, string name)
+        {
+            MeshLodUtility.GenerateMeshLods(mesh, -1);
+            int levels = mesh.lodCount;
+            var sizes = new long[levels];
+            for (int level = 0; level < levels; level++)
+            {
+                for (int sub = 0; sub < mesh.subMeshCount; sub++) { sizes[level] += mesh.GetIndices(sub, Mathf.Min(level, levels - 1), true).Length / 3; }
+            }
+
+            var result = new List<Mesh>();
+            int last = -1;
+            foreach (int budget in budgets)
+            {
+                int level = Array.FindIndex(sizes, s => s <= budget);
+                if (level < 0) { level = levels - 1; }
+                if (level == last) { continue; }
+                last = level;
+                Mesh lod = Extract(mesh, level);
+                lod.name = name + "_LOD" + result.Count;
+                result.Add(Save(lod, $"{Output}/{lod.name}.asset"));
+            }
+            return result.ToArray();
+        }
+
+        /// <summary>Copies one level into its own mesh with only the vertices it uses.</summary>
+        private static Mesh Extract(Mesh source, int level)
+        {
+            Vector3[] positions = source.vertices, normals = source.normals;
+            Vector4[] tangents = source.tangents;
+            Vector2[] uvs = source.uv;
+            bool hasUv = uvs.Length == positions.Length;
+            var map = new int[positions.Length];
+            Array.Fill(map, -1);
+            var p = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<Vector4>(); var u = new List<Vector2>();
+            var subs = new List<int[]>();
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                int[] indices = source.GetIndices(sub, level, true);
+                for (int i = 0; i < indices.Length; i++)
+                {
+                    int old = indices[i];
+                    if (map[old] < 0)
+                    {
+                        map[old] = p.Count;
+                        p.Add(positions[old]); n.Add(normals[old]); t.Add(tangents[old]); u.Add(hasUv ? uvs[old] : Vector2.zero);
+                    }
+                    indices[i] = map[old];
+                }
+                subs.Add(indices);
+            }
+
+            var mesh = new Mesh { indexFormat = p.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(p); mesh.SetNormals(n); mesh.SetTangents(t); mesh.SetUVs(0, u);
+            mesh.subMeshCount = subs.Count;
+            for (int sub = 0; sub < subs.Count; sub++) { mesh.SetTriangles(subs[sub], sub, false); }
+            mesh.RecalculateBounds();
+            MeshUtility.Optimize(mesh);
+            return mesh;
+        }
+
+        internal static Mesh Save(Mesh mesh, string path)
+        {
+            // Overwrite in place, so references from other assets survive a rebuild
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+            EditorUtility.CopySerialized(mesh, existing);
+            EditorUtility.SetDirty(existing);
+            Object.DestroyImmediate(mesh);
+            return existing;
+        }
+
+        private static Material ConvertMaterial(Material original, Source source, float height)
+        {
+            if (Converted.TryGetValue((original, source.Tint), out Material done)) { return done; }
+
+            bool transparent = original.renderQueue >= (int)RenderQueue.Transparent;
+            Material result;
+            if (transparent)
+            {
+                // Glass keeps its own shader
+                result = new Material(original) { enableInstancing = true };
+            }
+            else
+            {
+                result = new Material(Shader.Find("RTS/Hull")) { enableInstancing = true };
+                CopyTexture(original, result, "_BaseMap");
+                CopyTexture(original, result, "_BumpMap");
+                CopyTexture(original, result, "_EmissionMap");
+                bool metal = CopyTexture(original, result, "_MetallicGlossMap");
+                CopyTexture(original, result, "_OcclusionMap");
+                Color color = original.HasProperty("_BaseColor") ? original.GetColor("_BaseColor") : Color.white;
+                result.SetColor("_BaseColor", color * source.Tint);
+                result.SetFloat("_SeparateMaps", 1f);
+                result.EnableKeyword("_SEPARATE_MAPS");
+                float smoothness = Get(original, "_Smoothness", 0.4f);
+                // Perfectly matte surfaces look like cardboard under a hard sun
+                result.SetFloat("_Smoothness", Mathf.Max(0.35f, smoothness));
+                result.SetFloat("_Metallic", metal ? 1f : Mathf.Max(0.3f, Get(original, "_Metallic", 0f)));
+                result.SetFloat("_BumpScale", Get(original, "_BumpScale", 1f));
+                result.SetFloat("_Cull", Get(original, "_Cull", 2f));
+                bool glows = original.IsKeywordEnabled("_EMISSION") && original.HasProperty("_EmissionColor");
+                result.SetColor("_EmissionColor", glows ? original.GetColor("_EmissionColor") : Color.black);
+                // The pattern grows with the model, so a station shows patches instead of speckles
+                result.SetFloat("_DamageScale", Mathf.Clamp(14f / source.Size, 0.25f, 1.5f));
+                result.SetFloat("_BuildMin", -height);
+                result.SetFloat("_BuildMax", height);
+            }
+
+            string safe = new string(original.name.Select(c => char.IsLetterOrDigit(c) && c < 128 ? c : '_').ToArray());
+            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(original));
+            string path = $"{Output}/{source.Name}_{safe}_{(guid.Length >= 6 ? guid.Substring(0, 6) : "0")}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+            {
+                result.name = existing.name;
+                EditorUtility.CopySerialized(result, existing);
+                Object.DestroyImmediate(result);
+                result = existing;
+            }
+            else { AssetDatabase.CreateAsset(result, path); }
+            Converted[(original, source.Tint)] = result;
+            return result;
+        }
+
+        private static bool CopyTexture(Material from, Material to, string property)
+        {
+            if (!from.HasProperty(property) || !to.HasProperty(property)) { return false; }
+            Texture texture = from.GetTexture(property);
+            if (texture == null) { return false; }
+            to.SetTexture(property, texture);
+            if (property == "_BaseMap")
+            {
+                to.SetTextureScale(property, from.GetTextureScale(property));
+                to.SetTextureOffset(property, from.GetTextureOffset(property));
+            }
+            return true;
+        }
+
+        private static float Get(Material material, string property, float fallback) =>
+            material.HasProperty(property) ? material.GetFloat(property) : fallback;
+    }
+}

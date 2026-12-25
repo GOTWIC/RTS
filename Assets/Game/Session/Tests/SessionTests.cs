@@ -37,13 +37,13 @@ namespace Rts.Session.Tests
             Server.Disconnect += Disconnected.Add;
         }
 
-        public ClientGame Join(string name, string token, out int connection)
+        public ClientGame Join(string name, string token, out int connection, bool spectate = false)
         {
             int id = connection = next++;
             var client = new ClientGame((data, delivery) => wire.Add((true, id, data.ToArray(), delivery)));
             clients.Add(id, client);
             Server.OnConnected(id);
-            client.SendHello(name, token);
+            client.SendHello(name, token, spectate);
             Deliver();
             return client;
         }
@@ -231,6 +231,38 @@ namespace Rts.Session.Tests
                 Assert.DoesNotThrow(() => a.Receive(new ArraySegment<byte>(data)));
             }
             Assert.DoesNotThrow(() => net.Run(20));
+        }
+
+        [Test]
+        public void SpectatorsSeeEverythingAndChangeNothing()
+        {
+            var net = new Loopback(new ServerGame.Settings { AllowSpectators = true });
+            ClientGame watcher = net.Join("Watcher", "token-watch-1", out int connection, spectate: true);
+            net.Run(20);
+            Assert.IsTrue(watcher.IsSpectating);
+            Assert.AreEqual(net.Server.World.UnitCount, watcher.Frames.Last().Units.Count);
+            Assert.IsTrue(watcher.Bases.All(b => b.Info.IsVisible));
+
+            EntityId[] foreign = UnitsOf(net.Server.World, 1);
+            int home = watcher.Bases.First(b => b.Info.Owner == 1).Info.Index;
+            watcher.SendCommand(Command.Train(home, UnitType.Scout));
+            watcher.SendCommand(Command.Move(foreign, foreign.Length, new Vec2(0, 0)));
+            net.Run(20);
+            net.Server.World.TryGetBase(World.ServerView, home, out BaseInfo info);
+            Assert.AreEqual(0, info.QueueLength);
+            Assert.AreEqual(0, watcher.BadMessages);
+            net.Leave(connection);
+            net.Run(5);
+            Assert.AreEqual(0, net.Server.ConnectedPlayers);
+        }
+
+        [Test]
+        public void SpectatorsAreRefusedUnlessAllowed()
+        {
+            var net = new Loopback();
+            ClientGame watcher = net.Join("Watcher", "token-watch-1", out _, spectate: true);
+            Assert.IsFalse(watcher.IsReady);
+            Assert.AreEqual(RefuseReason.NoSpectators, watcher.Refused);
         }
     }
 }

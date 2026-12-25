@@ -51,7 +51,9 @@ namespace Rts.Session
 
         public bool IsReady { get; private set; }
         public RefuseReason Refused { get; private set; }
+        /// <summary>0 while spectating.</summary>
         public int Faction { get; private set; }
+        public bool IsSpectating => IsReady && Faction == 0;
         public float MapHalfSize { get; private set; } = 2400;
         public int TickRate { get; private set; } = 20;
         public MatchMode Mode { get; private set; }
@@ -87,12 +89,14 @@ namespace Rts.Session
         // Sending ------------------------------------------------------------------------------
 
         /// <param name="token">Secret that lets a returning player take their bases back.</param>
-        public void SendHello(string name, string token)
+        /// <param name="spectate">Watch the whole map without playing, if the server allows it.</param>
+        public void SendHello(string name, string token, bool spectate = false)
         {
             Begin(ClientMessage.Hello);
             writer.Write(ProtocolInfo.Version, 16);
             Wire.WriteString(writer, name);
             Wire.WriteString(writer, token);
+            writer.WriteBool(spectate);
             End(Delivery.Reliable);
         }
 

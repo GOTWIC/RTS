@@ -1,0 +1,18 @@
+{
+    "name": "RTS.Client.Editor",
+    "rootNamespace": "Rts.Client.Editor",
+    "references": [
+        "RTS.Client",
+        "RTS.Sim",
+        "RTS.Session",
+        "RTS.Net",
+        "RTS.Protocol",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": []
+}

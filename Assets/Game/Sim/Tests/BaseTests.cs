@@ -185,9 +185,9 @@ namespace Rts.Sim.Tests
             world.Accept(1, Command.BuildTurret(0, 2, TurretType.Laser));
             world.Reject(1, Command.BuildTurret(0, 2, TurretType.Flak), RejectReason.SlotOccupied);
             Assert.IsTrue(world.Base(0).IsConquerable, "an unfinished turret does not protect");
-            Assert.AreEqual(260f, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(world.Data.StartResources.Metal - world.Data.Turrets[(int)TurretType.Laser].Cost.Metal, world.Faction(1).Metal, 0.01f);
             world.Accept(1, Command.CancelTurret(0, 2));
-            Assert.AreEqual(400f, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(world.Data.StartResources.Metal, world.Faction(1).Metal, 0.01f);
             world.Reject(1, Command.CancelTurret(0, 2), RejectReason.SlotEmpty);
 
             world.Accept(1, Command.BuildTurret(0, 2, TurretType.Laser));

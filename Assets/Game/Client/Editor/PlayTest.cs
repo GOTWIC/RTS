@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Rts.Session;
+using Rts.Sim;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using EntityId = Rts.Sim.EntityId;
+
+namespace Rts.Client.Editor
+{
+    /// <summary>
+    /// Plays the real game without a person, checks that it works and takes pictures: Tools/unity.sh run
+    /// Rts.Client.Editor.PlayTest.Run. Pictures go to Logs/shots.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class PlayTest
+    {
+        private const string Key = "Rts.PlayTest";
+        public const string ScenePath = "Assets/Game/Game.unity";
+        private static readonly List<string> Errors = new List<string>();
+        private static readonly List<(string Name, Func<bool> Do, double Limit)> Steps = new List<(string, Func<bool>, double)>();
+        private static GameApp app;
+        private static RenderTexture screen;
+        private static int step;
+        private static double stepStart;
+        private static bool failed;
+        private static int frames;
+        private static double frameTime, worstFrame;
+
+        static PlayTest()
+        {
+            if (!SessionState.GetBool(Key, false)) { return; }
+            EditorApplication.update += Tick;
+            Application.logMessageReceived += OnLog;
+        }
+
+        [MenuItem("RTS/Create Game Scene")]
+        public static void CreateScene()
+        {
+            UnityEngine.SceneManagement.Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject("Game").AddComponent<GameApp>();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }
+                .Concat(EditorBuildSettings.scenes.Where(s => s.path != ScenePath)).ToArray();
+        }
+
+        public static void Run()
+        {
+            if (!File.Exists(ScenePath)) { CreateScene(); }
+            SessionState.SetBool(Key, true);
+            EditorSceneManager.OpenScene(ScenePath);
+            EditorApplication.EnterPlaymode();
+        }
+
+        private static void OnLog(string text, string stack, LogType type)
+        {
+            if (type == LogType.Log || type == LogType.Warning || stack.Contains("UnityEditor.Search")) { return; }
+            string line = text.Split('\n')[0] + " @ " + stack.Split('\n').FirstOrDefault(s => s.Contains("Assets/"));
+            if (!Errors.Contains(line)) { Errors.Add(line); }
+        }
+
+        private static void Report(bool ok, string what)
+        {
+            if (!ok) { failed = true; }
+            Debug.Log($"CI: {(ok ? "PASS" : "FAIL")} {what}");
+        }
+
+        private static MatchView Match => app.Match;
+        private static double Elapsed => EditorApplication.timeSinceStartup - stepStart;
+
+        private static void Plan()
+        {
+            EntityId[] squad = null;
+            Vector3 start = default;
+
+            // Watching AIs: the heaviest scenes, with everything visible
+            Do("watching starts", 20, () =>
+            {
+                if (step == 0 && Match == null) { app.StartMatch(new MatchOptions { Spectate = true, Opponents = 8, Bases = 40, Difficulty = 2, Seed = 11 }); }
+                return Match != null && Match.Game.IsSpectating && Match.Units.Units.Count > 0;
+            });
+            Do("first picture", 5, () => Elapsed > 1.5 && Look(BiggestBase(), 170) && Elapsed > 3 && Shot("play_base"));
+            Do("AIs fight", 60, () => { app.Host.Speed = 25; return app.Host.Current.Tick > 20 * 60 * 9 && Hot().HasValue; });
+            Do("battle pictures", 40, () =>
+            {
+                app.Host.Speed = 1;
+                Vector3? hot = Hot();
+                if (hot.HasValue && Elapsed < 14) { Look(hot.Value, Elapsed < 8 ? 150 : 90); }
+                if (Elapsed > 5 && shots == 0) { Shot("play_battle_1"); shots++; }
+                if (Elapsed > 7.5 && shots == 1) { Shot("play_battle_2"); shots++; }
+                if (Elapsed > 11 && shots == 2) { Shot("play_battle_close"); shots++; }
+                if (Elapsed > 13 && shots == 3) { Look(hot ?? Vector3.zero, 400); }
+                return Elapsed > 15 && Shot("play_far");
+            });
+
+            // Playing: orders have to reach the server and come back
+            Do("solo match starts", 20, () =>
+            {
+                if (!Match.Game.IsSpectating) { return Match.Game.IsReady && Match.Units.Units.Count > 3; }
+                app.StartMatch(new MatchOptions { PlayerName = "Tester", Opponents = 3, Bases = 24, Difficulty = 1, Seed = 5 });
+                return false;
+            });
+            Do("own units are selected and move", 15, () =>
+            {
+                if (squad == null)
+                {
+                    squad = Match.Units.Units.Where(u => u.Owner == Match.Game.Faction).Select(u => new EntityId(u.Id)).ToArray();
+                    Match.Selection.Set(squad.Select(s => s.Value));
+                    Match.Units.TryGet(squad[0].Value, out UnitView unit);
+                    start = unit.Position;
+                    Match.Send(Command.Move(squad, squad.Length, new Vec2(start.x * 0.75f, start.z * 0.75f)));
+                }
+                return Match.Units.TryGet(squad[0].Value, out UnitView now) && Vector3.Distance(now.Position, start) > 40;
+            });
+            Do("training works", 15, () =>
+            {
+                BaseView home = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction));
+                if (home.Info.QueueLength == 0 && Elapsed < 0.5) { Match.Send(Command.Train(home.Info.Index, UnitType.Scout)); }
+                return Match.Units.Units.Any(u => u.Owner == Match.Game.Faction && !squad.Contains(new EntityId(u.Id)));
+            });
+            Do("own picture", 6, () => { Look(HomeBase(), 190); return Elapsed > 2.5 && Shot("play_home"); });
+            Do("leaving saves the match", 10, () =>
+            {
+                if (app.Match != null) { app.Match.Leave(); return false; }
+                return app.HasSavedMatch;
+            });
+            Do("the saved match continues", 15, () =>
+            {
+                if (app.Match == null) { app.ContinueSavedMatch(); return false; }
+                return Match.Game.IsReady && Match.Units.Units.Count(u => u.Owner == Match.Game.Faction) > 0;
+            });
+        }
+
+        private static int shots;
+
+        private static void Do(string name, double limit, Func<bool> action) => Steps.Add((name, action, limit));
+
+        private static bool Look(Vector3 place, float distance)
+        {
+            Match.Camera.FocusOn(place);
+            Match.Camera.SetDistance(distance);
+            return true;
+        }
+
+        private static Vector3 HomeBase()
+        {
+            Vec2 p = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Position;
+            return new Vector3(p.X, 0, p.Z);
+        }
+
+        private static Vector3 BiggestBase()
+        {
+            Vec2 p = Match.Game.Bases.OrderByDescending(b => b.Info.Tier).First().Info.Position;
+            return new Vector3(p.X, 0, p.Z);
+        }
+
+        /// <summary>Where the most ships of different sides are close together.</summary>
+        private static Vector3? Hot()
+        {
+            IReadOnlyList<UnitView> units = Match.Units.Units;
+            float best = 0;
+            Vector3? place = null;
+            for (int i = 0; i < units.Count; i += 3)
+            {
+                int own = 0, foreign = 0;
+                foreach (UnitView other in units)
+                {
+                    if ((other.Position - units[i].Position).sqrMagnitude > 110 * 110) { continue; }
+                    if (other.Owner == units[i].Owner) { own++; } else { foreign++; }
+                }
+                float score = Mathf.Min(own, foreign * 2) + (own + foreign) * 0.1f;
+                if (foreign > 1 && score > best) { best = score; place = units[i].Position; }
+            }
+            return best > 1.5f ? place : null;
+        }
+
+        private static bool Shot(string name)
+        {
+            Directory.CreateDirectory("Logs/shots");
+            RenderTexture old = RenderTexture.active;
+            RenderTexture.active = screen;
+            var pixels = new Texture2D(screen.width, screen.height, TextureFormat.RGB24, false);
+            pixels.ReadPixels(new Rect(0, 0, screen.width, screen.height), 0, 0);
+            RenderTexture.active = old;
+            File.WriteAllBytes($"Logs/shots/{name}.jpg", pixels.EncodeToJPG(90));
+            UnityEngine.Object.Destroy(pixels);
+            Debug.Log($"CI: shot {name}: {Match.Units.Units.Count} units, {Match.Drawer.DrawnInstances} models in {Match.Drawer.DrawCalls} calls, {Match.Effects.Particles.Count} particles, frame {frameTime / Math.Max(1, frames) * 1000:0.0} ms, worst {worstFrame * 1000:0} ms");
+            frames = 0;
+            frameTime = worstFrame = 0;
+            return true;
+        }
+
+        private static void Tick()
+        {
+            if (!EditorApplication.isPlaying) { return; }
+            try
+            {
+                if (app == null)
+                {
+                    app = UnityEngine.Object.FindFirstObjectByType<GameApp>();
+                    if (app == null) { return; }
+                    screen = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    Steps.Clear();
+                    Plan();
+                    stepStart = EditorApplication.timeSinceStartup;
+                }
+                frames++;
+                frameTime += Time.unscaledDeltaTime;
+                worstFrame = Math.Max(worstFrame, Time.unscaledDeltaTime);
+                if (Match != null && Match.Camera != null) { Match.Camera.GetComponent<Camera>().targetTexture = screen; }
+
+                (string name, Func<bool> action, double limit) = Steps[step];
+                bool done = action();
+                if (!done && Elapsed < limit) { return; }
+                Report(done, name);
+                step++;
+                stepStart = EditorApplication.timeSinceStartup;
+                if (!done || step == Steps.Count) { Finish(); }
+            }
+            catch (Exception e)
+            {
+                Report(false, $"{Steps.ElementAtOrDefault(step).Name} threw {e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n')[0]}");
+                Finish();
+            }
+        }
+
+        private static void Finish()
+        {
+            foreach (string error in Errors.Take(12)) { Report(false, "error: " + error); }
+            SessionState.SetBool(Key, false);
+            EditorApplication.update -= Tick;
+            EditorApplication.Exit(failed ? 1 : 0);
+        }
+    }
+}

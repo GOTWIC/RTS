@@ -53,11 +53,14 @@ namespace Rts.Net
         private readonly ServerGame game;
         private readonly KcpServer network;
         private volatile bool stopping, paused;
+        private volatile float speed = 1f;
         private int nextLocal = LocalIds;
         private Stats stats;
         private readonly object statsLock = new object();
 
         public bool Paused { get => paused; set => paused = value; }
+        /// <summary>1 is normal. Faster is meant for watching and for tests.</summary>
+        public float Speed { get => speed; set => speed = Math.Max(0.1f, Math.Min(value, 50f)); }
         public Exception Failure { get; private set; }
         public Stats Current { get { lock (statsLock) { return stats; } } }
 
@@ -143,7 +146,7 @@ namespace Rts.Net
                     Thread.Sleep(Math.Max(1, Math.Min(5, (int)(next - now))));
                     continue;
                 }
-                next += tickLength;
+                next += tickLength / speed;
                 // After a long stall, carry on from here instead of racing to catch up
                 if (now - next > 500) { next = now; }
                 if (paused) { network?.TickOutgoing(); continue; }
