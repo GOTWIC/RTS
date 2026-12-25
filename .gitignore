@@ -73,3 +73,5 @@ crashlytics-build.properties
 # .NET test projects
 /Tools/**/bin/
 /Tools/**/obj/
+!/Tools/**/*.csproj
+__pycache__/
