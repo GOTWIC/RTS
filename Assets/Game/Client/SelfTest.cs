@@ -51,6 +51,7 @@ namespace Rts.Client
             yield return Picture("menu");
             string[] args = Environment.GetCommandLineArgs();
             if (Array.IndexOf(args, "-hands") >= 0) { yield return Hands(app); yield return End(); yield break; }
+            if (Array.IndexOf(args, "-soak") >= 0) { yield return Soak(app); yield return End(); yield break; }
             int join = Array.IndexOf(args, "-join");
             if (join >= 0) { yield return Network(app, ushort.Parse(args[join + 1])); yield return End(); yield break; }
 
