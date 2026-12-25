@@ -28,7 +28,8 @@ namespace Rts.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
+                // The old version of the game stays in the project, but not in the build
+                scenes = EditorBuildSettings.scenes.Where(s => s.enabled && s.path.StartsWith("Assets/Game/")).Select(s => s.path).ToArray(),
                 locationPathName = path,
                 target = BuildTarget.StandaloneWindows64,
                 options = options

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -68,13 +69,13 @@ namespace Rts.Client.Editor
                 });
             }
 
-            for (int i = 0; i < set.Units.Length + set.Turrets.Length; i++)
+            foreach (ModelVariants variants in set.Units.Concat(set.Turrets).Concat(set.Stations))
             {
-                int n = i;
-                bool ship = n < set.Units.Length;
-                Model model = ship ? set.Unit(n, 1) : set.Turret((Sim.TurretType)(n - set.Units.Length), 1);
-                Shot("close_" + (ship ? ((Sim.UnitType)n).ToString() : "Turret" + (Sim.TurretType)(n - set.Units.Length)), Vector3.zero, model.Radius * 2.1f, 38, () =>
-                    Add(model, Vector3.zero, Quaternion.Euler(0, 215, 0), 1, new Color(0.1f, 0.45f, 1f), new Vector3(0, 1, 0), 215, 0));
+                foreach (Model model in variants.Designs)
+                {
+                    Shot("close_" + model.Name, Vector3.zero, model.Radius * 2.1f, 38, () =>
+                        Add(model, Vector3.zero, Quaternion.Euler(0, 215, 0), 1, new Color(0.1f, 0.45f, 1f), new Vector3(0, 1, 0), 215, 0));
+                }
             }
 
             // What was queued for earlier pictures is still drawn, so every picture has a place of its own

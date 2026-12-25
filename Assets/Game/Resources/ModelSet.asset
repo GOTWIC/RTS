@@ -46,6 +46,7 @@ MonoBehaviour:
       Radius: 4.8556957
       Muzzles:
       - {x: 0, y: -0.09984123, z: 4.434638}
+      Grips: []
       Engines:
       - {x: 0, y: -0.07132412, z: -3.122395}
       - {x: -0.7129277, y: -0.07132412, z: -2.0957792}
@@ -84,6 +85,7 @@ MonoBehaviour:
       Muzzles:
       - {x: -2.5296168, y: -0.0016804594, z: 6.5905333}
       - {x: 2.5296168, y: -0.0016804594, z: 6.5905333}
+      Grips: []
       Engines:
       - {x: -0.651568, y: -0.078335516, z: -4.562777}
       - {x: 0.651568, y: -0.078335516, z: -4.562777}
@@ -123,6 +125,7 @@ MonoBehaviour:
       - {x: 0, y: 1.555021, z: 3.533995}
       - {x: -5.356522, y: 1.1006732, z: 2.6731253}
       - {x: 5.356522, y: 1.1006732, z: 2.6731253}
+      Grips: []
       Engines:
       - {x: -2.4391305, y: -0.07106594, z: -9.5703535}
       - {x: 2.4391305, y: -0.07106594, z: -9.5703535}
@@ -159,10 +162,11 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 6dbd522888c1bcd45aea32a6da22e4c8, type: 2}
       Radius: 11.730689
       Muzzles:
-      - {x: 0, y: 0.4953997, z: 12.010543}
+      - {x: 0, y: 0.49501917, z: 12.012029}
+      Grips: []
       Engines:
-      - {x: -0.98499066, y: -0.35169223, z: -9.028857}
-      - {x: 0.98499066, y: -0.35169223, z: -9.028857}
+      - {x: -0.98499066, y: -0.35207283, z: -9.027372}
+      - {x: 0.98499066, y: -0.35207283, z: -9.027372}
   - Designs:
     - Name: Ship_Conqueror
       Parts:
@@ -197,6 +201,9 @@ MonoBehaviour:
       Muzzles:
       - {x: -4.0343943, y: 1.544329, z: -1.4097749}
       - {x: 4.0343943, y: 1.544329, z: -1.4097749}
+      Grips:
+      - {x: -2.2820816, y: -0.044977747, z: 11.121299}
+      - {x: 2.2820816, y: -0.044977747, z: 11.121299}
       Engines:
       - {x: -3.0563593, y: -0.085729204, z: -8.378274}
       - {x: 3.0563593, y: -0.085729204, z: -8.378274}
@@ -236,6 +243,7 @@ MonoBehaviour:
       Muzzles:
       - {x: -1.1500877, y: 0.36106265, z: 6.9928966}
       - {x: 1.1500877, y: 0.36106265, z: 6.9928966}
+      Grips: []
       Engines:
       - {x: -0.9645896, y: -0.0841326, z: -5.695168}
       - {x: 0.9645896, y: -0.0841326, z: -5.695168}
@@ -305,6 +313,7 @@ MonoBehaviour:
       - {x: 4.34221, y: 7.0601325, z: 3.5327704}
       - {x: -2.377122, y: 7.0601325, z: 3.5327704}
       - {x: 2.377122, y: 7.0601325, z: 3.5327704}
+      Grips: []
       Engines: []
   - Designs:
     - Name: Turret_Laser
@@ -366,6 +375,7 @@ MonoBehaviour:
       Radius: 8.769527
       Muzzles:
       - {x: 0, y: 4.2747197, z: 7.1618342}
+      Grips: []
       Engines: []
   - Designs:
     - Name: Turret_Flak
@@ -430,10 +440,11 @@ MonoBehaviour:
       - {x: 0.94801456, y: 3.8823454, z: 5.0786495}
       - {x: -0.3837202, y: 3.8823454, z: 5.0786495}
       - {x: 0.3837202, y: 3.8823454, z: 5.0786495}
+      Grips: []
       Engines: []
   Stations:
   - Designs:
-    - Name: Station1
+    - Name: Station_T1
       Parts:
       - Name: Body
         Motion: 0
@@ -456,24 +467,17 @@ MonoBehaviour:
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: 2f7c3cfe9a4eb4b4aabaeed43850eb3b, type: 2}
-        - {fileID: 4300000, guid: b8ff212ccd2f35f47aef6b260edac002, type: 2}
-        - {fileID: 4300000, guid: 66954f4e2118751469fb0c9baedd28da, type: 2}
-        - {fileID: 4300000, guid: e165bcca7a4e3a141ac9321f40d61bc6, type: 2}
+        - {fileID: 4300000, guid: ccafbc24538774e4fa4e812861d1e71f, type: 2}
+        - {fileID: 4300000, guid: ac60f00fd4ca16b4aa60be35cc41820c, type: 2}
+        - {fileID: 4300000, guid: 426eb96ec5f9ad24fb5cf7ed0a5b73b7, type: 2}
+        - {fileID: 4300000, guid: 8cb1c86a345e2124bbb9934b39bda757, type: 2}
         Materials:
-        - {fileID: 2100000, guid: bababa9cbc56b0c4594d9ecba94b650a, type: 2}
-        - {fileID: 2100000, guid: 658cd888941110b4da111aba4e7567c9, type: 2}
-        - {fileID: 2100000, guid: 39163b2323e71d443b62cb1e852d92c9, type: 2}
-        - {fileID: 2100000, guid: 67d9e27851c3b8e49a7631bcb805f6d0, type: 2}
-        - {fileID: 2100000, guid: b43b0f7dc097d1748ba05f0a60e39a7c, type: 2}
-        - {fileID: 2100000, guid: c54f316a8ced4be40a69a69d991449c3, type: 2}
-        - {fileID: 2100000, guid: 1dd05c1754a554f49b9bb9d1bba90a7d, type: 2}
-        - {fileID: 2100000, guid: cf54133c2c69af943b9558fe6d37bd3d, type: 2}
-      Radius: 33.34732
+        - {fileID: 2100000, guid: 0c6a03012b6128941afdc0f46223361b, type: 2}
+      Radius: 28.789045
       Muzzles:
       - {x: 0, y: 0, z: 18}
-      Engines:
-      - {x: 0, y: 0, z: -19.199999}
+      Grips: []
+      Engines: []
   - Designs:
     - Name: Station2
       Parts:
@@ -512,6 +516,7 @@ MonoBehaviour:
       Radius: 37.879128
       Muzzles:
       - {x: 0, y: 0, z: 21.599998}
+      Grips: []
       Engines:
       - {x: 0, y: 0, z: -23.039999}
   - Designs:
@@ -555,6 +560,7 @@ MonoBehaviour:
       Radius: 45.05067
       Muzzles:
       - {x: 0, y: 0, z: 22.5}
+      Grips: []
       Engines:
       - {x: 0, y: 0, z: -24}
   Asteroids:
@@ -590,6 +596,7 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
       Radius: 1.25
       Muzzles: []
+      Grips: []
       Engines: []
     - Name: Asteroid1
       Parts:
@@ -622,6 +629,7 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
       Radius: 1.25
       Muzzles: []
+      Grips: []
       Engines: []
     - Name: Asteroid2
       Parts:
@@ -654,6 +662,7 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
       Radius: 1.25
       Muzzles: []
+      Grips: []
       Engines: []
     - Name: Asteroid3
       Parts:
@@ -686,6 +695,7 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
       Radius: 1.25
       Muzzles: []
+      Grips: []
       Engines: []
     - Name: Asteroid4
       Parts:
@@ -718,6 +728,7 @@ MonoBehaviour:
         - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
       Radius: 1.25
       Muzzles: []
+      Grips: []
       Engines: []
   Missiles:
     Designs:
@@ -751,5 +762,6 @@ MonoBehaviour:
       Radius: 2.3510427
       Muzzles:
       - {x: 0, y: 0, z: 2.0249999}
+      Grips: []
       Engines:
       - {x: 0, y: 0, z: -2.1599998}
