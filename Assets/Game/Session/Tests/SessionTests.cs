@@ -264,5 +264,91 @@ namespace Rts.Session.Tests
             Assert.IsFalse(watcher.IsReady);
             Assert.AreEqual(RefuseReason.NoSpectators, watcher.Refused);
         }
+
+        [Test]
+        public void ClansJoinLeaveAndSurviveSaving()
+        {
+            WorldConfig config = Loopback.Config(6);
+            var net = new Loopback(new ServerGame.Settings { MaxClanSize = 2 }, config);
+            ClientGame a = net.Join("Ann", "token-ann-1", out _), b = net.Join("Bob", "token-bob-1", out _), c = net.Join("Cid", "token-cid-1", out _);
+            ClanResult refused = ClanResult.Done;
+            c.ClanRefused += r => refused = r;
+
+            a.SendClan(ClanAction.Create, 0, "Night Watch", "nw");
+            net.Run(5);
+            Assert.AreEqual("NW", a.MyClan.Tag);
+            int clan = a.MyClan.Id;
+            a.SendClan(ClanAction.SetOpen, 0);
+            net.Run(5);
+            c.SendClan(ClanAction.Create, 0, "night watch", "XX");
+            net.Run(5);
+            Assert.AreEqual(ClanResult.NameTaken, refused);
+
+            // A closed clan: ask, see who asks (leader only), get accepted
+            b.SendClan(ClanAction.Join, clan);
+            net.Run(5);
+            CollectionAssert.AreEqual(new[] { b.Faction }, a.Clans[clan].Requests);
+            Assert.AreEqual(0, c.Clans[clan].Requests.Length);
+            Assert.IsTrue(b.Clans[clan].AskedByMe);
+            Assert.IsFalse(net.Server.World.AreAllied(a.Faction, b.Faction));
+            a.SendClan(ClanAction.Invite, b.Faction);
+            net.Run(5);
+            Assert.IsTrue(net.Server.World.AreAllied(a.Faction, b.Faction));
+            Assert.IsTrue(a.AreAllied(a.Faction, b.Faction));
+
+            c.SendClan(ClanAction.Join, clan);
+            net.Run(5);
+            Assert.AreEqual(ClanResult.ClanFull, refused);
+            c.SendClan(ClanAction.Kick, a.Faction);
+            net.Run(5);
+            Assert.AreEqual(ClanResult.NotInClan, refused);
+
+            // Saved with name and leader
+            Assert.IsTrue(ServerGame.TryLoad(net.Server.Save(), Loopback.Config(6), net.Send, null, null, out ServerGame loaded));
+            var again = new Loopback(null, Loopback.Config(6));
+            Assert.IsTrue(ServerGame.TryLoad(net.Server.Save(), Loopback.Config(6), again.Send, null, null, out loaded));
+            again.Host(loaded);
+            ClientGame back = again.Join("Ann", "token-ann-1", out _);
+            again.Run(5);
+            Assert.AreEqual("Night Watch", back.MyClan.Name);
+            Assert.AreEqual(back.Faction, back.MyClan.Leader);
+            Assert.AreEqual(2, back.MyClan.Members.Length);
+
+            // The leader leaves: the other one takes over, and a new clan has to wait
+            a.SendClan(ClanAction.Leave);
+            net.Run(5);
+            Assert.IsNull(a.MyClan);
+            Assert.AreEqual(b.Faction, b.MyClan.Leader);
+            Assert.IsFalse(net.Server.World.AreAllied(a.Faction, b.Faction));
+            ClanResult early = ClanResult.Done;
+            a.ClanRefused += r => early = r;
+            a.SendClan(ClanAction.Create, 0, "Second Try", "ST");
+            net.Run(5);
+            Assert.AreEqual(ClanResult.TooSoon, early);
+            Assert.AreEqual(0, a.BadMessages + b.BadMessages + c.BadMessages + net.Server.BadMessages);
+        }
+
+        private sealed class IdleBrain : IBrain
+        {
+            public string Name => "Idle";
+            public void Think(World world, int faction) { }
+        }
+
+        [Test]
+        public void AiPlayersAnswerInvitations()
+        {
+            var net = new Loopback(new ServerGame.Settings { MaxClanSize = 8 }, Loopback.Config(8));
+            for (int f = 2; f <= 8; f++) { net.Server.SetBrain(f, new IdleBrain()); }
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            var news = new List<string>();
+            a.ChatArrived += m => news.Add(m.Text);
+            a.SendClan(ClanAction.Create, 0, "Open Hands", "OH");
+            for (int f = 2; f <= 8; f++) { a.SendClan(ClanAction.Invite, f); }
+            net.Run(20 * 13);
+            int members = a.MyClan.Members.Length - 1, declined = news.Count(n => n.Contains("declined"));
+            Assert.AreEqual(7, members + declined);
+            Assert.Greater(members, 0);
+            Assert.Greater(declined, 0);
+        }
     }
 }

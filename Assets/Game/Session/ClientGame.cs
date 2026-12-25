@@ -16,6 +16,23 @@ namespace Rts.Session
         public bool Connected;
     }
 
+    public sealed class ClanInfo
+    {
+        /// <summary>Same as the alliance of its members.</summary>
+        public int Id;
+        public string Name, Tag;
+        /// <summary>Faction id.</summary>
+        public int Leader;
+        /// <summary>Anyone may join without asking.</summary>
+        public bool Open;
+        public bool InvitedMe;
+        /// <summary>The player asked to join and has no answer yet.</summary>
+        public bool AskedByMe;
+        public int[] Members = Array.Empty<int>();
+        /// <summary>Who asks to join. Only filled in for the leader.</summary>
+        public int[] Requests = Array.Empty<int>();
+    }
+
     public struct ChatMessage
     {
         public ChatChannel Channel;
@@ -63,6 +80,11 @@ namespace Rts.Session
         public Quantizer Quantizer => quantizer;
         public Dictionary<int, PlayerInfo> Players { get; } = new Dictionary<int, PlayerInfo>();
 
+        public Dictionary<int, ClanInfo> Clans { get; } = new Dictionary<int, ClanInfo>();
+        public int MaxClanSize { get; private set; }
+        /// <summary>The player's own clan, or null.</summary>
+        public ClanInfo MyClan => ClanOf(Faction);
+
         /// <summary>Oldest first. The view interpolates between them.</summary>
         public IReadOnlyList<Frame> Frames => frames;
 
@@ -73,6 +95,8 @@ namespace Rts.Session
         public event Action PlayersChanged;
         public event Action<SimEvent> EventArrived;
         public event Action<ChatMessage> ChatArrived;
+        public event Action ClansChanged;
+        public event Action<ClanResult> ClanRefused;
 
         /// <summary>Messages that could not be read. Stays 0 unless there is a bug or a hostile server.</summary>
         public int BadMessages { get; private set; }
@@ -85,6 +109,9 @@ namespace Rts.Session
             return Players.TryGetValue(a, out PlayerInfo first) && Players.TryGetValue(b, out PlayerInfo second) &&
                    first.Alliance != 0 && first.Alliance == second.Alliance;
         }
+
+        public ClanInfo ClanOf(int faction) =>
+            faction != 0 && Players.TryGetValue(faction, out PlayerInfo player) && Clans.TryGetValue(player.Alliance, out ClanInfo clan) ? clan : null;
 
         // Sending ------------------------------------------------------------------------------
 
@@ -113,6 +140,17 @@ namespace Rts.Session
             writer.Write((uint)channel, 2);
             writer.WriteVar((uint)toFaction);
             Wire.WriteString(writer, text);
+            End(Delivery.Reliable);
+        }
+
+        /// <param name="target">A clan or a player, see <see cref="ClanAction"/>.</param>
+        public void SendClan(ClanAction action, int target = 0, string name = "", string tag = "")
+        {
+            Begin(ClientMessage.Clan);
+            writer.Write((uint)action, 4);
+            writer.WriteVar((uint)target);
+            Wire.WriteString(writer, name);
+            Wire.WriteString(writer, tag);
             End(Delivery.Reliable);
         }
 
@@ -146,6 +184,12 @@ namespace Rts.Session
                 case ServerMessage.Effects: ok = ReadEvents(ref r); break;
                 case ServerMessage.Players: ok = ReadPlayers(ref r); break;
                 case ServerMessage.Chat: ok = ReadChat(ref r); break;
+                case ServerMessage.Clans: ok = ReadClans(ref r); break;
+                case ServerMessage.ClanRefused:
+                    var result = (ClanResult)r.Read(8);
+                    ok = !r.Failed;
+                    if (ok) { ClanRefused?.Invoke(result); }
+                    break;
                 default: ok = false; break;
             }
             if (!ok) { BadMessages++; }
@@ -266,6 +310,39 @@ namespace Rts.Session
             if (r.Failed) { return false; }
             PlayersChanged?.Invoke();
             return true;
+        }
+
+        private bool ReadClans(ref BitReader r)
+        {
+            int limit = (int)r.ReadVar();
+            uint count = r.ReadVar();
+            var read = new List<ClanInfo>();
+            for (uint i = 0; i < count; i++)
+            {
+                var clan = new ClanInfo
+                {
+                    Id = (int)r.ReadVar(), Name = Wire.ReadString(ref r), Tag = Wire.ReadString(ref r), Leader = (int)r.ReadVar(), Open = r.ReadBool(),
+                    InvitedMe = r.ReadBool(), AskedByMe = r.ReadBool(), Members = ReadFactions(ref r), Requests = ReadFactions(ref r)
+                };
+                if (r.Failed || clan.Members == null || clan.Requests == null) { return false; }
+                read.Add(clan);
+            }
+            if (r.Failed) { return false; }
+            MaxClanSize = limit;
+            Clans.Clear();
+            foreach (ClanInfo clan in read) { Clans[clan.Id] = clan; }
+            ClansChanged?.Invoke();
+            return true;
+        }
+
+        private static int[] ReadFactions(ref BitReader r)
+        {
+            uint count = r.ReadVar();
+            // More entries than bits can't be true; reading them would only waste memory
+            if (r.Failed || count > r.BitsLeft) { return null; }
+            var factions = new int[count];
+            for (int i = 0; i < factions.Length; i++) { factions[i] = (int)r.ReadVar(); }
+            return factions;
         }
 
         private bool ReadChat(ref BitReader r)

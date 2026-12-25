@@ -20,7 +20,7 @@ namespace Rts.Session
     /// The server's side of a match: who is connected, what each of them may see, and what they are allowed to do.
     /// Knows nothing about Unity or how bytes travel. Single-threaded, like the world it owns.
     /// </summary>
-    public sealed class ServerGame
+    public sealed partial class ServerGame
     {
         public sealed class Settings
         {
@@ -34,6 +34,9 @@ namespace Rts.Session
             public bool AllowLateJoin = true;
             /// <summary>Lets clients watch without playing. They see the whole map, so only for matches of AIs or friends.</summary>
             public bool AllowSpectators;
+            public bool AllowClans = true;
+            /// <summary>0 allows a third of all players, so a clan can't win just by inviting everyone.</summary>
+            public int MaxClanSize;
             /// <summary>Takes over from a player who left. Null leaves their faction idle.</summary>
             public Func<int, IBrain> SubstituteBrain;
         }
@@ -70,7 +73,7 @@ namespace Rts.Session
         private const int MaxMessage = 16 * 1024;
         private const int MaxEffectsPerTick = 160;
         private const uint SaveMagic = 0x53535452; // "RTSS"
-        private const int SaveVersion = 1;
+        private const int SaveVersion = 2;
 
         private readonly Settings settings;
         private readonly Action<int, ArraySegment<byte>, Delivery> send;
@@ -174,6 +177,7 @@ namespace Rts.Session
                 clients.Add(connection, viewer);
                 playersChanged = true;
                 SendWelcome(viewer);
+                SendClans(viewer);
                 return;
             }
 
@@ -220,6 +224,7 @@ namespace Rts.Session
             World.SetController(player.Faction, FactionController.Human);
             playersChanged = true;
             SendWelcome(player.Client);
+            SendClans(player.Client);
             SystemMessage(player.Name + (returning ? " is back" : " joined"));
         }
 
@@ -302,6 +307,7 @@ namespace Rts.Session
                     else { BadMessages++; }
                     break;
                 case ClientMessage.Chat: ReceiveChat(client, ref r); break;
+                case ClientMessage.Clan: ReceiveClan(client, ref r); break;
                 default: BadMessages++; break;
             }
         }
@@ -357,6 +363,7 @@ namespace Rts.Session
             World.Step();
 
             CollectEvents();
+            UpdateClans();
             if (playersChanged) { playersChanged = false; SendPlayers(); }
 
             float dt = 1f / World.TickRate;
@@ -585,6 +592,7 @@ namespace Rts.Session
                     w.Write(p.TokenHash);
                     w.Write(p.Brain != null);
                 }
+                SaveClans(w);
                 byte[] world = World.Save();
                 w.Write(world.Length);
                 w.Write(world);
@@ -611,6 +619,7 @@ namespace Rts.Session
                     {
                         loaded.Add((new Player { Faction = r.ReadInt32(), Name = r.ReadString(), TokenHash = r.ReadString() }, r.ReadBoolean()));
                     }
+                    List<Clan> savedClans = ReadClans(r, out int nextClan);
                     int length = r.ReadInt32();
                     if (length < 0 || length > data.Length) { return false; }
                     if (!World.TryLoad(r.ReadBytes(length), config, out World world, out _)) { return false; }
@@ -625,6 +634,7 @@ namespace Rts.Session
                         if (brains != null) { player.Brain = brains(player.Faction); }
                         world.SetController(player.Faction, player.Brain != null ? FactionController.Ai : FactionController.None);
                     }
+                    result.RestoreClans(savedClans, nextClan);
                     game = result;
                     return true;
                 }
