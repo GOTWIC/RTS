@@ -24,4 +24,4 @@ Open the project with Unity 6000.7.1f1 and press Play in `Assets/Game/Game.unity
 | The finished build tests itself | `Tools/selftest.sh`, and `Tools/nettest.sh` against a real server |
 | Language model for the chat of computer players (1.6 GB, optional) | `Tools/ChatLab/get-model.sh` |
 
-The new game lives in `Assets/Game`. `Assets/Scripts` is the old version, kept for reference.
+The new game lives in `Assets/Game`. `Assets/MyAssets` holds the old version, kept for reference.

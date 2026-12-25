@@ -37,7 +37,7 @@ namespace Rts.Client.Ui
             {
                 new Step { Text = "Select your ships", How = "Drag a box around them.", Done = () => hud.Selection.Units.Count > 1 },
                 new Step { Text = "Send them somewhere", How = "Right-click on the map. Press A first to attack on the way.", Done = HasMovingShip },
-                new Step { Text = "Build a frigate", How = "Click your base, then the frigate at the bottom right.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && b.Info.QueueLength > 0) },
+                new Step { Text = "Build a frigate", How = "Click your base, then the frigate at the bottom right.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && Builds(b, UnitType.Frigate)) },
                 new Step { Text = "Add a turret to your base", How = "Click your base, then a free turret slot.", Done = HasNewTurret },
                 new Step { Text = "Disarm a neutral base", How = "Send several warships. All its turrets have to go.", Done = () => OwnsMore() || AnyBase(b => b.Info.IsVisible && b.Info.Owner != hud.Faction && b.Info.IsConquerable) },
                 new Step { Text = "Capture it", How = "Bring a conqueror, right-click the base and keep enemies away.", Done = OwnsMore }
@@ -98,6 +98,12 @@ namespace Rts.Client.Ui
         private bool AnyBase(Func<BaseView, bool> test)
         {
             foreach (BaseView view in hud.Bases) { if (test(view)) { return true; } }
+            return false;
+        }
+
+        private static bool Builds(BaseView view, UnitType type)
+        {
+            for (int i = 0; i < Mathf.Min(view.Info.QueueLength, BaseView.QueueSlots); i++) { if (view.Queue[i] == type) { return true; } }
             return false;
         }
 

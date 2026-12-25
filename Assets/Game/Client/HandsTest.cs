@@ -126,6 +126,7 @@ namespace Rts.Client
             Check(!app.Hud.IsTyping && FindClass("window--menu") == null, "Esc closes only the chat");
             yield return Tap(Key.L);
             Check(Find("Clans") != null, "L opens the clans");
+            yield return new WaitForSecondsRealtime(0.5f);
             yield return Picture("hands_clans");
             yield return Tap(Key.Escape);
             yield return Tap(Key.F1);

@@ -13,7 +13,7 @@ Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or
 
 - Unit simulation: from one networked GameObject per unit to a standalone server simulation (`Assets/Game/Sim`)
 - Replication: from per-object sync to delta snapshots of what each player can see (`Assets/Game/Protocol`)
-- Mirror is only left for the old game in `Assets/Scripts`. The new game uses its transport library kcp2k directly
+- Mirror is only left for the old game in `Assets/MyAssets/Scripts`. The new game uses its transport library kcp2k directly
 - Rendering: instanced units with one shared shader, new models generated in Blender (`Tools/Blender`)
 - Models from the internet are placeholders. They get replaced over time, not tonight
 - Art direction: realistic and detailed, no low-poly. A new model only replaces an existing one if it looks at least as good next to it

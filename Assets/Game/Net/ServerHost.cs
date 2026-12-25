@@ -270,13 +270,24 @@ namespace Rts.Net
             leaving.Add((connection, uptime.Elapsed.TotalSeconds + GoodbyeSeconds));
         }
 
+        /// <summary>One household for the limits. A single IPv6 connection comes with a whole block of 2^64 addresses.</summary>
+        internal static IPAddress HouseholdOf(IPAddress address)
+        {
+            if (address.IsIPv4MappedToIPv6) { return address.MapToIPv4(); }
+            if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || IPAddress.IsLoopback(address)) { return address; }
+            byte[] bytes = address.GetAddressBytes();
+            Array.Clear(bytes, 8, 8);
+            return new IPAddress(bytes);
+        }
+
         private bool IsWelcome(IPAddress address)
         {
+            address = HouseholdOf(address);
             if (IPAddress.IsLoopback(address)) { return true; }
             double now = uptime.Elapsed.TotalSeconds;
             arrivals.RemoveAll(a => now - a.At > 60);
             int same = 0, recent = 0;
-            foreach (IPAddress other in remotes.Values) { if (address.Equals(other)) { same++; } }
+            foreach (IPAddress other in remotes.Values) { if (address.Equals(HouseholdOf(other))) { same++; } }
             foreach ((IPAddress other, double _) in arrivals) { if (address.Equals(other)) { recent++; } }
             if (recent >= MaxArrivals) { return false; }
             arrivals.Add((address, now));

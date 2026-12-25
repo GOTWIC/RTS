@@ -2,6 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Threading;
 using NUnit.Framework;
 using Rts.Session;
@@ -121,6 +124,45 @@ namespace Rts.Net.Tests
                     }
                 }
             }
+        }
+
+        [Test]
+        public void OneAddressCannotFillTheServer()
+        {
+            // Loopback has no limit, so this goes through the address this computer has in its network
+            IPAddress own = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
+                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a) && !a.ToString().StartsWith("169.254"));
+            if (own == null) { Assert.Ignore("this computer has no network"); }
+            const ushort port = 17897;
+            HostOptions options = Options(port);
+            options.HumanSlots = 24;
+            options.World.MaxFactions = 32;
+            options.World.MapSettings.BaseCount = 40;
+            options.World.MapHalfSize = 1600;
+            using (var host = new ServerHost(options))
+            {
+                ILink[] links = Enumerable.Range(0, 19).Select(i => (ILink)new NetworkLink(own.ToString(), port)).ToArray();
+                int gone = 0;
+                ClientGame[] games = links.Select((link, i) => { link.Disconnected += () => gone++; return Play(link, "P" + i, "token-number-" + i); }).ToArray();
+                Assert.IsTrue(Wait(() => games.Count(g => g.IsReady) == 16 && gone == 3, 12, links), $"{games.Count(g => g.IsReady)} in, {gone} refused");
+                using (ILink here = new NetworkLink("127.0.0.1", port))
+                {
+                    ClientGame game = Play(here, "Host", "token-of-the-host");
+                    Assert.IsTrue(Wait(() => game.IsReady, 5, links.Append(here).ToArray()), "the computer of the server itself always gets in");
+                }
+                foreach (ILink link in links) { link.Dispose(); }
+            }
+        }
+
+        [Test]
+        public void AHouseholdSharesTheLimit()
+        {
+            IPAddress Home(string text) => ServerHost.HouseholdOf(IPAddress.Parse(text));
+            Assert.AreEqual(Home("2001:db8:1:2:aaaa::1"), Home("2001:db8:1:2:bbbb::9"));
+            Assert.AreNotEqual(Home("2001:db8:1:2::1"), Home("2001:db8:1:3::1"));
+            Assert.AreEqual(IPAddress.Parse("203.0.113.7"), Home("::ffff:203.0.113.7"));
+            Assert.AreNotEqual(Home("203.0.113.7"), Home("203.0.113.8"));
         }
 
         [Test]
