@@ -29,6 +29,8 @@ public class UnitSelectionHandler : MonoBehaviour
 
     private void Update()
     {
+        if (Mouse.current == null || Keyboard.current == null) { return; }
+
         if(player == null)
         {
             // The local player does not exist until the server has spawned it

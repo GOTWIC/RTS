@@ -39,6 +39,7 @@ public static class LegacySmoke
     private static void OnLog(string text, string stack, LogType type)
     {
         if (type == LogType.Log || type == LogType.Warning) { return; }
+        if (stack.Contains("UnityEditor.Search")) { return; } // the editor's own indexer
         string line = text.Split('\n')[0] + " @ " + stack.Split('\n').FirstOrDefault(s => s.Contains("Assets/"));
         if (!errors.Contains(line)) { errors.Add(line); }
     }

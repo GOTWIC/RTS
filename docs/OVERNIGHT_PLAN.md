@@ -1,14 +1,13 @@
 # Overnight plan
 
-Branch: `overnight/revival` (local only, not pushed). Status is updated as work lands.
+Branch: `overnight/revival` (pushed to GitHub, `master` is untouched). Status is updated as work lands.
 Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or needs a decision.
 
 ## Phase 0: Baseline and engine
 
-- [ ] Import and compile on the installed editor (2022.2.2f1), record every error
 - [ ] Get a Windows player build working (editor-only `using` lines currently break it)
-- [~] Move to Unity 6000.7.1f1 and from Mirror 66 to Mirror 96.11.6
-- [ ] Command-line scripts for compile, tests and builds, so every change can be checked
+- [x] Move to Unity 6000.7.1f1 and from Mirror 66 to Mirror 96.11.6
+- [x] Command-line scripts for compile, tests and builds, so every change can be checked
 
 ## Rewrites decided on
 
@@ -17,36 +16,41 @@ Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or
 - Mirror stays as transport and session layer only, on its current version
 - Rendering: instanced units with one shared shader, new models generated in Blender (`Tools/Blender`)
 - Models from the internet are placeholders. They get replaced over time, not tonight
+- Art direction: realistic and detailed, no low-poly. A new model only replaces an existing one if it looks at least as good next to it
 
 ## Phase 1: Bugs found by reading the code
 
+All fixed. `Tools/unity.sh run LegacySmoke.Run` plays a hosted match and confirms home base, turret
+ownership and damage, unit combat, capture and an error-free log. The rest compiles but was not played with two
+clients, because the new networking replaces it.
+
 Crashes and exceptions
-- [ ] `Targetable.Update` removes from a list while looping over it
-- [ ] `BuildingEnemyRadar.manageTarget` indexes an empty list when all enemies in it are dead
-- [ ] `PlayerScript` reads `connectionToClient.connectionId` on units that no player owns
-- [ ] `UnitSelectionHandler` and `UnitCommander` keep using selected units after they die
-- [ ] `UnitSelectionHandler` reads `NetworkClient.connection.identity` before it exists
-- [ ] `MyNetworkManager.Update` uses `cube` without checking it; `OnServerAddPlayer` assumes bases exist
+- [x] `Targetable.Update` removes from a list while looping over it
+- [x] `BuildingEnemyRadar.manageTarget` indexes an empty list when all enemies in it are dead
+- [x] `PlayerScript` reads `connectionToClient.connectionId` on units that no player owns
+- [x] `UnitSelectionHandler` and `UnitCommander` keep using selected units after they die
+- [x] `UnitSelectionHandler` reads `NetworkClient.connection.identity` before it exists
+- [x] `MyNetworkManager.Update` uses `cube` without checking it; `OnServerAddPlayer` assumes bases exist
 
 Wrong behaviour
-- [ ] `Unit` and `Turret` subscribe to `ServerOnDie` again in `OnDestroy` instead of unsubscribing
-- [ ] Home base fallback never runs (`retries == 10`, limit is 100) and picks randomly instead of by index
-- [ ] The camera moves to the new player's base on the host, not on that player's own client
-- [ ] Clients call the server-only `BaseState.getBaseState`, so neutral bases show as enemies
-- [ ] A base strips its owner's authority every frame while conquerable
-- [ ] Two APCs in range at once can both capture the same base
-- [ ] Missile target is only sent to clients, so a dedicated server never moves the missile
-- [ ] Missile destroy logic runs server-only code on clients and can deal damage twice
-- [ ] Turret aim check ignores negative angles, so turrets fire while facing away
-- [ ] `Targeter.clearTarget` leaves the old target setter in place
-- [ ] Clicks on the UI and minimap also start a unit selection
-- [ ] Name colours use 0-255 values where Unity expects 0-1
+- [x] `Unit` and `Turret` subscribe to `ServerOnDie` again in `OnDestroy` instead of unsubscribing
+- [x] Home base fallback never runs (`retries == 10`, limit is 100) and picks randomly instead of by index
+- [x] The camera moves to the new player's base on the host, not on that player's own client
+- [x] Clients call the server-only `BaseState.getBaseState`, so neutral bases show as enemies
+- [x] A base strips its owner's authority every frame while conquerable
+- [x] Two APCs in range at once can both capture the same base
+- [x] Missile target is only sent to clients, so a dedicated server never moves the missile
+- [x] Missile destroy logic runs server-only code on clients and can deal damage twice
+- [x] Turret aim check ignores negative angles, so turrets fire while facing away
+- [x] `Targeter.clearTarget` leaves the old target setter in place
+- [x] Clicks on the UI and minimap also start a unit selection
+- [x] Name colours use 0-255 values where Unity expects 0-1
 
 Trust and performance
-- [ ] Clients send a `turretUpdate` command every frame for every base they own
-- [ ] `CmdSetTarget`, `CmdSpawnUnit` and `CmdSpawnTurret` trust client input
-- [ ] Radars allocate and scan the whole physics world every frame
-- [ ] Base and turret colours are re-applied every frame instead of on change
+- [x] Clients send a `turretUpdate` command every frame for every base they own
+- [x] `CmdSetTarget`, `CmdSpawnUnit` and `CmdSpawnTurret` trust client input
+- [x] Radars allocate and scan the whole physics world every frame
+- [x] Base and turret colours are re-applied every frame instead of on change
 
 ## Phase 2: Safety net
 

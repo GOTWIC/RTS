@@ -12,6 +12,8 @@ public class MinimapTeleporter : MonoBehaviour
 
     void Update()
     {
+        if (Mouse.current == null) { return; }
+
         Vector3[] corners = new Vector3[4];
         GetComponent<RawImage>().rectTransform.GetWorldCorners(corners);
         newRect = new Rect(corners[0], corners[2] - corners[0]);

@@ -22,7 +22,7 @@ public class UnitCommander : MonoBehaviour
 
     private void Update()
     {
-        if (!Mouse.current.rightButton.wasPressedThisFrame) { return; }
+        if (Mouse.current == null || !Mouse.current.rightButton.wasPressedThisFrame) { return; }
 
         // Clicks on the interface are not orders
         if (UnitSelectionHandler.isPointerOverUI()) { return; }

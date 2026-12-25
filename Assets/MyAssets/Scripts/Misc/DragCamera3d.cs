@@ -141,6 +141,9 @@ public class DragCamera3d : MonoBehaviour
 
     void LateUpdate()
     {
+        // No mouse, for example on a server
+        if (Mouse.current == null) { return; }
+
         frameid++;
         if (dragEnabled)
         {
