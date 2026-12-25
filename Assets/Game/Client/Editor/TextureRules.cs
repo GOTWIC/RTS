@@ -6,6 +6,9 @@ namespace Rts.Client.Editor
     /// <summary>Import settings from file names, so new textures work without clicking through the inspector.</summary>
     internal sealed class TextureRules : AssetPostprocessor
     {
+        // Raise it when a rule changes, so textures that are already in get it too
+        public override uint GetVersion() => 2;
+
         private void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith("Assets/Game/Art/")) { return; }

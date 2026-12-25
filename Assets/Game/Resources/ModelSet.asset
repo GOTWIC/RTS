@@ -552,7 +552,7 @@ MonoBehaviour:
       Grips: []
       Engines: []
   - Designs:
-    - Name: Station3
+    - Name: Station_T3
       Parts:
       - Name: Body
         Motion: 0
@@ -575,26 +575,17 @@ MonoBehaviour:
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: 70e05293ef6f60d43a466f060abde55f, type: 2}
-        - {fileID: 4300000, guid: 1e7788bdf808b064bbda5de613365b10, type: 2}
-        - {fileID: 4300000, guid: c80db0a0fef6a394ca25f3b0982125f8, type: 2}
-        - {fileID: 4300000, guid: 93ab9aa077c769c439f1f6ace9e75514, type: 2}
+        - {fileID: 4300000, guid: e69b2cfae32faaa4d818153bde4bad3c, type: 2}
+        - {fileID: 4300000, guid: 25536ad3d4c38ac4da8b833eb6a5b62b, type: 2}
+        - {fileID: 4300000, guid: c8990e7862fe1344c98844872e3c0de1, type: 2}
+        - {fileID: 4300000, guid: f6a033f0cef7ada45b357e6678314283, type: 2}
         Materials:
-        - {fileID: 2100000, guid: ac83fa73b91ae76499fe4fc02993c99b, type: 2}
-        - {fileID: 2100000, guid: e5ca8610942f6e4479c61b69e24b4631, type: 2}
-        - {fileID: 2100000, guid: 96ff3bce3cd6bd046977480d7229a6b2, type: 2}
-        - {fileID: 2100000, guid: 74950ac26b7a6f04a8c9a84870670a9c, type: 2}
-        - {fileID: 2100000, guid: cc9237ba973af3d49ac80eaa674a03dc, type: 2}
-        - {fileID: 2100000, guid: 923c2c72f849cb340814bb39425c3832, type: 2}
-        - {fileID: 2100000, guid: 0b3ab0c82aedd814ea0688185dacf299, type: 2}
-        - {fileID: 2100000, guid: 5eda64332ec5b1e44b14c3dd054ca80e, type: 2}
-        - {fileID: 2100000, guid: 4d9559997aec2954f9e51627bdf2aa3a, type: 2}
-      Radius: 45.05067
+        - {fileID: 2100000, guid: eadf1209dcfda36459ab1569f7128f0a, type: 2}
+      Radius: 35.70412
       Muzzles:
       - {x: 0, y: 0, z: 22.5}
       Grips: []
-      Engines:
-      - {x: 0, y: 0, z: -24}
+      Engines: []
   Asteroids:
     Designs:
     - Name: Asteroid0
