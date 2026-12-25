@@ -28,6 +28,22 @@ namespace Rts.Client.Editor
             var drawer = new InstancedDrawer();
             Vector3 stage = Vector3.zero;
 
+            for (int k = 0; k < 5; k++)
+            {
+                using (var planets = new Planets())
+                {
+                    var kind = (Planets.Kind)k;
+                    float radius = kind == Planets.Kind.Mars ? 420 : kind == Planets.Kind.Jupiter ? 620 : kind == Planets.Kind.Ringed ? 400 : 260;
+                    planets.Add(kind, new Vector3((k + 1) * 3000 + 250, -2000, 1500), radius, Quaternion.Euler(20, 40, 15), 0.36f, 60);
+                    planets.Add(k % 2 == 0 ? Planets.Kind.Moon : Planets.Kind.Ice, new Vector3((k + 1) * 3000 - 700, -1800, 1300), 90, Quaternion.identity, 0.36f, 10);
+                    Shot("planet_" + kind, Vector3.zero, 130, 53, () =>
+                    {
+                        planets.Draw(0);
+                        for (int i = 0; i < 6; i++) { Add(set.Unit(i, 1), new Vector3((i - 2.5f) * 26, 0, (i % 2) * 24 - 10), Quaternion.Euler(0, 30, 0), 1, i % 2 == 0 ? new Color(0.1f, 0.45f, 1f) : new Color(1f, 0.25f, 0.1f), new Vector3(0, 1, 0), 0, 0); }
+                    });
+                }
+            }
+
             Shot("fleet_rts", new Vector3(0, 0, 0), 150, 55, () =>
             {
                 for (int type = 0; type < set.Units.Length; type++)

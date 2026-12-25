@@ -1,5 +1,6 @@
 # Art
 Star map: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020.
+Planets: NASA/JPL/Space Science Institute (Jupiter), USGS Astrogeology (Mars), NASA/Goddard CGI Moon Kit (Moon).
 Asteroid and metal surfaces: ambientCG, CC0.
 Studio lighting for baking: Poly Haven, CC0.
 # Typefaces

@@ -31,6 +31,11 @@ namespace Rts.Client.Editor
                 assets.EffectNoise = BakeNoise();
                 AssetDatabase.CreateAsset(assets.EffectNoise, noisePath);
             }
+            Texture2D Planet(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Game/Art/Textures/Planet_{name}.jpg");
+            assets.PlanetJupiter = Planet("Jupiter");
+            assets.PlanetMars = Planet("Mars");
+            assets.PlanetMoon = Planet("Moon");
+            assets.PlanetMoonRelief = Planet("Moon_Normal");
             EditorUtility.SetDirty(assets);
             BuildAudio();
             AssetDatabase.SaveAssets();

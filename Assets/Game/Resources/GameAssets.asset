@@ -17,6 +17,12 @@ MonoBehaviour:
   - {fileID: 4800000, guid: 85194ffdc7a98b04f803f77afd8fac4b, type: 3}
   - {fileID: 4800000, guid: 25b8b0fb06a9fbf4f9c879417ec32522, type: 3}
   - {fileID: 4800000, guid: 22593a39180f862408d207113aab3644, type: 3}
+  - {fileID: 4800000, guid: e9f94df74ed4c8242a86ab582d8be21a, type: 3}
+  - {fileID: 4800000, guid: f39c7b760d98c8b45b85d127105b29af, type: 3}
   - {fileID: 4800000, guid: b3cb30b6435cc4746ae645b462faff50, type: 3}
   - {fileID: 4800000, guid: 4f6b3643fbc29a7439e901ab5500127d, type: 3}
   EffectNoise: {fileID: 11700000, guid: 078d95f786abd47489535e5e79cc73a4, type: 2}
+  PlanetJupiter: {fileID: 2800000, guid: 2fda1dbf0e0c0104ba206620b64c9bd3, type: 3}
+  PlanetMars: {fileID: 2800000, guid: 27a5d5ce627cc9548b25acfc4c5aec2c, type: 3}
+  PlanetMoon: {fileID: 2800000, guid: fe136e4f1ac68324dac8a664f4fa0291, type: 3}
+  PlanetMoonRelief: {fileID: 2800000, guid: 43dfe07d8906d274fa959209add5d096, type: 3}

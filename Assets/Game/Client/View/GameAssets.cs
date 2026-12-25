@@ -8,6 +8,7 @@ namespace Rts.Client
     {
         public Shader[] Shaders = Array.Empty<Shader>();
         public Texture3D EffectNoise;
+        public Texture2D PlanetJupiter, PlanetMars, PlanetMoon, PlanetMoonRelief;
 
         private static GameAssets instance;
 

@@ -23,6 +23,7 @@ namespace Rts.Client
         private ServerHost host;
         private ModelSet models;
         private InstancedDrawer drawer;
+        private Planets planets;
         private BattleEffects effects;
         private FogView fog;
         private PlayerInput input;
@@ -161,6 +162,8 @@ namespace Rts.Client
                 if (!Game.IsSpectating && !HasHome() && waited < 2f) { return; }
                 ready = true;
                 Camera.FocusOn(HomePosition(), true);
+                planets?.Dispose();
+                planets = Planets.ForMap(LookSeed(), Game.MapHalfSize, HomePosition());
                 Started?.Invoke();
             }
             if (pruneTimer <= 0f)
@@ -181,6 +184,14 @@ namespace Rts.Client
         {
             foreach (BaseView view in Game.Bases) { if (view.IsOwnedBy(Game.Faction)) { return true; } }
             return false;
+        }
+
+        // The same planets for everyone in a match, and again after a reconnect
+        private uint LookSeed()
+        {
+            uint seed = 2166136261u;
+            foreach (BaseView view in Game.Bases) { seed = (seed ^ (uint)(int)(view.Info.Position.X * 8f)) * 16777619u; seed = (seed ^ (uint)(int)(view.Info.Position.Z * 8f)) * 16777619u; }
+            return seed;
         }
 
         private Vector3 HomePosition()
@@ -208,6 +219,7 @@ namespace Rts.Client
             float iconFade = Mathf.InverseLerp(230f, 330f, distance);
             DrawBases(dt);
             DrawAsteroids();
+            planets.Draw(time);
             DrawUnits(distance, iconFade);
             effects.Update(dt, drawer, World);
             drawer.Draw(World);
@@ -445,6 +457,7 @@ namespace Rts.Client
         private void OnDestroy()
         {
             fog?.Dispose();
+            planets?.Dispose();
             effects?.Dispose();
             Markers?.Dispose();
             link?.Dispose();

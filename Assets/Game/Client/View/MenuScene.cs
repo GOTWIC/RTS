@@ -20,6 +20,7 @@ namespace Rts.Client
         private readonly Ship[] ships = new Ship[26];
         private InstancedDrawer drawer;
         private Particles particles;
+        private Planets planets;
         private ModelSet models;
         private Camera cam;
         private float time;
@@ -31,6 +32,9 @@ namespace Rts.Client
             models = Resources.Load<ModelSet>("ModelSet");
             drawer = new InstancedDrawer { LodBias = 4f };
             particles = new Particles();
+            planets = new Planets();
+            planets.Add(Planets.Kind.Ringed, new Vector3(-150f, -950f, 3300f), 620f, Quaternion.Euler(-24f, 0f, 16f), 0.7f, 40f);
+            planets.Add(Planets.Kind.Moon, new Vector3(1150f, -230f, 3000f), 95f, Quaternion.Euler(10f, 30f, 0f), 0.6f, 120f);
             cam = SpaceLighting.CreateCamera(transform);
             cam.nearClipPlane = 1f;
             SpaceLighting.Apply(transform);
@@ -54,6 +58,7 @@ namespace Rts.Client
         private void OnDestroy()
         {
             particles.Dispose();
+            planets.Dispose();
         }
 
         private void LateUpdate()
@@ -90,6 +95,7 @@ namespace Rts.Client
                 drawer.Add(rock, place, Quaternion.Euler(hash & 255, time * ((hash >> 20 & 15) - 7f) * 0.25f, 0f), (5f + (hash >> 24 & 31)) / Mathf.Max(0.01f, rock.Radius), Color.black, whole, 0f, 0f);
             }
             drawer.Draw(World);
+            planets.Draw(time);
             particles.UpdateAndDraw(dt, World);
         }
 
