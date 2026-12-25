@@ -156,8 +156,16 @@ namespace Rts.Client
             }
         }
 
+        // Beside the game's exe, and beside Assets in the editor
+        private static string ModelFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Models"));
+
         private void Launch(HostOptions setup, byte[] save, string playerName, bool spectate)
         {
+            if (GameSettings.AiChat > 0)
+            {
+                bool model = GameSettings.AiChat > 1 && Directory.Exists(ModelFolder);
+                setup.Extension = ChatExtension.Create(model ? ModelFolder : null, setup.Session.AllowClans, line => Debug.Log("[chat] " + line));
+            }
             try { host = new ServerHost(setup, save, line => Debug.Log("[server] " + line)); }
             catch (System.Net.Sockets.SocketException)
             {

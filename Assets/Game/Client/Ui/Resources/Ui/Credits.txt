@@ -8,3 +8,5 @@ Saira Semi Condensed, by Omnibus-Type. SIL Open Font License 1.1.
 # Software
 Made with Unity.
 kcp2k networking, by limpo1989 and the Mirror team. MIT License.
+llama.cpp, by the ggml authors. MIT License.
+MiniCPM5 language model, by OpenBMB. Apache License 2.0.

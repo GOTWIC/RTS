@@ -44,7 +44,21 @@ namespace Rts.EditorTools
                 }
             }
 
+            if (summary.result == BuildResult.Succeeded) { CopyModels(Path.Combine(Path.GetDirectoryName(path), "Models")); }
             if (Application.isBatchMode) { EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1); }
+        }
+
+        // The language model for the chat of computer players is optional and lies beside the exe
+        private static void CopyModels(string target)
+        {
+            if (!Directory.Exists("Models")) { return; }
+            foreach (string file in Directory.GetFiles("Models", "*", SearchOption.AllDirectories))
+            {
+                var to = new FileInfo(Path.Combine(target, file.Substring("Models".Length + 1)));
+                if (to.Exists && to.Length == new FileInfo(file).Length) { continue; }
+                to.Directory.Create();
+                File.Copy(file, to.FullName, true);
+            }
         }
     }
 }

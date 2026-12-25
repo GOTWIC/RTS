@@ -19,6 +19,7 @@ internal static class Program
   --humans 0           start bases reserved for people; later ones get a neutral base
   --slots 64           most players at the same time
   --difficulty -1      0 easy to 3 brutal, -1 mixed
+  --chat Models        folder with the language model for the chat of computer players, off for silence
   --mode endless       endless, last or domination
   --bots 0             load test: connect this many scripted players over the network
   --seconds 0          stop after this time (0 runs until Ctrl+C)";
@@ -50,6 +51,8 @@ internal static class Program
                 Match = new MatchRules { Mode = mode == "last" ? MatchMode.LastStanding : mode == "domination" ? MatchMode.Domination : MatchMode.Endless }
             }
         };
+        string chat = Text("chat", "Models");
+        if (chat != "off") { host.Extension = Rts.Client.ChatExtension.Create(Directory.Exists(chat) ? Path.GetFullPath(chat) : null, true, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss} chat: {line}")); }
         byte[] save = host.SavePath != null && File.Exists(host.SavePath) ? File.ReadAllBytes(host.SavePath) : null;
 
         using var done = new ManualResetEventSlim();

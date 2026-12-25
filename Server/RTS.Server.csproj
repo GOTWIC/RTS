@@ -19,6 +19,8 @@
     <Compile Include="../Assets/Game/Session/*.cs" />
     <Compile Include="../Assets/Game/Ai/*.cs" />
     <Compile Include="../Assets/Game/Net/*.cs" />
+    <Compile Include="../Assets/Game/Chatter/*.cs" />
+    <Compile Include="../Assets/Game/Client/ChatExtension.cs" />
     <Compile Include="../Assets/Mirror/Transports/KCP/kcp2k/**/*.cs" />
   </ItemGroup>
 </Project>

@@ -2,8 +2,10 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using Rts.Session;
 using Rts.Sim;
 using UnityEngine;
+using EntityId = Rts.Sim.EntityId;
 
 namespace Rts.Client
 {
@@ -75,6 +77,9 @@ namespace Rts.Client
             app.StartMatch(new MatchOptions { PlayerName = "Tester", Opponents = 3, Bases = 24, Difficulty = 1, Seed = 5 });
             yield return Until(() => app.Match != null && !app.Match.Game.IsSpectating && app.Match.Game.IsReady && Own(app.Match) > 3 && app.Match.Game.Bases.Any(b => b.IsOwnedBy(app.Match.Game.Faction)), 20f, "an own match starts");
             MatchView match = app.Match;
+            var heard = new System.Collections.Generic.List<string>();
+            match.Game.ChatArrived += m => { if (m.From != 0 && m.From != match.Game.Faction) { heard.Add(match.NameOf(m.From) + ": " + m.Text); } };
+            match.Game.SendChat(ChatChannel.All, "hi everyone, who wants to team up?");
             int home = match.Game.Bases.First(b => b.IsOwnedBy(match.Game.Faction)).Info.Index, before = Own(match);
             match.Send(Command.Train(home, UnitType.Scout));
             match.Selection.SelectBase(home);
@@ -93,6 +98,28 @@ namespace Rts.Client
             match.Camera.SetDistance(95f);
             yield return new WaitForSecondsRealtime(3f);
             yield return Picture("repair");
+            BaseView free = match.Game.Bases.Where(b => b.Info.Index != home).OrderBy(b => (b.Info.Position - match.Game.Bases[home].Info.Position).Length).First();
+            Vec2 there = free.Info.Position;
+            // Neutral stations defend themselves
+            app.Host.Post(game => { for (int i = 0; i < 16; i++) { game.World.SpawnUnit(UnitType.Frigate, me, there + new Vec2(-130f + i % 8 * 14f, -120f + i / 8 * 16f)); } });
+            match.Camera.FocusOn(new Vector3(there.X, 0f, there.Z), true);
+            match.Camera.SetDistance(150f);
+            yield return Until(() => free.Info.IsConquerable, 40f, "a neutral station can be disarmed");
+            app.Host.Post(game =>
+            {
+                EntityId taker = game.World.SpawnUnit(UnitType.Conqueror, me, there + new Vec2(-40f, -30f));
+                game.World.Submit(me, Command.Capture(new[] { taker }, 1, free.Info.Index));
+            });
+            yield return Until(() => free.Info.CapturingFaction == me && free.Info.CaptureProgress > 0.4f, 25f, "a base can be captured");
+            yield return Picture("capture");
+            if (GameSettings.AiChat > 0)
+            {
+                yield return Until(() => heard.Count > 0, 25f, "computer players answer in the chat");
+                match.Game.SendChat(ChatChannel.All, "which ship should I build against fighters?");
+                yield return new WaitForSecondsRealtime(12f);
+                yield return Picture("chat");
+                foreach (string line in heard) { report.WriteLine("chat: " + line); }
+            }
             match.Leave();
             yield return Until(() => app.Match == null && app.HasSavedMatch, 10f, "leaving saves the match");
             yield return End();

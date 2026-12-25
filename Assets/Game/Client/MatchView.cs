@@ -345,6 +345,8 @@ namespace Rts.Client
                     sound.Hum(large ? "LoopEngineLarge" : "LoopEngineSmall", unit.Position, speed * (large ? 0.4f : 0.22f), large ? 0.85f + 0.25f * speed : 0.9f + 0.3f * speed);
                 }
 
+                if (unit.Type == (int)UnitType.Conqueror) { DrawCapture(unit, team); }
+
                 bool selected = Selection.Contains(unit.Id), hovered = input.HoveredUnit == unit.Id;
                 float radius = def.Radius * 1.45f;
                 if (selected) { Markers.Selection(unit.Position, radius, 0.16f, unit.Owner == Game.Faction ? new Color(0.65f, 1f, 0.7f, 0.95f) : new Color(1f, 0.6f, 0.5f, 0.95f)); }
@@ -362,6 +364,18 @@ namespace Rts.Client
                     if (selected) { color = Color.Lerp(color, Color.white, 0.55f); }
                     Markers.Icon(unit.Position, pixel * (shape == 1 ? 7f : 8.5f), unit.Yaw - cam.transform.eulerAngles.y, color, shape);
                 }
+            }
+        }
+
+        private void DrawCapture(in UnitView unit, Color team)
+        {
+            float reach = Data.CaptureRadius + 12f;
+            foreach (BaseView view in Game.Bases)
+            {
+                if (!view.Info.IsVisible || view.Info.CapturingFaction != unit.Owner || view.Info.CaptureProgress <= 0f) { continue; }
+                var place = new Vector3(view.Info.Position.X, 0f, view.Info.Position.Z);
+                Vector3 away = place - unit.Position;
+                if (away.x * away.x + away.z * away.z < reach * reach) { effects.Capture(unit, place, view.Info.CaptureProgress, team); return; }
             }
         }
 

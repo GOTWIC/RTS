@@ -37,3 +37,9 @@ Rules used by `Tools/Blender` (`hs.py`, `parts.py`, `pbrmats.py`, `bake.py`, one
 - Text needs strokes of about three texels. Below roughly 0.06 units on a 9-unit ship at 2048 it only becomes noise.
 - A dark spine between lighter shoulders gives more depth from above than one hull grey.
 - Blender's FBX "Apply Transform" option writes wrong rotations on grandchildren. We convert the axes ourselves (`bake.export`) and check the raw file (`fbxraw.py`).
+- Paint under the team mask stays mid-grey (about 0.24 linear). Near white, the team colour washes out in sunlight.
+- Edge wear comes from *Inside* occlusion, so plates thinner than its reach count as one big edge and lose all their paint. Make coloured fins and rings one solid that passes through, at least 0.08 thick.
+- Window size sets the scale. The first station had windows three times the size of those on the ships and looked like a shed; at ship size, in more rows, the same shape reads as large.
+- Far LODs are built from the mesh before hidden faces were removed. Small parts can then be left out without looking into open shells. Decimate in two or three steps, remove what became invisible after each, then turn every face to its open side.
+- Give the smallest part an LOD keeps relative to the length of the model, not in units.
+- Many small deck tiles do not need chamfers in the game mesh; the normal map carries them. This halved the station triangles.

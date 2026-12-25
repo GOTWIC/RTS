@@ -353,7 +353,14 @@ namespace Rts.Client
                     repairs.RemoveAt(repairs.Count - 1);
                     continue;
                 }
-                if (units.TryGet(r.Source.Value, out UnitView source)) { r.From = source.Position; }
+                Vector3[] arms = null;
+                Quaternion turned = Quaternion.identity;
+                if (units.TryGet(r.Source.Value, out UnitView source))
+                {
+                    r.From = source.Position;
+                    turned = Quaternion.Euler(0f, source.Yaw, source.Bank);
+                    arms = models.Unit(source.Type, source.Owner)?.Muzzles;
+                }
                 if (r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView target)) { r.To = target.Position; }
                 Vector3 half = (r.To - r.From) * 0.5f;
                 if (half.sqrMagnitude > 1f)
@@ -365,7 +372,14 @@ namespace Rts.Client
                     Vector3 spot = r.To + new Vector3(Mathf.Sin(phase) * reach * 0.4f, reach * 0.75f, Mathf.Cos(phase * 1.31f) * reach * 0.4f);
                     half = (spot - r.From) * 0.5f;
                     float strength = Mathf.Clamp01((r.Until - time) * 6f);
-                    particles.AddNow(EffectKind.Beam, r.From + half, half, new Vector2(0.6f, half.magnitude), new Color(0.2f, 0.95f, 0.6f, 0.2f * strength), 0f, r.Source.Index * 0.37f % 1f);
+                    int beams = arms != null && arms.Length > 0 ? Mathf.Min(arms.Length, 2) : 1;
+                    for (int n = 0; n < beams; n++)
+                    {
+                        Vector3 start = arms != null && arms.Length > 0 ? r.From + turned * arms[n] : r.From;
+                        Vector3 line = (spot - start) * 0.5f;
+                        particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(0.5f, line.magnitude), new Color(0.2f, 0.95f, 0.6f, (beams > 1 ? 0.13f : 0.2f) * strength), 0f, (r.Source.Index * 0.37f + n * 0.5f) % 1f);
+                        particles.AddNow(EffectKind.Glow, start, Vector3.zero, new Vector2(1.2f, 1f), new Color(0.35f, 1f, 0.7f, 0.6f * strength), 0f, 0f);
+                    }
                     particles.AddNow(EffectKind.Glow, spot, Vector3.zero, new Vector2(3.2f, 1f), new Color(0.35f, 1f, 0.7f, 0.9f * strength), 0f, 0f);
                     r.SparkTimer -= deltaTime;
                     if (r.SparkTimer <= 0f)
@@ -376,6 +390,26 @@ namespace Rts.Client
                     Hum?.Invoke("LoopRepairBeam", spot, 0.8f * strength);
                 }
                 repairs[i] = r;
+            }
+        }
+
+        /// <summary>The conqueror holds on to a station with beams while it takes it. Call every frame.</summary>
+        public void Capture(in UnitView unit, Vector3 station, float progress, Color team)
+        {
+            Vector3[] arms = models.Unit(unit.Type, unit.Owner)?.Muzzles;
+            if (arms == null) { return; }
+            Quaternion turned = Quaternion.Euler(0f, unit.Yaw, unit.Bank);
+            Color color = Color.Lerp(team, Color.white, 0.2f).linear;
+            for (int n = 0; n < arms.Length && n < 2; n++)
+            {
+                Vector3 start = unit.Position + turned * arms[n];
+                float phase = time * 1.1f + n * 3.1f;
+                Vector3 goal = station + new Vector3(Mathf.Sin(phase) * 9f, 9f + Mathf.Sin(phase * 1.7f) * 3f, Mathf.Cos(phase * 0.8f) * 9f);
+                Vector3 line = (goal - start) * 0.5f;
+                color.a = 0.35f + 0.5f * progress;
+                particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(1.1f, line.magnitude), color, 0f, n * 0.5f);
+                particles.AddNow(EffectKind.Glow, goal, Vector3.zero, new Vector2(5f, 1f), color, 0f, 0f);
+                if (Random.value < Time.deltaTime * 9f) { Sparks(goal, (-line).normalized, 2, 18f, new Color(color.r, color.g, color.b, 1f)); }
             }
         }
 

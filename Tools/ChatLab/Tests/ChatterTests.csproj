@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>RTS.Chatter.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <Optimize>true</Optimize>
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <ChatterDir Condition="'$(ChatterDir)' == ''">../../../Assets/Game/Chatter</ChatterDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ChatterDir)/**/*.cs" />
+    <Compile Include="../../../Assets/Game/Protocol/*.cs" />
+    <Compile Include="../../../Assets/Game/Session/*.cs" />
+    <Compile Include="../../../Assets/Game/Sim/*.cs" />
+    <Compile Include="../../../Assets/Game/Ai/*.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

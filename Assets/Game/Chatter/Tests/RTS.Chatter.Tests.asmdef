@@ -1,0 +1,10 @@
+{
+    "name": "RTS.Chatter.Tests",
+    "rootNamespace": "Rts.Chatter.Tests",
+    "references": ["RTS.Chatter", "RTS.Ai", "RTS.Session", "RTS.Sim", "RTS.Protocol", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

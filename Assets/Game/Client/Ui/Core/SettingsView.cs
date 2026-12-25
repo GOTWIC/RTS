@@ -37,7 +37,10 @@ namespace Rts.Client.Ui
             Row(control, "Move camera at screen edge", new UiSwitch(GameSettings.EdgeScroll, v => GameSettings.EdgeScroll = v));
             Row(control, "Always show health bars", new UiSwitch(GameSettings.ShowHealthBars, v => GameSettings.ShowHealthBars = v));
 
-            this.With(Ui.Box("settings__column").With(sound, control), Ui.Box("settings__column settings__column--last").With(picture));
+            VisualElement chat = Group("Chat");
+            Row(chat, "Computer players", new UiChoice(new[] { "Silent", "Short lines", "Free talk" }, GameSettings.AiChat, i => GameSettings.AiChat = i).AddClasses("choice--tight"));
+
+            this.With(Ui.Box("settings__column").With(sound, control), Ui.Box("settings__column settings__column--last").With(picture, chat));
         }
 
         private static VisualElement Group(string title) => Ui.Box("settings__group").With(Ui.Text(title, "heading"));

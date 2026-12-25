@@ -7,6 +7,7 @@
         "RTS.Session",
         "RTS.Net",
         "RTS.Ai",
+        "RTS.Chatter",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"

@@ -13,7 +13,7 @@ Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or
 
 - Unit simulation: from one networked GameObject per unit to a standalone server simulation (`Assets/Game/Sim`)
 - Replication: from per-object sync to delta snapshots of what each player can see (`Assets/Game/Protocol`)
-- Mirror stays as transport and session layer only, on its current version
+- Mirror is only left for the old game in `Assets/Scripts`. The new game uses its transport library kcp2k directly
 - Rendering: instanced units with one shared shader, new models generated in Blender (`Tools/Blender`)
 - Models from the internet are placeholders. They get replaced over time, not tonight
 - Art direction: realistic and detailed, no low-poly. A new model only replaces an existing one if it looks at least as good next to it
@@ -54,9 +54,9 @@ Trust and performance
 
 ## Phase 2: Safety net
 
-- [x] Tests for the simulation (120), networking, sessions, AI and clans (31): `dotnet test` in `Tools/SimTests` and `Tools/SessionTests`
+- [x] Tests for the simulation (122), networking, sessions, AI and clans (32): `dotnet test` in `Tools/SimTests` and `Tools/SessionTests`
 - [x] The real game plays itself in the editor and takes pictures: `Tools/unity.sh run Rts.Client.Editor.PlayTest.Run`
-- [ ] Automated smoke test of the built player
+- [x] The finished build tests itself: `Tools/selftest.sh` (menu, battles, 2,000 ships, own match, capture, chat) and `Tools/nettest.sh` (server goes down and comes back)
 
 ## Phase 3: Core RTS loop
 
@@ -80,9 +80,9 @@ Trust and performance
 
 ## Phase 5: Feel and interface
 
-- [~] HUD: resources, selection panel, production queue, alerts, player list
-- [~] Main menu: solo, host, join, watch, continue, settings
-- [~] Minimap
+- [x] HUD: resources, selection panel, production queue, alerts, player list
+- [x] Main menu: solo, host, join, watch, continue, settings
+- [x] Minimap
 - [x] Fog of war
 - [x] Keyboard camera movement, smooth zoom
 - [x] Fire, smoke, beams, trails, wrecks, battle damage on hulls
@@ -93,12 +93,12 @@ Trust and performance
 - [x] Dedicated server with command-line options (`Server/`)
 - [x] Clients only receive what they can see
 - [x] Save and load, autosave, continue
-- [x] Reconnecting players get their bases back
+- [x] The game reconnects by itself, and players get their bases back
 - [x] Load test: 60 network players and 12 AIs, 2 to 2.5 ms per tick
 - [~] More and better ships (`Tools/Blender`)
 
 ## Phase 7: Social (last priority)
 
-- [~] Chat window: all, clan, private
+- [x] Chat window: all, clan, private
 - [~] AI players that chat like people: small local language model, with prewritten lines as fallback
-- [~] Clans: rules, saving and AI answers are done, the window is in progress
+- [x] Clans: create, join, invite, lead; AI players answer

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Optimize>true</Optimize>
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <!-- Another folder with the library, to try changes before Unity sees them -->
+    <ChatterDir Condition="'$(ChatterDir)' == ''">../../Assets/Game/Chatter</ChatterDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(ChatterDir)/*.cs" />
+    <Compile Include="../../Assets/Game/Protocol/*.cs" />
+    <Compile Include="../../Assets/Game/Session/*.cs" />
+    <Compile Include="../../Assets/Game/Sim/*.cs" />
+    <Compile Include="../../Assets/Game/Ai/*.cs" />
+  </ItemGroup>
+</Project>

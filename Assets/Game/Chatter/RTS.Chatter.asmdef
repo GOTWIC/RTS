@@ -1,0 +1,7 @@
+{
+    "name": "RTS.Chatter",
+    "rootNamespace": "Rts.Chatter",
+    "references": ["RTS.Sim", "RTS.Protocol", "RTS.Session", "RTS.Ai"],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}
