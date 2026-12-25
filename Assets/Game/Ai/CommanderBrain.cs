@@ -69,6 +69,10 @@ namespace Rts.Ai
         private Vec2 home;
         private int maxAttacks = 1;
         private bool rich;
+        // Income the AI is not good enough to use. It piles up in the storage.
+        private float wastedMetal, wastedEnergy;
+        private int spentAt;
+        private int lastAttack;
 
         public string Name => style.Name;
         public Personality Style => style;
@@ -325,12 +329,12 @@ namespace Rts.Ai
             int attacks = 0;
             foreach (Front other in fronts) { if (other.Attacking) { attacks++; } }
             bool ready = choice >= 0 && fighters >= 3 && conqueror && attacks < maxAttacks &&
-                         (risk * (skill.Caution - 0.25f * style.Aggression) < 1f || rich && risk < 1.1f);
+                         (risk * (skill.Caution - 0.25f * style.Aggression) < 1f || rich && risk < 1.1f + Impatience());
             if (ready)
             {
                 front.Target = choice;
                 front.Attacking = true;
-                front.StartedAt = world.Tick;
+                front.StartedAt = lastAttack = world.Tick;
                 Advance(front, PositionOf(choice));
                 return;
             }
@@ -338,12 +342,26 @@ namespace Rts.Ai
             Send(front, Command.AttackMove, RallyPoint(choice >= 0 ? PositionOf(choice) : center), 140f, true);
         }
 
+        /// <summary>A full army that waits for a safe target may wait forever, so the accepted risk grows with time.</summary>
+        private float Impatience()
+        {
+            float minutes = (world.Tick - lastAttack) / (60f * world.TickRate) - 1.5f;
+            return MathF.Max(0f, minutes) * (0.4f + 0.4f * style.Aggression);
+        }
+
         private bool StillWorthIt(Front front)
         {
             if (front.Target < 0) { return false; }
             world.TryGetBase(faction, front.Target, out BaseInfo info);
             if (info.Owner != 0 && world.AreAllied(faction, info.Owner)) { return false; }
-            if (world.Tick - front.StartedAt > 240 * world.TickRate) { return false; }
+            if (world.Tick - front.StartedAt > 240 * world.TickRate)
+            {
+                // Something is in the way that this AI doesn't understand: try another base first
+                known.TryGetValue(front.Target, out Known k);
+                k.FailedAt = world.Tick;
+                known[front.Target] = k;
+                return false;
+            }
             foreach (Unit unit in units)
             {
                 if (unit.Type != UnitType.Conqueror && front.Units.Contains(unit.Id)) { return true; }
@@ -434,7 +452,8 @@ namespace Rts.Ai
             spread = fighters > 0 ? spread / fighters : 0f;
             float distance = Vec2.Distance(center, target);
             Vec2 staging = target + (center - target).NormalizedOr(new Vec2(0, 1)) * 330f;
-            if (distance > 420f && spread > 60f || distance > 380f) { Send(front, Command.AttackMove, staging, 90f, false); return; }
+            bool waited = world.Tick - front.StartedAt > 120 * world.TickRate;
+            if (distance > 420f && spread > 60f && !waited || distance > (waited ? 480f : 380f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
 
             if (skill.FocusesFire && info.IsVisible && !open && distance < 330f && EnemyValue(center, 200f, true) < 60f)
             {
@@ -632,8 +651,11 @@ namespace Rts.Ai
 
         private void Spend(ref FactionInfo info)
         {
-            if (random.NextFloat() > skill.Efficiency || ownBases.Count == 0) { return; }
-            float metal = info.Metal, energy = info.Energy;
+            if (ownBases.Count == 0) { return; }
+            float seconds = (world.Tick - spentAt) / (float)world.TickRate;
+            spentAt = world.Tick;
+            float metal = Usable(info.Metal, info.MetalStorage, info.MetalPerSecond * seconds, ref wastedMetal);
+            float energy = Usable(info.Energy, info.EnergyStorage, info.EnergyPerSecond * seconds, ref wastedEnergy);
 
             // One conqueror per front, plus a spare once the empire grows
             int conquerors = info.ConquerorCount;
@@ -659,7 +681,8 @@ namespace Rts.Ai
             foreach (int b in ByFront())
             {
                 int length = world.GetProductionQueue(faction, b, queue);
-                if (length >= 2) { continue; }
+                // More money than one ship at a time can use
+                if (length >= (metal > 1500f ? 4 : 2)) { continue; }
                 if (population >= info.PopulationCap) { break; }
                 UnitType type;
                 if (conquerors + queuedConquerors < Math.Min(maxAttacks + 1, 1 + ownBases.Count / 5) && fighting >= 4) { type = UnitType.Conqueror; }
@@ -684,6 +707,14 @@ namespace Rts.Ai
                 total++;
                 if (type == UnitType.Conqueror) { queuedConquerors++; }
             }
+        }
+
+        /// <summary>What the AI manages to spend of what it has. With a full storage, the rest is really lost.</summary>
+        private float Usable(float stock, float storage, float earned, ref float wasted)
+        {
+            wasted += stock >= storage * 0.99f ? -earned * skill.Efficiency : earned * (1f - skill.Efficiency);
+            wasted = Math.Clamp(wasted, 0f, stock);
+            return stock - wasted;
         }
 
         private UnitType ChooseUnit(float[] counts, float total, bool useEnergy)

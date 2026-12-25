@@ -250,7 +250,7 @@ namespace Rts.Sim.Tests
             world.SetUnitHp(far, 100f);
             world.Run(5f);
             float healed = world.Unit(hurt).Hp - 100f;
-            Assert.AreEqual(world.Data.Units[(int)UnitType.Support].RepairPerSecond * 5f, healed, 8f);
+            Assert.AreEqual(world.Data.Units[(int)UnitType.Support].RepairPerSecond * 5f, healed, 10f);
             Assert.AreEqual(100f, world.Unit(far).Hp);
             world.Run(30f);
             Assert.AreEqual(world.Unit(hurt).MaxHp, world.Unit(hurt).Hp);

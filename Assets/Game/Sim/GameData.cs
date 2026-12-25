@@ -164,12 +164,12 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Frigate", Cost = new Cost(140, 30), BuildTime = 14f, MaxHp = 360f,
+                        Name = "Frigate", Cost = new Cost(140, 20), BuildTime = 14f, MaxHp = 400f,
                         Armour = ArmourClass.Heavy, Speed = 34f, Acceleration = 25f, TurnRateDegrees = 100f,
                         Radius = 6f, Vision = 200f, AcquireRange = 140f, Population = 2, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Flak, Damage = 20f, Range = 85f,
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Flak, Damage = 24f, Range = 90f,
                             Cooldown = 0.8f, ProjectileSpeed = 180f
                         }
                     },
@@ -195,9 +195,9 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Support", Cost = new Cost(110, 70), BuildTime = 15f, MaxHp = 200f,
+                        Name = "Support", Cost = new Cost(90, 35), BuildTime = 13f, MaxHp = 220f,
                         Armour = ArmourClass.Medium, Speed = 38f, Acceleration = 35f, TurnRateDegrees = 160f,
-                        Radius = 5f, Vision = 200f, AcquireRange = 150f, RepairPerSecond = 14f, RepairRange = 70f,
+                        Radius = 5f, Vision = 200f, AcquireRange = 150f, RepairPerSecond = 26f, RepairRange = 90f,
                         Population = 2, TargetPriority = 1.3f, FormationRank = 2
                     }
                 },
@@ -235,21 +235,21 @@ namespace Rts.Sim
                 {
                     new BaseTierDef
                     {
-                        MetalPerSecond = 9f, EnergyPerSecond = 3.5f, MetalStorage = 1000, EnergyStorage = 500,
+                        MetalPerSecond = 9f, EnergyPerSecond = 2.9f, MetalStorage = 1000, EnergyStorage = 500,
                         Population = 25, BuildSpeed = 1f, Vision = 300f, UpgradeCost = new Cost(400, 200),
                         UpgradeTime = 40f,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 15f, EnergyPerSecond = 6.5f, MetalStorage = 2000, EnergyStorage = 1000,
+                        MetalPerSecond = 15f, EnergyPerSecond = 5.2f, MetalStorage = 2000, EnergyStorage = 1000,
                         Population = 40, BuildSpeed = 1.25f, Vision = 340f, UpgradeCost = new Cost(900, 500),
                         UpgradeTime = 70f,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak, TurretType.Missile }
                     },
                     new BaseTierDef
                     {
-                        MetalPerSecond = 24f, EnergyPerSecond = 11f, MetalStorage = 3500, EnergyStorage = 1800,
+                        MetalPerSecond = 24f, EnergyPerSecond = 9f, MetalStorage = 3500, EnergyStorage = 1800,
                         Population = 60, BuildSpeed = 1.5f, Vision = 380f,
                         NeutralGarrison = new[]
                         {

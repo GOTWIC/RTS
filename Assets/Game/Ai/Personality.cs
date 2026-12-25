@@ -24,9 +24,9 @@ namespace Rts.Ai
         {
             switch (difficulty)
             {
-                case Difficulty.Easy: return new Skill { ReactionTime = 4f, Efficiency = 0.5f, Caution = 2.2f, MaxFronts = 1, Knowledge = 0.1f };
-                case Difficulty.Normal: return new Skill { ReactionTime = 2f, Efficiency = 0.8f, Caution = 1.6f, MaxFronts = 1, Retreats = true, Knowledge = 0.4f };
-                case Difficulty.Hard: return new Skill { ReactionTime = 1f, Efficiency = 1f, Caution = 1.35f, MaxFronts = 2, Retreats = true, FocusesFire = true, CountersEnemyMix = true, Knowledge = 0.75f };
+                case Difficulty.Easy: return new Skill { ReactionTime = 4f, Efficiency = 0.45f, Caution = 2.2f, MaxFronts = 1, Knowledge = 0.1f };
+                case Difficulty.Normal: return new Skill { ReactionTime = 2f, Efficiency = 0.65f, Caution = 1.6f, MaxFronts = 1, Retreats = true, Knowledge = 0.4f };
+                case Difficulty.Hard: return new Skill { ReactionTime = 1f, Efficiency = 0.85f, Caution = 1.35f, MaxFronts = 2, Retreats = true, FocusesFire = true, CountersEnemyMix = true, Knowledge = 0.75f };
                 default: return new Skill { ReactionTime = 0.5f, Efficiency = 1f, Caution = 1.2f, MaxFronts = 3, Retreats = true, FocusesFire = true, CountersEnemyMix = true, Knowledge = 1f };
             }
         }
