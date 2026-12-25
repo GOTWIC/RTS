@@ -30,6 +30,7 @@ namespace Rts.Session
             /// <summary>Ticks between checks for changed bases.</summary>
             public int BaseInterval = 4;
             public int EconomyInterval = 5;
+            /// <summary>Players and spectators at the same time.</summary>
             public int MaxConnections = 200;
             /// <summary>Lets players join a running world that has no free human slot, if a neutral base is left.</summary>
             public bool AllowLateJoin = true;
@@ -80,6 +81,8 @@ namespace Rts.Session
         private const float ChatPerSecond = 0.7f, ChatBurst = 5f;
         private const int MaxMessage = 16 * 1024;
         private const int MaxEffectsPerTick = 160;
+        /// <summary>Lines beyond the limit that may say hello: a player who lost theirs can come back to a full server.</summary>
+        private const int DoorSpace = 8;
         private const uint SaveMagic = 0x53535452; // "RTSS"
         private const int SaveVersion = 3;
         // Who played less than the first and has been away longer than the second was only passing through
@@ -147,7 +150,7 @@ namespace Rts.Session
         /// <param name="welcome">False turns the connection away because the host has too many of its kind.</param>
         public void OnConnected(int connection, bool welcome = true)
         {
-            if (!welcome || clients.Count + waiting.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }
+            if (!welcome || clients.Count + waiting.Count >= settings.MaxConnections + DoorSpace) { Refuse(connection, RefuseReason.ServerFull); return; }
             waiting[connection] = 0f;
         }
 
@@ -216,6 +219,7 @@ namespace Rts.Session
             if (spectate)
             {
                 if (!settings.AllowSpectators) { Refuse(connection, RefuseReason.NoSpectators); return; }
+                if (clients.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }
                 waiting.Remove(connection);
                 var viewer = new Client { Connection = connection, Player = new Player { Name = name }, BaseHashes = new ulong[World.BaseCount] };
                 clients.Add(connection, viewer);
@@ -233,6 +237,7 @@ namespace Rts.Session
             }
             // The same person from a second window or after a dropped line: the new connection wins
             if (known != null) { Dismiss(known, RefuseReason.Replaced); }
+            if (clients.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }
 
             Player player = known;
             // In an endless world, a defeated player may start over

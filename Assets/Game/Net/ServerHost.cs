@@ -54,6 +54,9 @@ namespace Rts.Net
 
         /// <summary>A family or a dormitory behind one address is fine, one computer that fills the server is not.</summary>
         private const int MaxPerAddress = 16;
+        /// <summary>New connections of one address per minute. Visitors who leave at once lose their place after two
+        /// minutes, so one computer can't keep a world full by coming and going.</summary>
+        private const int MaxArrivals = 20;
         /// <summary>Between the goodbye and the end of a connection. Without it the client never learns the reason.</summary>
         private const double GoodbyeSeconds = 0.7;
         private const int LocalIds = 1 << 30; // KCP ids are hashes; collisions are checked on connect
@@ -67,6 +70,7 @@ namespace Rts.Net
         private readonly Dictionary<int, LocalLink> locals = new Dictionary<int, LocalLink>();
         private readonly Dictionary<int, IPAddress> remotes = new Dictionary<int, IPAddress>();
         private readonly List<(int Connection, double At)> leaving = new List<(int, double)>();
+        private readonly List<(IPAddress Address, double At)> arrivals = new List<(IPAddress, double)>();
         private readonly Stopwatch uptime = Stopwatch.StartNew();
         private double refreshed;
         private readonly ServerGame game;
@@ -110,7 +114,13 @@ namespace Rts.Net
             {
                 KcpLog.Quiet();
                 network = new GuardedServer(
-                    (id, from) => { bool welcome = IsWelcome(from.Address); remotes[id] = from.Address; game.OnConnected(id, welcome); },
+                    (id, from) =>
+                    {
+                        IPAddress address = from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address;
+                        bool welcome = IsWelcome(address);
+                        remotes[id] = address;
+                        game.OnConnected(id, welcome);
+                    },
                     (id, data, _) => game.Receive(id, data),
                     id => { if (remotes.Remove(id)) { game.OnDisconnected(id); } },
                     (id, code, reason) => this.log($"connection {id}: {code} {reason}"),
@@ -262,10 +272,14 @@ namespace Rts.Net
 
         private bool IsWelcome(IPAddress address)
         {
-            if (address.IsIPv4MappedToIPv6) { address = address.MapToIPv4(); }
             if (IPAddress.IsLoopback(address)) { return true; }
-            int same = 0;
-            foreach (IPAddress other in remotes.Values) { if (address.Equals(other.IsIPv4MappedToIPv6 ? other.MapToIPv4() : other)) { same++; } }
+            double now = uptime.Elapsed.TotalSeconds;
+            arrivals.RemoveAll(a => now - a.At > 60);
+            int same = 0, recent = 0;
+            foreach (IPAddress other in remotes.Values) { if (address.Equals(other)) { same++; } }
+            foreach ((IPAddress other, double _) in arrivals) { if (address.Equals(other)) { recent++; } }
+            if (recent >= MaxArrivals) { return false; }
+            arrivals.Add((address, now));
             return same < MaxPerAddress;
         }
 

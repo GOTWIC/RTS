@@ -280,12 +280,25 @@ namespace Rts.Session.Tests
         public void SilentConnectionsAreClosed()
         {
             var net = new Loopback(new ServerGame.Settings { MaxConnections = 2 });
-            net.Server.OnConnected(50);
-            net.Server.OnConnected(51);
+            int[] silent = Enumerable.Range(50, 10).ToArray();
+            foreach (int line in silent) { net.Server.OnConnected(line); }
             Assert.AreEqual(RefuseReason.ServerFull, net.Join("Ann", "token-ann-1", out _).Refused);
             for (int i = 0; i < 11; i++) { net.Server.Refresh(1f); }
-            CollectionAssert.IsSubsetOf(new[] { 50, 51 }, net.Disconnected);
+            CollectionAssert.IsSubsetOf(silent, net.Disconnected);
             Assert.AreEqual(RefuseReason.None, net.Join("Ann", "token-ann-1", out _).Refused);
+        }
+
+        [Test]
+        public void AFullServerStillLetsItsPlayersBackIn()
+        {
+            var net = new Loopback(new ServerGame.Settings { MaxConnections = 2 }, Loopback.Config(3));
+            net.Join("Ann", "token-ann-1", out _);
+            net.Join("Bob", "token-bob-1", out _);
+            net.Run(3);
+            Assert.AreEqual(RefuseReason.ServerFull, net.Join("Cid", "token-cid-1", out _).Refused);
+            // Her old line is dead, but the server has not noticed yet
+            Assert.IsTrue(net.Join("Ann", "token-ann-1", out _).IsReady);
+            Assert.AreEqual(2, net.Server.ConnectedPlayers);
         }
 
         [Test]
