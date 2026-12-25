@@ -1,0 +1,467 @@
+{
+  "sfx": [
+    {
+      "name": "LaserLight",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.4,
+      "use": "light laser of small ships",
+      "files": [
+        "Sfx_LaserLight_01",
+        "Sfx_LaserLight_02",
+        "Sfx_LaserLight_03",
+        "Sfx_LaserLight_04"
+      ]
+    },
+    {
+      "name": "FighterGun",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.34,
+      "use": "twin gun of fighters, one file holds both barrels",
+      "files": [
+        "Sfx_FighterGun_01",
+        "Sfx_FighterGun_02",
+        "Sfx_FighterGun_03",
+        "Sfx_FighterGun_04"
+      ]
+    },
+    {
+      "name": "FrigateCannon",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.55,
+      "use": "main cannon of frigates",
+      "files": [
+        "Sfx_FrigateCannon_01",
+        "Sfx_FrigateCannon_02",
+        "Sfx_FrigateCannon_03",
+        "Sfx_FrigateCannon_04"
+      ]
+    },
+    {
+      "name": "ArtilleryLaunch",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.75,
+      "use": "artillery ship firing: heavy report, recoil, rolling echo",
+      "files": [
+        "Sfx_ArtilleryLaunch_01",
+        "Sfx_ArtilleryLaunch_02",
+        "Sfx_ArtilleryLaunch_03"
+      ]
+    },
+    {
+      "name": "MissileLaunch",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.5,
+      "use": "missile leaving its tube and flying off",
+      "files": [
+        "Sfx_MissileLaunch_01",
+        "Sfx_MissileLaunch_02",
+        "Sfx_MissileLaunch_03",
+        "Sfx_MissileLaunch_04"
+      ]
+    },
+    {
+      "name": "FlakBurst",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.42,
+      "use": "flak shell bursting: sharp crack and shrapnel",
+      "files": [
+        "Sfx_FlakBurst_01",
+        "Sfx_FlakBurst_02",
+        "Sfx_FlakBurst_03",
+        "Sfx_FlakBurst_04"
+      ]
+    },
+    {
+      "name": "TurretLaser",
+      "category": "Weapon",
+      "loop": false,
+      "volume": 0.48,
+      "use": "beam bolt of base turrets, lower and longer than the ship laser",
+      "files": [
+        "Sfx_TurretLaser_01",
+        "Sfx_TurretLaser_02",
+        "Sfx_TurretLaser_03",
+        "Sfx_TurretLaser_04"
+      ]
+    },
+    {
+      "name": "HitHull",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.3,
+      "use": "small shot hitting armour",
+      "files": [
+        "Sfx_HitHull_01",
+        "Sfx_HitHull_02",
+        "Sfx_HitHull_03",
+        "Sfx_HitHull_04"
+      ]
+    },
+    {
+      "name": "ShellExplosion",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.6,
+      "use": "artillery shell or missile exploding",
+      "files": [
+        "Sfx_ShellExplosion_01",
+        "Sfx_ShellExplosion_02",
+        "Sfx_ShellExplosion_03",
+        "Sfx_ShellExplosion_04"
+      ]
+    },
+    {
+      "name": "ShipDeathSmall",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.65,
+      "use": "fighter or other small ship destroyed",
+      "files": [
+        "Sfx_ShipDeathSmall_01",
+        "Sfx_ShipDeathSmall_02",
+        "Sfx_ShipDeathSmall_03",
+        "Sfx_ShipDeathSmall_04"
+      ]
+    },
+    {
+      "name": "ShipDeathLarge",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.9,
+      "use": "capital ship destroyed: chain of blasts, then the reactor",
+      "files": [
+        "Sfx_ShipDeathLarge_01",
+        "Sfx_ShipDeathLarge_02",
+        "Sfx_ShipDeathLarge_03"
+      ]
+    },
+    {
+      "name": "TurretDestroyed",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.7,
+      "use": "base turret destroyed: blast, clang, falling pieces",
+      "files": [
+        "Sfx_TurretDestroyed_01",
+        "Sfx_TurretDestroyed_02",
+        "Sfx_TurretDestroyed_03"
+      ]
+    },
+    {
+      "name": "BaseFalling",
+      "category": "Impact",
+      "loop": false,
+      "volume": 1.0,
+      "use": "whole base destroyed: collapse, final detonation, debris",
+      "files": [
+        "Sfx_BaseFalling_01",
+        "Sfx_BaseFalling_02"
+      ]
+    },
+    {
+      "name": "UiHover",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.18,
+      "use": "pointer enters a button",
+      "files": [
+        "Sfx_UiHover_01",
+        "Sfx_UiHover_02",
+        "Sfx_UiHover_03"
+      ]
+    },
+    {
+      "name": "UiClick",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.4,
+      "use": "button pressed",
+      "files": [
+        "Sfx_UiClick_01",
+        "Sfx_UiClick_02",
+        "Sfx_UiClick_03"
+      ]
+    },
+    {
+      "name": "UiError",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.5,
+      "use": "order rejected, not enough resources, invalid placement",
+      "files": [
+        "Sfx_UiError_01",
+        "Sfx_UiError_02",
+        "Sfx_UiError_03"
+      ]
+    },
+    {
+      "name": "UnitSelect",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.42,
+      "use": "one unit selected",
+      "files": [
+        "Sfx_UnitSelect_01",
+        "Sfx_UnitSelect_02",
+        "Sfx_UnitSelect_03",
+        "Sfx_UnitSelect_04"
+      ]
+    },
+    {
+      "name": "GroupSelect",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.46,
+      "use": "several units selected",
+      "files": [
+        "Sfx_GroupSelect_01",
+        "Sfx_GroupSelect_02",
+        "Sfx_GroupSelect_03"
+      ]
+    },
+    {
+      "name": "OrderMove",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.42,
+      "use": "move order confirmed",
+      "files": [
+        "Sfx_OrderMove_01",
+        "Sfx_OrderMove_02",
+        "Sfx_OrderMove_03",
+        "Sfx_OrderMove_04"
+      ]
+    },
+    {
+      "name": "OrderAttack",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.5,
+      "use": "attack order confirmed",
+      "files": [
+        "Sfx_OrderAttack_01",
+        "Sfx_OrderAttack_02",
+        "Sfx_OrderAttack_03",
+        "Sfx_OrderAttack_04"
+      ]
+    },
+    {
+      "name": "ChatMessage",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.35,
+      "use": "chat line arrives while the chat is open",
+      "files": [
+        "Sfx_ChatMessage_01",
+        "Sfx_ChatMessage_02",
+        "Sfx_ChatMessage_03"
+      ]
+    },
+    {
+      "name": "ChatNotify",
+      "category": "UI",
+      "loop": false,
+      "volume": 0.6,
+      "use": "private or clan message, or a line while the chat is closed",
+      "files": [
+        "Sfx_ChatNotify"
+      ]
+    },
+    {
+      "name": "AlertBaseAttack",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.9,
+      "use": "own base under attack: three pulses of a tritone klaxon",
+      "files": [
+        "Sfx_AlertBaseAttack"
+      ]
+    },
+    {
+      "name": "AlertUnitReady",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.55,
+      "use": "a unit left the shipyard: quick bright rise",
+      "files": [
+        "Sfx_AlertUnitReady"
+      ]
+    },
+    {
+      "name": "AlertConstruction",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.65,
+      "use": "building finished: docking clunk, then a warm chord",
+      "files": [
+        "Sfx_AlertConstruction"
+      ]
+    },
+    {
+      "name": "AlertBaseCaptured",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.85,
+      "use": "a base was captured: rising major fanfare",
+      "files": [
+        "Sfx_AlertBaseCaptured"
+      ]
+    },
+    {
+      "name": "AlertBaseLost",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.9,
+      "use": "own base lost: falling minor line that sinks at the end",
+      "files": [
+        "Sfx_AlertBaseLost"
+      ]
+    },
+    {
+      "name": "AlertLowResources",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.6,
+      "use": "resources running out: two dull hollow knocks, repeated",
+      "files": [
+        "Sfx_AlertLowResources"
+      ]
+    },
+    {
+      "name": "AlertMatchStart",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.9,
+      "use": "match begins: drum hit, swell, open horn fifth",
+      "files": [
+        "Sfx_AlertMatchStart"
+      ]
+    },
+    {
+      "name": "AlertVictory",
+      "category": "Alert",
+      "loop": false,
+      "volume": 1.0,
+      "use": "match won: fanfare from B flat over C to D major",
+      "files": [
+        "Sfx_AlertVictory"
+      ]
+    },
+    {
+      "name": "AlertDefeat",
+      "category": "Alert",
+      "loop": false,
+      "volume": 0.95,
+      "use": "match lost: slow descent into a low D minor",
+      "files": [
+        "Sfx_AlertDefeat"
+      ]
+    },
+    {
+      "name": "LoopEngineSmall",
+      "category": "Loop",
+      "loop": true,
+      "volume": 0.25,
+      "use": "engine of small ships; pitch 0.9-1.2 with speed",
+      "files": [
+        "Sfx_LoopEngineSmall"
+      ]
+    },
+    {
+      "name": "LoopEngineLarge",
+      "category": "Loop",
+      "loop": true,
+      "volume": 0.4,
+      "use": "engine of frigates and capital ships; pitch 0.85-1.1 with speed",
+      "files": [
+        "Sfx_LoopEngineLarge"
+      ]
+    },
+    {
+      "name": "LoopCapture",
+      "category": "Loop",
+      "loop": true,
+      "volume": 0.45,
+      "use": "base capture in progress: pulsing signal, 120 pulses a minute",
+      "files": [
+        "Sfx_LoopCapture"
+      ]
+    },
+    {
+      "name": "LoopBaseAmbience",
+      "category": "Loop",
+      "loop": true,
+      "volume": 0.3,
+      "use": "background of a base: ventilation, transformers, far-off work",
+      "files": [
+        "Sfx_LoopBaseAmbience"
+      ]
+    },
+    {
+      "name": "LoopRepairBeam",
+      "category": "Loop",
+      "loop": true,
+      "volume": 0.35,
+      "use": "repair beam: shimmering tone with welding sparks",
+      "files": [
+        "Sfx_LoopRepairBeam"
+      ]
+    }
+  ],
+  "music": [
+    {
+      "name": "Menu",
+      "file": "Music_Menu",
+      "loop": true,
+      "volume": 0.7,
+      "bpm": 64,
+      "beatsPerBar": 4,
+      "bars": 24,
+      "barSeconds": 3.75,
+      "lengthSeconds": 90.0,
+      "use": "main menu, lobby"
+    },
+    {
+      "name": "Exploration",
+      "file": "Music_Exploration",
+      "loop": true,
+      "volume": 0.45,
+      "bpm": 96,
+      "beatsPerBar": 4,
+      "bars": 64,
+      "barSeconds": 2.5,
+      "lengthSeconds": 160.0,
+      "use": "in the match while nothing threatens"
+    },
+    {
+      "name": "Tension",
+      "file": "Music_Tension",
+      "loop": true,
+      "volume": 0.5,
+      "bpm": 96,
+      "beatsPerBar": 4,
+      "bars": 48,
+      "barSeconds": 2.5,
+      "lengthSeconds": 120.0,
+      "use": "enemies seen, base being captured, small skirmish"
+    },
+    {
+      "name": "Battle",
+      "file": "Music_Battle",
+      "loop": true,
+      "volume": 0.6,
+      "bpm": 96,
+      "beatsPerBar": 4,
+      "bars": 48,
+      "barSeconds": 2.5,
+      "lengthSeconds": 120.0,
+      "use": "larger fight, own base under attack"
+    }
+  ]
+}

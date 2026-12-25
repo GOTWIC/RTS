@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Same restrictions as in Unity: netstandard2.1, C# 9, no unsafe code. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>RTS.Sim</AssemblyName>
+    <RootNamespace>Rts.Sim</RootNamespace>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(SimSource)**/*.cs" Exclude="$(SimSource)Tests/**" />
+  </ItemGroup>
+</Project>

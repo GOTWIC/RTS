@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+
+namespace Rts.Sim.Tests
+{
+    public class BaseTests
+    {
+        // ------------------------------------------------------------------ Economy
+
+        [Test]
+        public void IncomeFollowsTierAndStopsAtTheStorageCap()
+        {
+            World world = TestWorld.Create();
+            BaseTierDef tier = world.Data.BaseTiers[0];
+            world.SetResources(1, 0f, 0f);
+            world.Run(10f);
+            Assert.AreEqual(tier.MetalPerSecond * 10f, world.Faction(1).Metal, 0.05f);
+            Assert.AreEqual(tier.EnergyPerSecond * 10f, world.Faction(1).Energy, 0.05f);
+            Assert.AreEqual(tier.MetalPerSecond * 10f, world.Faction(1).Stats.MetalEarned, 0.1f);
+            world.SetResources(1, tier.MetalStorage - 1f, tier.EnergyStorage - 1f);
+            world.Run(10f);
+            Assert.AreEqual(tier.MetalStorage, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(tier.EnergyStorage, world.Faction(1).Energy, 0.01f);
+        }
+
+        [Test]
+        public void MoreBasesRaiseIncomeStorageAndPopulation()
+        {
+            World world = TestWorld.Create(2, new BaseSpawn(Vec2.Zero, 3));
+            FactionInfo before = world.Faction(1);
+            Assert.IsTrue(world.SetBaseOwner(2, 1));
+            FactionInfo after = world.Faction(1);
+            BaseTierDef top = world.Data.BaseTiers[2];
+            Assert.AreEqual(before.MetalPerSecond + top.MetalPerSecond, after.MetalPerSecond, 1e-4f);
+            Assert.AreEqual(before.MetalStorage + top.MetalStorage, after.MetalStorage);
+            Assert.AreEqual(before.PopulationCap + top.Population, after.PopulationCap);
+            Assert.AreEqual(2, after.BaseCount);
+        }
+
+        [Test]
+        public void UpgradeCostsTimeAndRaisesTheTier()
+        {
+            World world = TestWorld.Create();
+            BaseTierDef tier = world.Data.BaseTiers[0];
+            world.SetResources(1, 10f, 10f);
+            world.Reject(1, Command.UpgradeBase(0), RejectReason.InsufficientResources);
+            world.SetResources(1, 1000f, 500f);
+            world.Accept(1, Command.UpgradeBase(0));
+            world.Reject(1, Command.UpgradeBase(0), RejectReason.AlreadyUpgrading);
+            Assert.AreEqual(1000f - tier.UpgradeCost.Metal, world.Faction(1).Metal, 0.01f);
+            world.Run(tier.UpgradeTime - 0.5f);
+            Assert.AreEqual(1, world.Base(0).Tier);
+            Assert.Greater(world.Base(0).UpgradeProgress, 0.95f);
+            Assert.IsTrue(world.Record(1f).Has(SimEventType.BaseUpgraded));
+            Assert.AreEqual(2, world.Base(0).Tier);
+            Assert.AreEqual(world.Data.BaseTiers[1].MetalPerSecond, world.Faction(1).MetalPerSecond);
+        }
+
+        [Test]
+        public void CancelledUpgradeIsRefundedAndTheTopTierIsFinal()
+        {
+            World world = TestWorld.Create(2, new BaseSpawn(Vec2.Zero, 3));
+            world.SetResources(1, 1000f, 500f);
+            world.Accept(1, Command.UpgradeBase(0));
+            world.Accept(1, Command.CancelUpgrade(0));
+            Assert.AreEqual(1000f, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(500f, world.Faction(1).Energy, 0.01f);
+            world.Reject(1, Command.CancelUpgrade(0), RejectReason.NotUpgrading);
+            world.SetBaseOwner(2, 1);
+            world.Reject(1, Command.UpgradeBase(2), RejectReason.MaxTier);
+        }
+
+        // ------------------------------------------------------------------ Production
+
+        [Test]
+        public void ProductionTakesItsTimeAndUsesTheRallyPoint()
+        {
+            World world = TestWorld.Create();
+            var rally = new Vec2(-600f, -650f);
+            world.Accept(1, Command.SetRally(0, rally));
+            world.Accept(1, Command.Train(0, UnitType.Fighter));
+            float buildTime = world.Data.Units[(int)UnitType.Fighter].BuildTime;
+            Assert.AreEqual(world.Data.StartResources.Metal - 60, world.Faction(1).Metal, 0.01f);
+            world.Run(buildTime / 2f);
+            Assert.AreEqual(0.5f, world.Base(0).ProductionProgress, 0.02f);
+            Assert.AreEqual(0, world.Faction(1).UnitCount);
+            List<SimEvent> events = world.Record(buildTime / 2f + 0.1f);
+            SimEvent done = events.Find(e => e.Type == SimEventType.ProductionComplete);
+            Assert.AreEqual(SimEventType.ProductionComplete, done.Type);
+            Assert.AreEqual(1, world.Faction(1).Stats.UnitsBuilt);
+            Assert.AreEqual(0, world.Base(0).QueueLength);
+            world.Run(10f);
+            Assert.Less(Vec2.Distance(world.Unit(done.Target).Position, rally), 3f);
+        }
+
+        [Test]
+        public void QueueHasFiveSlotsAndCancelRefunds()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 1000f, 500f);
+            for (int k = 0; k < World.ProductionSlots; k++) world.Accept(1, Command.Train(0, k == 1 ? UnitType.Frigate : UnitType.Scout));
+            world.Reject(1, Command.Train(0, UnitType.Scout), RejectReason.QueueFull);
+            Assert.AreEqual(1000f - 4 * 40 - 140, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(6, world.Faction(1).PopulationQueued);
+
+            world.Accept(1, Command.CancelTraining(0, 1));
+            Assert.AreEqual(1000f - 4 * 40, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(500f, world.Faction(1).Energy, 0.01f);
+            Assert.AreEqual(4, world.Faction(1).PopulationQueued);
+            var queue = new UnitType[World.ProductionSlots];
+            Assert.AreEqual(4, world.GetProductionQueue(1, 0, queue));
+            for (int k = 0; k < 4; k++) Assert.AreEqual(UnitType.Scout, queue[k]);
+
+            for (int k = 0; k < 4; k++) world.Accept(1, Command.CancelTraining(0, 0));
+            Assert.AreEqual(1000f, world.Faction(1).Metal, 0.01f);
+            Assert.AreEqual(0, world.Faction(1).Stats.MetalSpent);
+            world.Reject(1, Command.CancelTraining(0, 0), RejectReason.SlotEmpty);
+        }
+
+        [Test]
+        public void CancellingTheFirstEntryRestartsProgressForTheNext()
+        {
+            World world = TestWorld.Create();
+            world.Accept(1, Command.Train(0, UnitType.Fighter));
+            world.Accept(1, Command.Train(0, UnitType.Scout));
+            world.Run(4.5f);
+            world.Accept(1, Command.CancelTraining(0, 0));
+            Assert.AreEqual(0f, world.Base(0).ProductionProgress);
+            world.Run(4f);
+            Assert.AreEqual(0, world.Faction(1).UnitCount);
+            world.Run(1.2f);
+            Assert.AreEqual(1, world.Faction(1).UnitCount);
+        }
+
+        [Test]
+        public void PopulationCapCountsLivingAndQueuedUnits()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 5000f, 5000f);
+            int cap = world.Faction(1).PopulationCap;
+            for (int k = 0; k < cap - 1; k++) world.Spawn(UnitType.Scout, 1, k * 8f - 100f, 0f);
+            world.Reject(1, Command.Train(0, UnitType.Frigate), RejectReason.PopulationCap);
+            world.Accept(1, Command.Train(0, UnitType.Scout));
+            world.Reject(1, Command.Train(0, UnitType.Scout), RejectReason.PopulationCap);
+        }
+
+        [Test]
+        public void HigherTiersBuildFaster()
+        {
+            World world = TestWorld.Create(2, new BaseSpawn(Vec2.Zero, 3));
+            world.SetBaseOwner(2, 1);
+            world.SetResources(1, 1000f, 1000f);
+            world.Accept(1, Command.Train(0, UnitType.Frigate));
+            world.Accept(1, Command.Train(2, UnitType.Frigate));
+            world.Run(world.Data.Units[(int)UnitType.Frigate].BuildTime / world.Data.BaseTiers[2].BuildSpeed + 0.2f);
+            Assert.AreEqual(1, world.Base(0).QueueLength);
+            Assert.AreEqual(0, world.Base(2).QueueLength);
+        }
+
+        [Test]
+        public void AFullWorldHoldsFinishedUnitsBack()
+        {
+            WorldConfig config = TestWorld.Config();
+            config.MaxUnits = 3;
+            var world = new World(config);
+            EntityId[] ids = world.SpawnBlock(UnitType.Scout, 1, 3, Vec2.Zero);
+            Assert.IsTrue(world.SpawnUnit(UnitType.Scout, 1, Vec2.Zero).IsNone);
+            world.Accept(1, Command.Train(0, UnitType.Scout));
+            world.Run(10f);
+            Assert.AreEqual(1, world.Base(0).QueueLength);
+            world.KillUnit(ids[0]);
+            world.Run(0.2f);
+            Assert.AreEqual(0, world.Base(0).QueueLength);
+            Assert.AreEqual(3, world.UnitCount);
+            Assert.IsFalse(world.IsAlive(ids[0]), "a stale id must not find the new unit");
+        }
+
+        // ------------------------------------------------------------------ Turrets
+
+        [Test]
+        public void TurretsCostTimeAndCancelRefunds()
+        {
+            World world = TestWorld.Create();
+            world.Accept(1, Command.BuildTurret(0, 2, TurretType.Laser));
+            world.Reject(1, Command.BuildTurret(0, 2, TurretType.Flak), RejectReason.SlotOccupied);
+            Assert.IsTrue(world.Base(0).IsConquerable, "an unfinished turret does not protect");
+            Assert.AreEqual(260f, world.Faction(1).Metal, 0.01f);
+            world.Accept(1, Command.CancelTurret(0, 2));
+            Assert.AreEqual(400f, world.Faction(1).Metal, 0.01f);
+            world.Reject(1, Command.CancelTurret(0, 2), RejectReason.SlotEmpty);
+
+            world.Accept(1, Command.BuildTurret(0, 2, TurretType.Laser));
+            TurretDef def = world.Data.Turrets[(int)TurretType.Laser];
+            world.Run(def.BuildTime / 2f);
+            TurretInfo turret = world.Turret(0, 2);
+            Assert.AreEqual(TurretState.Building, turret.State);
+            Assert.AreEqual(0.5f, turret.Progress, 0.02f);
+            Assert.AreEqual(def.MaxHp * 0.55f, turret.Hp, 5f);
+            Assert.IsTrue(world.Record(def.BuildTime / 2f + 0.1f).Has(SimEventType.TurretBuilt));
+            turret = world.Turret(0, 2);
+            Assert.AreEqual(TurretState.Active, turret.State);
+            Assert.AreEqual(def.MaxHp, turret.Hp, 1f);
+            Assert.IsFalse(world.Base(0).IsConquerable);
+            world.Reject(1, Command.CancelTurret(0, 2), RejectReason.SlotOccupied);
+        }
+
+        [Test]
+        public void NeutralBasesStartWithTheGarrisonOfTheirTier()
+        {
+            WorldConfig config = TestWorld.Config(1, new BaseSpawn(new Vec2(-300f, 0f), 1), new BaseSpawn(new Vec2(300f, 0f), 3));
+            config.SkipGarrisons = false;
+            var world = new World(config);
+            Assert.AreEqual(config.Data.BaseTiers[0].NeutralGarrison.Length, world.Base(1).TurretCount);
+            Assert.AreEqual(config.Data.BaseTiers[2].NeutralGarrison.Length, world.Base(2).TurretCount);
+        }
+
+        // ------------------------------------------------------------------ Capture. Base 2 is the neutral one in the middle.
+
+        private static EntityId SendConqueror(World world, int faction, float x, float z)
+        {
+            EntityId id = world.Spawn(UnitType.Conqueror, faction, x, z);
+            world.Run(0.3f);
+            world.Accept(faction, Command.Capture(new[] { id }, 1, 2));
+            return id;
+        }
+
+        [Test]
+        public void AConquerorTakesAnUndefendedBaseAndIsUsedUp()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            EntityId id = SendConqueror(world, 1, 0f, -110f);
+            List<SimEvent> events = world.Record(world.Data.CaptureTime + 5f);
+            SimEvent captured = events.Find(e => e.Type == SimEventType.BaseCaptured);
+            Assert.AreEqual(1, captured.Faction);
+            Assert.AreEqual(0, captured.OtherFaction);
+            Assert.AreEqual(1, world.Base(2).Owner);
+            Assert.AreEqual(1, world.Base(2).TurretCount, "one free turret");
+            Assert.IsFalse(world.IsAlive(id));
+            Assert.AreEqual(1, world.Faction(1).Stats.BasesCaptured);
+            Assert.AreEqual(0, world.Faction(1).Stats.UnitsLost);
+        }
+
+        [Test]
+        public void ATurretPreventsCapture()
+        {
+            WorldConfig config = TestWorld.Config(2, new BaseSpawn(Vec2.Zero));
+            config.Data.Turrets[0].Weapon.Damage = 0f;
+            var world = new World(config);
+            world.AddTurret(2, 0, TurretType.Missile);
+            SendConqueror(world, 1, 0f, -80f);
+            world.Run(20f);
+            Assert.AreEqual(0, world.Base(2).Owner);
+            Assert.AreEqual(0f, world.Base(2).CaptureProgress);
+            world.RemoveTurret(2, 0);
+            world.Run(12f);
+            Assert.AreEqual(1, world.Base(2).Owner);
+        }
+
+        [Test]
+        public void EnemiesInTheZoneContestAndProgressDecays()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            SendConqueror(world, 1, 0f, -70f);
+            world.Run(4f);
+            float progress = world.Base(2).CaptureProgress;
+            Assert.Greater(progress, 0.3f);
+            EntityId blocker = world.Spawn(UnitType.Support, 2, 0f, 70f); // Unarmed, but in the way
+            world.Run(1f);
+            Assert.IsTrue(world.Base(2).IsContested);
+            Assert.Less(world.Base(2).CaptureProgress, progress);
+            world.Run(10f);
+            Assert.AreEqual(0f, world.Base(2).CaptureProgress);
+            Assert.AreEqual(0, world.Base(2).Owner);
+            world.KillUnit(blocker);
+            world.Run(world.Data.CaptureTime + 0.5f);
+            Assert.AreEqual(1, world.Base(2).Owner);
+        }
+
+        [Test]
+        public void ProgressDecaysWhenTheConquerorLeaves()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            EntityId id = SendConqueror(world, 1, 0f, -70f);
+            world.Run(5f);
+            world.KillUnit(id);
+            world.Run(1f);
+            Assert.That(world.Base(2).CaptureProgress, Is.InRange(0.01f, 0.6f));
+            world.Run(5f);
+            Assert.AreEqual(0f, world.Base(2).CaptureProgress);
+            Assert.AreEqual(0, world.Base(2).CapturingFaction);
+        }
+
+        [Test]
+        public void TwoConquerorsOfOneSideUseUpOnlyOne()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            EntityId a = world.Spawn(UnitType.Conqueror, 1, -20f, -110f);
+            EntityId b = world.Spawn(UnitType.Conqueror, 1, 20f, -110f);
+            world.Run(0.3f);
+            world.Accept(1, Command.Capture(new[] { a, b }, 2, 2));
+            world.RunUntil(() => world.Base(2).Owner == 1, 20f, "the capture");
+            Assert.AreEqual(1, world.Faction(1).ConquerorCount);
+            Assert.IsTrue(world.IsAlive(a) ^ world.IsAlive(b));
+            world.Run(1f);
+            Assert.AreEqual(OrderType.Idle, world.Unit(world.IsAlive(a) ? a : b).Order);
+        }
+
+        [Test]
+        public void TwoConquerorsOfDifferentSidesBlockEachOther()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            SendConqueror(world, 1, 0f, -70f);
+            EntityId other = SendConqueror(world, 2, 0f, 70f);
+            world.Run(20f);
+            Assert.AreEqual(0, world.Base(2).Owner);
+            Assert.IsTrue(world.Base(2).IsContested);
+            world.KillUnit(other);
+            world.Run(world.Data.CaptureTime + 1f);
+            Assert.AreEqual(1, world.Base(2).Owner);
+        }
+
+        [Test]
+        public void ProgressOfOneFactionIsNotInheritedByAnother()
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            EntityId first = SendConqueror(world, 1, 0f, -70f);
+            world.Run(world.Data.CaptureTime * 0.8f);
+            world.KillUnit(first);
+            SendConqueror(world, 2, 0f, 70f);
+            world.Run(world.Data.CaptureTime * 0.5f);
+            Assert.AreEqual(0, world.Base(2).Owner, "it finished the other side's capture");
+            world.Run(world.Data.CaptureTime * 1.2f);
+            Assert.AreEqual(2, world.Base(2).Owner);
+        }
+
+        [Test]
+        public void LosingABaseClearsQueueUpgradeRallyAndTurrets()
+        {
+            World world = TestWorld.WithNeutralMiddle(3);
+            world.SetBaseOwner(3, 2);
+            world.SetResources(2, 2000f, 2000f);
+            world.Accept(2, Command.Train(3, UnitType.Conqueror));
+            world.Accept(2, Command.SetRally(3, new Vec2(300f, 300f)));
+            world.Accept(2, Command.UpgradeBase(3));
+            world.Accept(2, Command.BuildTurret(3, 4, TurretType.Missile));
+            Assert.AreEqual(3, world.Faction(2).PopulationQueued);
+            world.Spawn(UnitType.Conqueror, 1, 0f, -60f);
+            world.RunUntil(() => world.Base(3).Owner == 1, 12f, "the capture");
+            BaseInfo info = world.Base(3);
+            Assert.AreEqual(0, info.QueueLength);
+            Assert.IsFalse(info.HasRally);
+            Assert.IsFalse(info.IsUpgrading);
+            Assert.AreEqual(1, info.Tier);
+            Assert.IsFalse(world.TryGetTurret(World.ServerView, 3, 4, out _));
+            Assert.AreEqual(0, world.Faction(2).PopulationQueued);
+            Assert.AreEqual(1, world.Faction(2).Stats.BasesLost);
+            world.Reject(2, Command.CancelTraining(3, 0), RejectReason.NotOwner);
+            world.Run(40f);
+            Assert.AreEqual(0, world.Faction(2).UnitCount);
+        }
+
+        [Test]
+        public void AnOwnerLeavingDuringACaptureDoesNotStopIt()
+        {
+            World world = TestWorld.WithNeutralMiddle(3);
+            world.SetBaseOwner(3, 2);
+            world.Spawn(UnitType.Conqueror, 1, 0f, -60f);
+            world.Run(4f);
+            float progress = world.Base(3).CaptureProgress;
+            Assert.IsTrue(world.RemoveFaction(2, false));
+            Assert.AreEqual(0, world.Base(3).Owner);
+            world.Run(1f);
+            Assert.Greater(world.Base(3).CaptureProgress, progress);
+            world.Run(4f);
+            Assert.AreEqual(1, world.Base(3).Owner);
+        }
+
+        [Test]
+        public void ACapturingFactionLeavingFreesTheBase()
+        {
+            World world = TestWorld.WithNeutralMiddle(3);
+            world.Spawn(UnitType.Conqueror, 1, 0f, -60f);
+            world.Run(4f);
+            Assert.AreEqual(1, world.Base(3).CapturingFaction);
+            world.RemoveFaction(1);
+            Assert.AreEqual(0f, world.Base(3).CaptureProgress);
+            Assert.AreEqual(0, world.Base(3).CapturingFaction);
+        }
+    }
+}

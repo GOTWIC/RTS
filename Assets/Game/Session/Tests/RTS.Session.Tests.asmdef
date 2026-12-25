@@ -1,0 +1,22 @@
+{
+    "name": "RTS.Session.Tests",
+    "rootNamespace": "Rts.Session.Tests",
+    "references": [
+        "RTS.Session",
+        "RTS.Sim",
+        "RTS.Protocol",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

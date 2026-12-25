@@ -11,7 +11,7 @@ namespace Rts.Protocol
         public readonly List<EntityState> Entities = new List<EntityState>();
     }
 
-    internal static class SnapshotFormat
+    public static class SnapshotFormat
     {
         public const int History = 32;
         public const int MaxEntities = 8192;

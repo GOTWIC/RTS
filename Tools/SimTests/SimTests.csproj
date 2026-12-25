@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Rts.Sim.Tests</RootNamespace>
+    <AssemblyName>RTS.Sim.Tests</AssemblyName>
+    <TestSource Condition="'$(TestSource)' == ''">$(SimSource)Tests/</TestSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(TestSource)**/*.cs" />
+    <ProjectReference Include="Sim/RTS.Sim.csproj" />
+    <!-- NUnit 3, because that is the API of Unity's test framework. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+  </ItemGroup>
+</Project>

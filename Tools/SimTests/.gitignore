@@ -1,0 +1,5 @@
+# The root .gitignore drops project files because Unity generates them. These are hand-written.
+!*.csproj
+bin/
+obj/
+TestResults/

@@ -1,0 +1,422 @@
+using System;
+
+namespace Rts.Sim
+{
+    // The only entry point for player and AI input. Nothing in a command is trusted.
+    public sealed partial class World
+    {
+        private const float FormationSpacing = 1.4f; // Of two unit radii; wide enough that resting slots never touch
+
+        private readonly int[] _commandUnits;
+        private readonly float[] _commandKeys;
+        private readonly int[] _commandStamp; // Marks units already in the list, to drop duplicates
+        private int _commandStampValue;
+
+        /// <summary>
+        /// Checks a command and carries it out at once. <paramref name="factionId"/> must come from the connection,
+        /// not from the message. Never throws. A rejection also raises an <see cref="SimEventType.OrderRejected"/> event.
+        /// </summary>
+        public RejectReason Submit(int factionId, in Command command)
+        {
+            if (factionId <= Neutral || factionId > _factionCapacity || _fState[factionId] == (byte)FactionState.Unused)
+                return RejectReason.InvalidFaction;
+            RejectReason reason =
+                _fState[factionId] != (byte)FactionState.Alive ? RejectReason.FactionEliminated :
+                _matchOver ? RejectReason.MatchOver :
+                Apply(factionId, command);
+            if (reason != RejectReason.None)
+            {
+                Emit(new SimEvent
+                {
+                    Type = SimEventType.OrderRejected, Reason = reason, Faction = (ushort)factionId,
+                    Item = (int)command.Type
+                });
+            }
+            return reason;
+        }
+
+        private RejectReason Apply(int faction, in Command command)
+        {
+            switch (command.Type)
+            {
+                case CommandType.Move:
+                case CommandType.AttackMove:
+                case CommandType.Patrol:
+                case CommandType.Attack:
+                case CommandType.Stop:
+                case CommandType.HoldPosition:
+                case CommandType.Capture:
+                case CommandType.Follow:
+                    return ApplyToUnits(faction, command);
+                case CommandType.TrainUnit:
+                case CommandType.CancelTraining:
+                case CommandType.SetRally:
+                case CommandType.ClearRally:
+                case CommandType.BuildTurret:
+                case CommandType.CancelTurret:
+                case CommandType.UpgradeBase:
+                case CommandType.CancelUpgrade:
+                    return ApplyToBase(faction, command);
+                default:
+                    return RejectReason.UnknownCommand;
+            }
+        }
+
+        // ------------------------------------------------------------------ Bases
+
+        private RejectReason ApplyToBase(int faction, in Command command)
+        {
+            int b = command.BaseIndex;
+            if (!IsBaseIndex(b)) return RejectReason.InvalidBase;
+            if (_bOwner[b] != faction) return RejectReason.NotOwner;
+
+            switch (command.Type)
+            {
+                case CommandType.TrainUnit: return Train(faction, b, command.ItemType);
+                case CommandType.CancelTraining:
+                {
+                    if (command.Slot < 0 || command.Slot >= ProductionSlots) return RejectReason.InvalidSlot;
+                    if (command.Slot >= _bQueueCount[b]) return RejectReason.SlotEmpty;
+                    Refund(faction, _data.Units[_bQueue[b * ProductionSlots + command.Slot]].Cost);
+                    RemoveFromQueue(b, command.Slot);
+                    return RejectReason.None;
+                }
+                case CommandType.SetRally:
+                    if (!command.Position.IsFinite) return RejectReason.InvalidPosition;
+                    _bHasRally[b] = 1;
+                    _bRally[b] = ClampToMap(command.Position, _largestUnitRadius);
+                    _bRallyCount[b] = 0;
+                    return RejectReason.None;
+                case CommandType.ClearRally:
+                    _bHasRally[b] = 0;
+                    _bRally[b] = default;
+                    _bRallyCount[b] = 0;
+                    return RejectReason.None;
+                case CommandType.BuildTurret:
+                {
+                    if (command.Slot < 0 || command.Slot >= TurretSlots) return RejectReason.InvalidSlot;
+                    if (command.ItemType < 0 || command.ItemType >= _turretStats.Length) return RejectReason.InvalidType;
+                    int t = b * TurretSlots + command.Slot;
+                    if (_tState[t] != (byte)TurretState.Empty) return RejectReason.SlotOccupied;
+                    if (!TrySpend(faction, _data.Turrets[command.ItemType].Cost)) return RejectReason.InsufficientResources;
+                    PlaceTurret(t, command.ItemType, false);
+                    return RejectReason.None;
+                }
+                case CommandType.CancelTurret:
+                {
+                    if (command.Slot < 0 || command.Slot >= TurretSlots) return RejectReason.InvalidSlot;
+                    int t = b * TurretSlots + command.Slot;
+                    if (_tState[t] == (byte)TurretState.Empty) return RejectReason.SlotEmpty;
+                    if (_tState[t] == (byte)TurretState.Active) return RejectReason.SlotOccupied;
+                    Refund(faction, _data.Turrets[_tType[t]].Cost);
+                    ClearTurret(t);
+                    return RejectReason.None;
+                }
+                case CommandType.UpgradeBase:
+                    if (_bTier[b] >= _data.BaseTiers.Length - 1) return RejectReason.MaxTier;
+                    if (_bUpgrade[b] >= 0f) return RejectReason.AlreadyUpgrading;
+                    if (!TrySpend(faction, _data.BaseTiers[_bTier[b]].UpgradeCost)) return RejectReason.InsufficientResources;
+                    _bUpgrade[b] = 0f;
+                    return RejectReason.None;
+                default: // CancelUpgrade
+                    if (_bUpgrade[b] < 0f) return RejectReason.NotUpgrading;
+                    Refund(faction, _data.BaseTiers[_bTier[b]].UpgradeCost);
+                    _bUpgrade[b] = -1f;
+                    return RejectReason.None;
+            }
+        }
+
+        private RejectReason Train(int faction, int b, int type)
+        {
+            if (type < 0 || type >= _unitStats.Length) return RejectReason.InvalidType;
+            if (_bQueueCount[b] >= ProductionSlots) return RejectReason.QueueFull;
+            ref readonly FactionTotals totals = ref _fTotals[faction];
+            if (totals.Population + totals.PopulationQueued + _unitStats[type].Population > totals.PopulationCap)
+                return RejectReason.PopulationCap;
+            if (!TrySpend(faction, _data.Units[type].Cost)) return RejectReason.InsufficientResources;
+            _bQueue[b * ProductionSlots + _bQueueCount[b]++] = (byte)type;
+            RecomputeTotals(faction);
+            return RejectReason.None;
+        }
+
+        // ------------------------------------------------------------------ Units
+
+        private RejectReason ApplyToUnits(int faction, in Command command)
+        {
+            if (command.Units == null || command.UnitCount <= 0 || command.UnitCount > command.Units.Length)
+                return RejectReason.InvalidUnitList;
+            if (command.UnitCount > _config.MaxUnitsPerCommand) return RejectReason.TooManyUnits;
+            bool needsPosition = command.Type == CommandType.Move || command.Type == CommandType.AttackMove ||
+                                 command.Type == CommandType.Patrol;
+            if (needsPosition && !command.Position.IsFinite) return RejectReason.InvalidPosition;
+
+            int count = 0;
+            if (_commandStampValue == int.MaxValue)
+            {
+                Array.Clear(_commandStamp, 0, _commandStamp.Length);
+                _commandStampValue = 0;
+            }
+            _commandStampValue++;
+            for (int k = 0; k < command.UnitCount; k++)
+            {
+                int i = ResolveUnit(command.Units[k]);
+                if (i < 0 || _uFaction[i] != faction || _commandStamp[i] == _commandStampValue) continue;
+                _commandStamp[i] = _commandStampValue;
+                _commandUnits[count++] = i;
+            }
+            if (count == 0) return RejectReason.NoValidUnits;
+
+            Vec2 targetPosition = default;
+            if (command.Type == CommandType.Attack)
+            {
+                if (!CanAttack(faction, command.Target, out targetPosition)) return RejectReason.InvalidTarget;
+                count = KeepUnits(count, 0);
+                if (count == 0) return RejectReason.WrongUnitType;
+            }
+            else if (command.Type == CommandType.Capture)
+            {
+                if (!IsKnownForeignBase(faction, command.Target)) return RejectReason.InvalidTarget;
+                count = KeepUnits(count, 1);
+                if (count == 0) return RejectReason.WrongUnitType;
+            }
+            else if (command.Type == CommandType.Follow)
+            {
+                if (!CanFollow(faction, command.Target)) return RejectReason.InvalidTarget;
+                int target = ResolveUnit(command.Target);
+                if (target >= 0) count = DropUnit(count, target);
+                if (count == 0) return RejectReason.InvalidTarget;
+            }
+
+            if (command.Queued && command.Type != CommandType.Stop)
+            {
+                int before = count;
+                count = KeepUnits(count, 2);
+                if (count == 0 && before > 0) return RejectReason.OrderQueueFull;
+            }
+
+            switch (command.Type)
+            {
+                case CommandType.Move:
+                    OrderFormation(OrderType.Move, count, command.Position, command.Queued);
+                    break;
+                case CommandType.AttackMove:
+                    OrderFormation(OrderType.AttackMove, count, command.Position, command.Queued);
+                    break;
+                case CommandType.Patrol:
+                    OrderFormation(OrderType.Patrol, count, command.Position, command.Queued);
+                    break;
+                case CommandType.Capture:
+                    OrderCapture(count, command.Target, command.Queued);
+                    break;
+                default:
+                    OrderType type = command.Type == CommandType.Attack ? OrderType.Attack
+                        : command.Type == CommandType.Follow ? OrderType.Follow
+                        : command.Type == CommandType.HoldPosition ? OrderType.HoldPosition
+                        : OrderType.Idle;
+                    for (int k = 0; k < count; k++)
+                    {
+                        int i = _commandUnits[k];
+                        Give(i, new Order
+                        {
+                            Type = type,
+                            Target = type == OrderType.Attack || type == OrderType.Follow ? command.Target : EntityId.None,
+                            Position = targetPosition,
+                            SpeedCap = _unitStats[_uType[i]].Speed
+                        }, command.Queued && type != OrderType.Idle);
+                        if (type == OrderType.Idle) _uTarget[i] = EntityId.None;
+                    }
+                    break;
+            }
+            return RejectReason.None;
+        }
+
+        private bool CanAttack(int faction, EntityId target, out Vec2 position)
+        {
+            position = default;
+            if (target.Kind != EntityKind.Base) return IsHostileVisible(faction, target, out position, out _);
+            if (!IsKnownForeignBase(faction, target)) return false;
+            position = _bPos[target.Index];
+            return true;
+        }
+
+        // Bases stay valid targets after they were seen once. An own or allied base is always in sight, so
+        // refusing those tells the sender nothing new.
+        private bool IsKnownForeignBase(int faction, EntityId target)
+        {
+            int b = target.Index;
+            return target.Kind == EntityKind.Base && IsBaseIndex(b) && target == EntityId.ForBase(b) &&
+                   !AreAllied(faction, _bOwner[b]) && IsExplored(faction, _bPos[b]);
+        }
+
+        private bool CanFollow(int faction, EntityId target)
+        {
+            if (target.Kind == EntityKind.Base)
+                return IsBaseIndex(target.Index) && target == EntityId.ForBase(target.Index) &&
+                       AreAllied(faction, _bOwner[target.Index]);
+            int i = ResolveUnit(target);
+            return i >= 0 && AreAllied(faction, _uFaction[i]);
+        }
+
+        // Filters _commandUnits in place. Rule 0: armed. 1: can capture. 2: has room for another queued order.
+        private int KeepUnits(int count, int rule)
+        {
+            int kept = 0;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                bool keep = rule == 0 ? _unitStats[_uType[i]].HasWeapon
+                    : rule == 1 ? _unitStats[_uType[i]].CanCapture
+                    : _uOrder[i].Type == OrderType.Idle || _uQueueCount[i] < _config.MaxQueuedOrders;
+                if (keep) _commandUnits[kept++] = i;
+            }
+            return kept;
+        }
+
+        private int DropUnit(int count, int unit)
+        {
+            int kept = 0;
+            for (int k = 0; k < count; k++)
+                if (_commandUnits[k] != unit) _commandUnits[kept++] = _commandUnits[k];
+            return kept;
+        }
+
+        // The caller has made sure that a queued order fits.
+        private void Give(int i, in Order order, bool queued)
+        {
+            if (queued && _uOrder[i].Type != OrderType.Idle)
+            {
+                _uQueue[i * _config.MaxQueuedOrders + _uQueueCount[i]++] = order;
+                return;
+            }
+            _uQueueCount[i] = 0;
+            StartOrder(i, order);
+        }
+
+        // Where the unit will be when it gets to a newly queued order.
+        private Vec2 LastWaypoint(int i, bool queued)
+        {
+            if (!queued) return _uPos[i];
+            for (int k = _uQueueCount[i] - 1; k >= -1; k--)
+            {
+                ref readonly Order order = ref (k < 0 ? ref _uOrder[i] : ref _uQueue[i * _config.MaxQueuedOrders + k]);
+                if (order.Type == OrderType.Move || order.Type == OrderType.AttackMove || order.Type == OrderType.Patrol ||
+                    order.Type == OrderType.Capture) return order.Position;
+            }
+            return _uPos[i];
+        }
+
+        /// <summary>
+        /// Gives every unit its own slot in a block around the destination, facing the way the group travels.
+        /// Sturdy units stand in front, artillery at the back. Slots go to units by their side of the group, so
+        /// paths rarely cross. All of them travel at the speed of the slowest.
+        /// </summary>
+        private void OrderFormation(OrderType type, int count, Vec2 destination, bool queued)
+        {
+            float slowest = float.MaxValue, largest = 0f;
+            Vec2 center = default;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                slowest = MathF.Min(slowest, _unitStats[_uType[i]].Speed);
+                largest = MathF.Max(largest, _unitStats[_uType[i]].Radius);
+                center += LastWaypoint(i, queued);
+            }
+            center *= 1f / count;
+            destination = ClampToMap(destination, 0f);
+            Vec2 forward = (destination - center).NormalizedOr(_uFacing[_commandUnits[0]]);
+            Vec2 right = new Vec2(forward.Z, -forward.X);
+
+            // Front to back: by rank first, then by who is ahead now.
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                float ahead = Vec2.Dot(LastWaypoint(i, queued) - center, forward) / (_half * 8f); // Within -1..1
+                _commandKeys[k] = _unitStats[_uType[i]].FormationRank * 4f - ahead;
+            }
+            Array.Sort(_commandKeys, _commandUnits, 0, count);
+
+            int columns = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(count * 1.6f)));
+            int rows = (count + columns - 1) / columns;
+            float spacing = largest * 2f * FormationSpacing;
+            for (int row = 0; row < rows; row++)
+            {
+                int first = row * columns, inRow = Math.Min(columns, count - first);
+                for (int k = first; k < first + inRow; k++)
+                    _commandKeys[k] = Vec2.Dot(LastWaypoint(_commandUnits[k], queued), right);
+                Array.Sort(_commandKeys, _commandUnits, first, inRow);
+                for (int column = 0; column < inRow; column++)
+                {
+                    int i = _commandUnits[first + column];
+                    Vec2 slot = destination + right * ((column - (inRow - 1) * 0.5f) * spacing)
+                                            - forward * ((row - (rows - 1) * 0.5f) * spacing);
+                    Give(i, new Order
+                    {
+                        Type = type, Position = FreePoint(slot, _unitRadius[_uType[i]]), SpeedCap = slowest,
+                        Origin = LastWaypoint(i, queued)
+                    }, queued);
+                }
+            }
+        }
+
+        // Spreads Conquerors along the edge of the base, starting from the side they come from.
+        private void OrderCapture(int count, EntityId target, bool queued)
+        {
+            Vec2 position = _bPos[target.Index];
+            Vec2 center = default;
+            float slowest = float.MaxValue;
+            for (int k = 0; k < count; k++)
+            {
+                center += LastWaypoint(_commandUnits[k], queued);
+                slowest = MathF.Min(slowest, _unitStats[_uType[_commandUnits[k]]].Speed);
+            }
+            Vec2 side = (center * (1f / count) - position).NormalizedOr(new Vec2(0f, 1f));
+            float spacing = _largestUnitRadius * 2f * FormationSpacing;
+            float inner = _data.BaseRadius + _largestUnitRadius + ObstacleMargin + 2f;
+            float outer = MathF.Max(inner, _data.CaptureRadius - _largestUnitRadius);
+            int ring = 0, used = 0;
+            for (int k = 0; k < count; k++)
+            {
+                float radius = MathF.Min(inner + ring * spacing, outer);
+                float step = spacing / radius;
+                if (used >= (int)(2f * MathF.PI / step))
+                {
+                    ring++;
+                    used = 0;
+                    radius = MathF.Min(inner + ring * spacing, outer);
+                    step = spacing / radius;
+                }
+                float angle = (used + 1) / 2 * step * ((used & 1) == 0 ? 1f : -1f);
+                used++;
+                Vec2 spot = position + side.Rotated(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+                int i = _commandUnits[k];
+                Give(i, new Order
+                {
+                    Type = OrderType.Capture, Target = target, Position = FreePoint(spot, _unitRadius[_uType[i]]),
+                    SpeedCap = slowest
+                }, queued);
+            }
+        }
+
+        // Nearest place to a point where a unit can actually stand: on the map and not inside an obstacle.
+        private Vec2 FreePoint(Vec2 p, float radius)
+        {
+            p = ClampToMap(p, radius);
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool moved = false;
+                int cell = _obstacleGrid.CellOf(p);
+                for (int k = _obstacleGrid.Start[cell]; k < _obstacleGrid.Start[cell + 1]; k++)
+                {
+                    int o = _obstacleGrid.Items[k];
+                    float reach = _obstacleRadius[o] + radius + ObstacleMargin + 1f;
+                    Vec2 offset = p - _obstaclePos[o];
+                    if (offset.LengthSquared >= reach * reach) continue;
+                    p = ClampToMap(_obstaclePos[o] + offset.NormalizedOr(new Vec2(0f, 1f)) * (reach + 0.01f), radius);
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return p;
+        }
+    }
+}

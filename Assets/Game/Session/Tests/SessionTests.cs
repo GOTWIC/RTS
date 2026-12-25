@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Rts.Sim;
+
+namespace Rts.Session.Tests
+{
+    /// <summary>A server and its clients in one process, with a network that can lose and reorder packets.</summary>
+    internal sealed class Loopback
+    {
+        private readonly List<(bool ToServer, int Connection, byte[] Data, Delivery Delivery)> wire = new List<(bool, int, byte[], Delivery)>();
+        private readonly Random random = new Random(5);
+        private readonly Dictionary<int, ClientGame> clients = new Dictionary<int, ClientGame>();
+        private int next = 1;
+
+        public ServerGame Server;
+        public double Loss;
+        public readonly List<int> Disconnected = new List<int>();
+
+        public Loopback(ServerGame.Settings settings = null, WorldConfig config = null)
+        {
+            Host(new ServerGame(new World(config ?? Config()), Send, settings));
+        }
+
+        public static WorldConfig Config(int factions = 2) => new WorldConfig { Seed = 7, FactionCount = factions, MaxFactions = 8 };
+
+        public void Send(int connection, ArraySegment<byte> data, Delivery delivery)
+        {
+            if (delivery == Delivery.Unreliable) { Assert.LessOrEqual(data.Count, ProtocolInfo.MaxPacket); }
+            wire.Add((false, connection, data.ToArray(), delivery));
+        }
+
+        public void Host(ServerGame server)
+        {
+            Server = server;
+            Server.Disconnect += Disconnected.Add;
+        }
+
+        public ClientGame Join(string name, string token, out int connection)
+        {
+            int id = connection = next++;
+            var client = new ClientGame((data, delivery) => wire.Add((true, id, data.ToArray(), delivery)));
+            clients.Add(id, client);
+            Server.OnConnected(id);
+            client.SendHello(name, token);
+            Deliver();
+            return client;
+        }
+
+        public void Leave(int connection) { clients.Remove(connection); Server.OnDisconnected(connection); }
+
+        public void Deliver()
+        {
+            for (int i = 0; i < wire.Count; i++)
+            {
+                var (toServer, connection, data, delivery) = wire[i];
+                if (delivery == Delivery.Unreliable && random.NextDouble() < Loss) { continue; }
+                if (toServer) { Server.Receive(connection, new ArraySegment<byte>(data)); }
+                else if (clients.TryGetValue(connection, out ClientGame client)) { client.Receive(new ArraySegment<byte>(data)); }
+            }
+            wire.Clear();
+        }
+
+        public void Run(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) { Server.Step(); Deliver(); }
+        }
+    }
+
+    public class SessionTests
+    {
+        private static EntityId[] UnitsOf(World world, int faction)
+        {
+            var ids = new EntityId[1000];
+            return ids.Take(world.GetFactionUnits(faction, ids)).ToArray();
+        }
+
+        private static void AssertSameUnits(Loopback net, ClientGame client)
+        {
+            ClientGame.Frame frame = client.Frames[client.Frames.Count - 1];
+            var expected = new EntityId[8192];
+            float h = net.Server.World.MapHalfSize;
+            int n = net.Server.World.QueryUnits(client.Faction, new Rect2(new Vec2(-h, -h), new Vec2(h, h)), expected);
+            CollectionAssert.AreEquivalent(expected.Take(n).Select(e => e.Value), frame.Units.Select(u => u.Id));
+        }
+
+        [Test]
+        public void ClientSeesItsStart()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            ClientGame b = net.Join("Bob", "token-bob-1", out _);
+            net.Run(20);
+            Assert.IsTrue(a.IsReady && b.IsReady);
+            Assert.AreNotEqual(a.Faction, b.Faction);
+            Assert.AreEqual(net.Server.World.BaseCount, a.Bases.Length);
+            Assert.AreEqual(1, a.Bases.Count(v => v.IsOwnedBy(a.Faction)));
+            Assert.IsTrue(a.Bases.Single(v => v.IsOwnedBy(a.Faction)).Info.HasPrivateInfo);
+            Assert.IsFalse(a.Bases.Any(v => v.IsOwnedBy(b.Faction)), "the other player's base is hidden in the fog");
+            Assert.AreEqual("Bob", a.Players[b.Faction].Name);
+            Assert.Greater(a.Economy.Metal, 0);
+            AssertSameUnits(net, a);
+            Assert.AreEqual(0, a.BadMessages + b.BadMessages + net.Server.BadMessages);
+        }
+
+        [Test]
+        public void OrdersMoveUnitsAndTrainMore()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            net.Run(5);
+            BaseView home = a.Bases.Single(v => v.IsOwnedBy(a.Faction));
+            EntityId[] own = UnitsOf(net.Server.World, a.Faction);
+            net.Server.World.TryGetUnit(a.Faction, own[0], out UnitInfo before);
+            a.SendCommand(Command.Move(own, own.Length, before.Position + new Vec2(before.Position.X > 0 ? -200 : 200, 0)));
+            a.SendCommand(Command.Train(home.Info.Index, UnitType.Scout));
+            net.Deliver();
+            net.Run(6);
+            Assert.AreEqual(1, home.Info.QueueLength);
+            Assert.AreEqual(UnitType.Scout, home.Queue[0]);
+            net.Run(200);
+            net.Server.World.TryGetUnit(a.Faction, own[0], out UnitInfo after);
+            Assert.Greater((after.Position - before.Position).Length, 60f);
+            Assert.AreEqual(own.Length + 1, UnitsOf(net.Server.World, a.Faction).Length);
+            AssertSameUnits(net, a);
+        }
+
+        [Test]
+        public void SurvivesHeavyPacketLoss()
+        {
+            var net = new Loopback { Loss = 0.4 };
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            EntityId[] own = UnitsOf(net.Server.World, a.Faction);
+            a.SendCommand(Command.Patrol(own, own.Length, new Vec2(0, 0)));
+            net.Run(400);
+            net.Loss = 0;
+            net.Run(4);
+            AssertSameUnits(net, a);
+            Assert.AreEqual(0, a.BadMessages);
+        }
+
+        [Test]
+        public void CannotCommandSomeoneElsesUnits()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            ClientGame b = net.Join("Bob", "token-bob-1", out _);
+            RejectReason reason = RejectReason.None;
+            a.EventArrived += e => { if (e.Type == SimEventType.OrderRejected) { reason = e.Reason; } };
+            EntityId[] theirs = UnitsOf(net.Server.World, b.Faction);
+            a.SendCommand(Command.Move(theirs, theirs.Length, new Vec2(0, 0)));
+            net.Deliver();
+            net.Run(2);
+            Assert.AreEqual(RejectReason.NoValidUnits, reason);
+        }
+
+        [Test]
+        public void ReturningPlayerGetsTheirFactionBack()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out int connection);
+            net.Join("Bob", "token-bob-1", out _);
+            net.Run(5);
+            net.Leave(connection);
+            net.Run(5);
+            ClientGame thief = net.Join("Ann", "some-other-token", out _);
+            Assert.AreEqual(RefuseReason.NameTaken, thief.Refused);
+            ClientGame back = net.Join("Ann", "token-ann-1", out _);
+            net.Run(5);
+            Assert.AreEqual(a.Faction, back.Faction);
+            Assert.AreEqual(1, back.Bases.Count(v => v.IsOwnedBy(back.Faction)));
+        }
+
+        [Test]
+        public void SavedMatchContinuesWithItsPlayers()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            net.Run(50);
+            byte[] save = net.Server.Save();
+            ulong hash = net.Server.World.ComputeStateHash();
+            Assert.IsTrue(ServerGame.TryLoad(save, Loopback.Config(), net.Send, null, null, out ServerGame loaded));
+            loaded.World.SetController(a.Faction, FactionController.Human);
+            Assert.AreEqual(hash, loaded.World.ComputeStateHash());
+            net.Host(loaded);
+            ClientGame back = net.Join("Ann", "token-ann-1", out _);
+            net.Run(5);
+            Assert.AreEqual(a.Faction, back.Faction);
+            for (int cut = 0; cut < save.Length; cut += 97)
+            {
+                Assert.IsFalse(ServerGame.TryLoad(save.Take(cut).ToArray(), Loopback.Config(), net.Send, null, null, out _));
+            }
+        }
+
+        [Test]
+        public void ChatReachesTheRightPeopleAndIsLimited()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            ClientGame b = net.Join("Bob", "token-bob-1", out _);
+            net.Run(2);
+            var heard = new List<ChatMessage>();
+            b.ChatArrived += heard.Add;
+            a.SendChat(ChatChannel.All, "  hi\n<b>there</b>\u202e ");
+            a.SendChat(ChatChannel.Team, "secret");
+            a.SendChat(ChatChannel.Private, "psst", b.Faction);
+            net.Deliver();
+            net.Deliver();
+            CollectionAssert.AreEqual(new[] { "hi <b>there</b>", "psst" }, heard.Select(m => m.Text));
+            for (int i = 0; i < 100; i++) { a.SendChat(ChatChannel.All, "spam"); }
+            net.Deliver();
+            net.Deliver();
+            Assert.LessOrEqual(heard.Count, 8);
+        }
+
+        [Test]
+        public void GarbageFromEitherSideNeverThrows()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out int connection);
+            net.Run(5);
+            net.Server.OnConnected(99);
+            var random = new Random(11);
+            for (int i = 0; i < 30000; i++)
+            {
+                var data = new byte[random.Next(0, 200)];
+                random.NextBytes(data);
+                if (data.Length > 0) { data[0] = (byte)random.Next(0, 10); }
+                Assert.DoesNotThrow(() => net.Server.Receive(i % 2 == 0 ? connection : 99, new ArraySegment<byte>(data)));
+                Assert.DoesNotThrow(() => a.Receive(new ArraySegment<byte>(data)));
+            }
+            Assert.DoesNotThrow(() => net.Run(20));
+        }
+    }
+}

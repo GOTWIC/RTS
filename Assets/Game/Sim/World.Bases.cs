@@ -1,0 +1,369 @@
+using System;
+
+namespace Rts.Sim
+{
+    // Bases: map setup, turrets, upgrades, production and capture.
+    public sealed partial class World
+    {
+        private const float NewTurretHpShare = 0.1f;
+        private const float ProgressSlack = 1e-3f; // Absorbs rounding when ticks add up to a duration
+
+        // ------------------------------------------------------------------ Setup
+
+        private void AllocateBases(int count)
+        {
+            _baseCount = count;
+            _bPos = new Vec2[count];
+            _bSpawnDirection = new Vec2[count];
+            _bOwner = new ushort[count];
+            _bTier = new int[count];
+            _bUpgrade = new float[count];
+            _bHasRally = new byte[count];
+            _bRally = new Vec2[count];
+            _bRallyCount = new int[count];
+            _bCapturer = new ushort[count];
+            _bCapture = new float[count];
+            _bContested = new byte[count];
+            _bQueue = new byte[count * ProductionSlots];
+            _bQueueCount = new int[count];
+            _bProduction = new float[count];
+            _bActiveTurrets = new int[count];
+
+            int turrets = count * TurretSlots;
+            _tState = new byte[turrets];
+            _tType = new byte[turrets];
+            _tGeneration = new ushort[turrets];
+            _tPos = new Vec2[turrets];
+            _tFacing = new Vec2[turrets];
+            _tHp = new float[turrets];
+            _tProgress = new float[turrets];
+            _tTarget = new EntityId[turrets];
+            _tNextFire = new int[turrets];
+            _dyingTurrets = new int[turrets];
+            _dyingTurretsBy = new ushort[turrets];
+            for (int t = 0; t < turrets; t++) _tGeneration[t] = 1;
+            for (int b = 0; b < count; b++) _bUpgrade[b] = -1f;
+
+            _knownOwner = new ushort[(_factionCapacity + 1) * count];
+            _knownTier = new byte[(_factionCapacity + 1) * count];
+            for (int k = 0; k < _knownOwner.Length; k++) _knownOwner[k] = UnknownOwner;
+        }
+
+        private void LoadMap(MapDefinition map)
+        {
+            GameData.Require(map.Bases != null && map.Asteroids != null, "the map is incomplete");
+            GameData.Require(map.Bases.Length * TurretSlots <= EntityId.MaxIndex, "the map has too many bases");
+            AllocateBases(map.Bases.Length);
+            for (int b = 0; b < _baseCount; b++)
+            {
+                BaseSpawn spawn = map.Bases[b];
+                GameData.Require(IsInsideMap(spawn.Position), "a base is outside the map");
+                GameData.Require(spawn.Tier >= 1 && spawn.Tier <= _data.BaseTiers.Length, "a base has an unknown tier");
+                GameData.Require(spawn.Faction >= 0 && spawn.Faction <= _config.FactionCount, "a base has an unknown faction");
+                _bPos[b] = spawn.Position;
+                _bTier[b] = spawn.Tier - 1;
+            }
+            _asteroidPos = new Vec2[map.Asteroids.Length];
+            _asteroidRadius = new float[map.Asteroids.Length];
+            for (int a = 0; a < _asteroidPos.Length; a++)
+            {
+                GameData.Require(IsInsideMap(map.Asteroids[a].Position), "an asteroid is outside the map");
+                GameData.Require(map.Asteroids[a].Radius > 0f && map.Asteroids[a].Radius < _half, "an asteroid has a bad radius");
+                _asteroidPos[a] = map.Asteroids[a].Position;
+                _asteroidRadius[a] = map.Asteroids[a].Radius;
+            }
+        }
+
+        // Everything that follows from base and asteroid positions. Also runs after a load.
+        private void BuildStaticGrids()
+        {
+            int count = _baseCount + _asteroidPos.Length;
+            _obstaclePos = new Vec2[count];
+            _obstacleRadius = new float[count];
+            for (int b = 0; b < _baseCount; b++)
+            {
+                _obstaclePos[b] = _bPos[b];
+                _obstacleRadius[b] = _data.BaseRadius;
+                _bSpawnDirection[b] = (-_bPos[b]).NormalizedOr(new Vec2(0f, 1f));
+                for (int s = 0; s < TurretSlots; s++)
+                    _tPos[b * TurretSlots + s] = _bPos[b] + _turretOffsets[s];
+            }
+            Array.Copy(_asteroidPos, 0, _obstaclePos, _baseCount, _asteroidPos.Length);
+            Array.Copy(_asteroidRadius, 0, _obstacleRadius, _baseCount, _asteroidPos.Length);
+
+            _obstacleGrid = new StaticCircleGrid(_half, 50f, _obstaclePos, _obstacleRadius, count,
+                ObstacleLookahead + ObstacleMargin + _largestUnitRadius);
+            _baseGrid = new StaticCircleGrid(_half, 50f, _bPos, _obstacleRadius, _baseCount, _baseGridReach);
+        }
+
+        private bool IsInsideMap(Vec2 p) =>
+            p.IsFinite && MathF.Abs(p.X) <= _half && MathF.Abs(p.Z) <= _half;
+
+        private Vec2 SpawnPointOf(int b) =>
+            _bPos[b] + _bSpawnDirection[b] * (_data.BaseRadius + _largestUnitRadius + 6f);
+
+        // ------------------------------------------------------------------ Turrets
+
+        private void PlaceTurret(int t, int type, bool finished)
+        {
+            float maxHp = _turretStats[type].MaxHp;
+            _tType[t] = (byte)type;
+            _tState[t] = (byte)(finished ? TurretState.Active : TurretState.Building);
+            _tHp[t] = finished ? maxHp : maxHp * NewTurretHpShare;
+            _tProgress[t] = 0f;
+            _tFacing[t] = _turretOffsets[t % TurretSlots].NormalizedOr(new Vec2(0f, 1f));
+            _tTarget[t] = EntityId.None;
+            _tNextFire[t] = _tick;
+            if (finished) _bActiveTurrets[t / TurretSlots]++;
+        }
+
+        private void ClearTurret(int t)
+        {
+            if (_tState[t] == (byte)TurretState.Empty) return;
+            if (_tState[t] == (byte)TurretState.Active) _bActiveTurrets[t / TurretSlots]--;
+            _tState[t] = (byte)TurretState.Empty;
+            _tHp[t] = 0f;
+            _tTarget[t] = EntityId.None;
+            _tGeneration[t] = EntityId.NextGeneration(_tGeneration[t]);
+        }
+
+        private void DestroyTurret(int t, int killer)
+        {
+            int b = t / TurretSlots, owner = _bOwner[b];
+            bool wasActive = _tState[t] == (byte)TurretState.Active;
+            Emit(new SimEvent
+            {
+                Type = SimEventType.TurretDestroyed, Faction = (ushort)owner, OtherFaction = (ushort)killer,
+                Source = TurretId(t), Position = _tPos[t], Item = _tType[t]
+            });
+            _fStats[owner].TurretsLost++;
+            _fStats[killer].TurretsDestroyed++;
+            ClearTurret(t);
+            if (!wasActive || _bActiveTurrets[b] > 0) return;
+            Emit(new SimEvent
+            {
+                Type = SimEventType.BaseConquerable, Faction = (ushort)owner, OtherFaction = (ushort)killer,
+                Source = EntityId.ForBase(b), Position = _bPos[b]
+            });
+        }
+
+        // ------------------------------------------------------------------ Tick
+
+        private void UpdateBases()
+        {
+            for (int b = 0; b < _baseCount; b++)
+            {
+                float work = _data.BaseTiers[_bTier[b]].BuildSpeed * _dt;
+                for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
+                    if (_tState[t] == (byte)TurretState.Building) UpdateConstruction(b, t, work);
+                if (_bUpgrade[b] >= 0f) UpdateUpgrade(b);
+                if (_bQueueCount[b] > 0) UpdateProduction(b, work);
+            }
+        }
+
+        private void UpdateConstruction(int b, int t, float work)
+        {
+            int type = _tType[t];
+            float buildTime = _data.Turrets[type].BuildTime, maxHp = _turretStats[type].MaxHp;
+            _tProgress[t] += work;
+            // Damage taken while building stays: hit points only grow by the share that was just built.
+            _tHp[t] = MathF.Min(maxHp, _tHp[t] + maxHp * (1f - NewTurretHpShare) * work / MathF.Max(buildTime, work));
+            if (_tProgress[t] < buildTime - ProgressSlack) return;
+            _tState[t] = (byte)TurretState.Active;
+            _bActiveTurrets[b]++;
+            _fStats[_bOwner[b]].TurretsBuilt++;
+            EmitTurretBuilt(t);
+        }
+
+        private void EmitTurretBuilt(int t) => Emit(new SimEvent
+        {
+            Type = SimEventType.TurretBuilt, Faction = _bOwner[t / TurretSlots], Source = TurretId(t),
+            Position = _tPos[t], Item = _tType[t]
+        });
+
+        private void UpdateUpgrade(int b)
+        {
+            _bUpgrade[b] += _dt;
+            if (_bUpgrade[b] < _data.BaseTiers[_bTier[b]].UpgradeTime - ProgressSlack) return;
+            _bUpgrade[b] = -1f;
+            _bTier[b]++;
+            RecomputeTotals(_bOwner[b]);
+            Emit(new SimEvent
+            {
+                Type = SimEventType.BaseUpgraded, Faction = _bOwner[b], Source = EntityId.ForBase(b),
+                Position = _bPos[b], Item = _bTier[b] + 1
+            });
+        }
+
+        private void UpdateProduction(int b, float work)
+        {
+            int first = b * ProductionSlots, type = _bQueue[first], owner = _bOwner[b];
+            float buildTime = _data.Units[type].BuildTime;
+            _bProduction[b] = MathF.Min(_bProduction[b] + work, buildTime);
+            if (_bProduction[b] < buildTime - ProgressSlack) return;
+
+            Vec2 spawn = SpawnPointOf(b) + _random.InCircle(4f);
+            int i = CreateUnit(type, owner, spawn, _bSpawnDirection[b]);
+            if (i < 0) return; // The world is full; the finished unit waits
+            RemoveFromQueue(b, 0);
+            _fStats[owner].UnitsBuilt++;
+            Emit(new SimEvent
+            {
+                Type = SimEventType.ProductionComplete, Faction = (ushort)owner, Source = EntityId.ForBase(b),
+                Target = _units.IdOf(i), Position = _uPos[i], Item = type
+            });
+            if (_bHasRally[b] == 0) return;
+
+            // Spread arrivals over a spiral, so they do not all fight for one point.
+            int n = _bRallyCount[b]++ % 24;
+            float angle = n * 2.39996f, distance = _largestUnitRadius * 2f * MathF.Sqrt(n);
+            Vec2 offset = new Vec2(MathF.Sin(angle), MathF.Cos(angle)) * distance;
+            StartOrder(i, new Order
+            {
+                Type = OrderType.Move, Position = FreePoint(_bRally[b] + offset, _unitRadius[type]),
+                SpeedCap = _unitStats[type].Speed
+            });
+        }
+
+        private void RemoveFromQueue(int b, int position)
+        {
+            int first = b * ProductionSlots;
+            for (int k = position; k < _bQueueCount[b] - 1; k++) _bQueue[first + k] = _bQueue[first + k + 1];
+            _bQueueCount[b]--;
+            _bQueue[first + _bQueueCount[b]] = 0;
+            if (position == 0) _bProduction[b] = 0f;
+            RecomputeTotals(_bOwner[b]);
+        }
+
+        // ------------------------------------------------------------------ Capture
+
+        private void UpdateCaptures()
+        {
+            for (int b = 0; b < _baseCount; b++)
+            {
+                if (_bActiveTurrets[b] == 0)
+                {
+                    UpdateCapture(b);
+                    continue;
+                }
+                _bCapture[b] = 0f;
+                _bCapturer[b] = Neutral;
+                _bContested[b] = 0;
+            }
+        }
+
+        private void UpdateCapture(int b)
+        {
+            int owner = _bOwner[b];
+            int found = CollectUnits(_bPos[b], _data.CaptureRadius, false);
+
+            // The faction that already made progress keeps its claim while it has a Conqueror here. Otherwise
+            // the closest Conqueror counts. Slot order breaks ties.
+            int conqueror = -1;
+            bool hasClaim = false;
+            float nearest = float.MaxValue;
+            for (int k = 0; k < found; k++)
+            {
+                int i = _scratch[k];
+                if (!_unitStats[_uType[i]].CanCapture || AreAllied(owner, _uFaction[i])) continue;
+                bool claim = _bCapture[b] > 0f && _uFaction[i] == _bCapturer[b];
+                float distance = Vec2.DistanceSquared(_uPos[i], _bPos[b]);
+                if (hasClaim && !claim) continue;
+                if (claim == hasClaim && distance >= nearest) continue;
+                hasClaim = claim;
+                nearest = distance;
+                conqueror = i;
+            }
+
+            bool contested = false;
+            int faction = conqueror >= 0 ? _uFaction[conqueror] : Neutral;
+            for (int k = 0; k < found && conqueror >= 0 && !contested; k++)
+                contested = !AreAllied(faction, _uFaction[_scratch[k]]);
+            _bContested[b] = (byte)(contested ? 1 : 0);
+
+            float gain = _dt / _data.CaptureTime;
+            bool foreignProgress = _bCapture[b] > 0f && _bCapturer[b] != faction;
+            if (conqueror < 0 || contested || foreignProgress)
+            {
+                _bCapture[b] = MathF.Max(0f, _bCapture[b] - gain * _data.CaptureDecayRate);
+                if (_bCapture[b] <= 0f) _bCapturer[b] = Neutral;
+                return;
+            }
+            _bCapturer[b] = (ushort)faction;
+            _bCapture[b] += gain;
+            if (_bCapture[b] < 1f - ProgressSlack) return;
+
+            RemoveUnit(conqueror, Neutral); // Used up, which is not a loss
+            _fStats[faction].BasesCaptured++;
+            _fStats[owner].BasesLost++;
+            SetOwner(b, faction);
+            for (int s = 0; s < TurretSlots; s++) ClearTurret(b * TurretSlots + s);
+            PlaceTurret(b * TurretSlots, (int)_data.CaptureTurret, true);
+            EmitTurretBuilt(b * TurretSlots);
+            StampBaseVision(b);
+            RememberBase(owner, b);
+            Emit(new SimEvent
+            {
+                Type = SimEventType.BaseCaptured, Faction = (ushort)faction, OtherFaction = (ushort)owner,
+                Source = EntityId.ForBase(b), Position = _bPos[b]
+            });
+        }
+
+        // Turrets stay as they are; the caller decides about them.
+        private void SetOwner(int b, int owner)
+        {
+            int old = _bOwner[b];
+            _bOwner[b] = (ushort)owner;
+            _bUpgrade[b] = -1f;
+            _bHasRally[b] = 0;
+            _bRally[b] = default;
+            _bRallyCount[b] = 0;
+            _bCapture[b] = 0f;
+            _bCapturer[b] = Neutral;
+            _bContested[b] = 0;
+            _bQueueCount[b] = 0;
+            _bProduction[b] = 0f;
+            Array.Clear(_bQueue, b * ProductionSlots, ProductionSlots);
+            for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++) _tTarget[t] = EntityId.None;
+            RecomputeTotals(old);
+            RecomputeTotals(owner);
+        }
+
+        // ------------------------------------------------------------------ Trusted server calls
+
+        /// <summary>
+        /// Server only: hands a base to a faction (0 for neutral) with its turrets. Clears its queue and capture progress.
+        /// </summary>
+        public bool SetBaseOwner(int baseIndex, int faction)
+        {
+            if (!IsBaseIndex(baseIndex) || !IsFactionId(faction)) return false;
+            if (faction != Neutral && !IsAliveFaction(faction)) return false;
+            SetOwner(baseIndex, faction);
+            StampBaseVision(baseIndex);
+            return true;
+        }
+
+        /// <summary>Server only: puts a finished turret in an empty slot for free.</summary>
+        public EntityId AddTurret(int baseIndex, int slot, TurretType type)
+        {
+            if (!IsBaseIndex(baseIndex) || slot < 0 || slot >= TurretSlots || (int)type >= _turretStats.Length)
+                return EntityId.None;
+            int t = baseIndex * TurretSlots + slot;
+            if (_tState[t] != (byte)TurretState.Empty) return EntityId.None;
+            PlaceTurret(t, (int)type, true);
+            return TurretId(t);
+        }
+
+        /// <summary>Server only: removes a turret as if it had been shot down.</summary>
+        public bool RemoveTurret(int baseIndex, int slot)
+        {
+            if (!IsBaseIndex(baseIndex) || slot < 0 || slot >= TurretSlots) return false;
+            int t = baseIndex * TurretSlots + slot;
+            if (_tState[t] == (byte)TurretState.Empty) return false;
+            DestroyTurret(t, Neutral);
+            return true;
+        }
+
+        private bool IsBaseIndex(int b) => b >= 0 && b < _baseCount;
+    }
+}

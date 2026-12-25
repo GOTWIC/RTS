@@ -1,0 +1,158 @@
+# RTS.Sim
+
+The authoritative game simulation: plain C# 9, no Unity types, no networking. The server owns a `World`, feeds it
+commands, steps it, and sends each client what that client's faction may see.
+
+Status: the signatures below are the contract. The implementation behind them is still being finished.
+
+```csharp
+var world = new World(new WorldConfig { Seed = 42, FactionCount = 8 }); // generates a map
+// for every command received since the last tick (faction comes from the connection, never from the message):
+RejectReason reason = world.Submit(faction, Command.Move(ids, count, new Vec2(x, z)));
+// TickRate times per second (default 20):
+world.Step();
+foreach (ref readonly SimEvent e in world.Events)
+{
+    SimEvent copy = e;
+    if (world.FilterEvent(faction, ref copy)) Send(copy);
+}
+int n = world.QueryUnits(faction, new Rect2(min, max), idBuffer); // idBuffer: EntityId[]
+for (int k = 0; k < n; k++)
+    if (world.TryGetUnit(faction, idBuffer[k], out UnitInfo unit)) Write(unit);
+```
+
+## Ground rules
+
+- **Single-threaded.** Call everything from one thread. Submit and query between Steps, never during one.
+- **Viewer.** Methods with a `viewer` parameter return only what that faction can see. `World.ServerView` (-1) sees
+  everything: never send its results to a client. An unknown viewer sees nothing.
+- **Factions.** 0 is `World.Neutral`, 1..`MaxFactionId` are players (human or AI, the simulation does not care).
+- **Coordinates.** `Vec2(X, Z)` is Unity's (x, 0, z). `Facing` is a unit vector; yaw is `atan2(X, Z)`.
+- **EntityId** is one `uint` (`Value`), safe to send. `default` is `None`. A stale id never resolves to a newer entity.
+- **Buffers.** List-filling methods take a `Span<T>` (an array converts by itself), write from index 0, and return
+  how many entries they wrote. They do not clear the rest. When the return value equals the buffer length, there may be
+  more. Order is deterministic, but not sorted by distance.
+- **Allocation.** Nothing allocates except where marked *allocates*. The event buffer grows to its peak size once.
+- **Errors.** Only the constructor, `TryLoad` with a bad config, `Save` to a failing stream, and `GetAsteroid` out of
+  range throw. Bad ids and arguments give `false`, 0, `None` or a `RejectReason`.
+
+## World
+
+### Lifecycle and state
+
+| Member | Meaning |
+|---|---|
+| `World(WorldConfig config)` | New match. *Allocates.* Throws `ArgumentException` for a bad config. Generates a map when `config.Map` is null |
+| `void Step()` | Advances one tick |
+| `ReadOnlySpan<SimEvent> Events` | Unfiltered events of the last Step, and of calls made just before it. Valid until the next Step |
+| `int Tick`, `int TickRate`, `double Time` | Current tick, ticks per second, simulated seconds |
+| `float MapHalfSize` | The map spans plus and minus this on both axes |
+| `int UnitCount`, `ProjectileCount`, `BaseCount`, `AsteroidCount`, `MaxFactionId` | Totals (unfiltered) |
+| `WorldConfig Config`, `GameData Data` | As passed in. Read only |
+| `Asteroid GetAsteroid(int index)` | Position and radius. Asteroids are public knowledge |
+| `WeaponDef GetWeapon(int weaponIndex)` | Weapon behind `SimEvent.Item` or `ProjectileInfo.Weapon`. Null if unknown |
+| `MatchInfo GetMatch()` | Over or not, winner and winning alliance, domination leader and progress |
+
+### Commands
+
+| Member | Meaning |
+|---|---|
+| `RejectReason Submit(int factionId, in Command command)` | Checks and applies at once. `None` means accepted. A rejection also raises `OrderRejected` for the sender |
+
+Build commands with the static methods of `Command`: `Move`, `AttackMove`, `Patrol`, `Attack`, `Stop`, `HoldPosition`,
+`Capture`, `Follow`, `Train`, `CancelTraining`, `SetRally`, `ClearRally`, `BuildTurret`, `CancelTurret`, `UpgradeBase`,
+`CancelUpgrade`. The `Units` array is not kept, so reuse it.
+
+- All fields may be garbage from a hostile client. When decoding, cap the array length you allocate yourself.
+- Units in the list that are dead or not the sender's are skipped. `NoValidUnits` if none remain.
+- Positions outside the map are clamped to it. NaN and infinity are rejected.
+- `InvalidTarget` covers "does not exist", "is hidden from you" and "wrong side" on purpose.
+- `Queued = true` appends behind the current order (up to `MaxQueuedOrders`). Follow, Capture and Idle-like orders:
+  Hold and Patrol give way to the queue, Follow ends when its target is gone, Capture when the base is taken.
+
+### Units and projectiles
+
+| Member | Meaning |
+|---|---|
+| `bool TryGetUnit(int viewer, EntityId id, out UnitInfo info)` | False if dead or hidden. Order fields only for the owner and ServerView (`HasOrders`) |
+| `int QueryUnits(int viewer, Vec2 center, float radius, Span<EntityId> results, QueryFilter filter = QueryFilter.All)` | Visible units whose centre is in the circle |
+| `int QueryUnits(int viewer, in Rect2 area, Span<EntityId> results, QueryFilter filter = QueryFilter.All)` | Same for a rectangle |
+| `int GetFactionUnits(int faction, Span<EntityId> results)` | All units of a faction, in slot order. Not filtered: for the owner and the server |
+| `bool TryGetProjectile(int viewer, EntityId id, out ProjectileInfo info)` | False if gone or hidden |
+| `int QueryProjectiles(int viewer, Vec2 center, float radius, Span<EntityId> results)` | Visible projectiles in the circle |
+| `int QueryProjectiles(int viewer, in Rect2 area, Span<EntityId> results)` | Same for a rectangle |
+
+`QueryFilter`: `All`, `Own` (viewer's own), `Allied` (own and allies), `Enemies` (everyone else, neutral included).
+With ServerView every filter acts as `All`.
+
+### Bases
+
+| Member | Meaning |
+|---|---|
+| `bool TryGetBase(int viewer, int baseIndex, out BaseInfo info)` | False only for a bad index. Position is always set; owner and tier are the last seen ones; see `IsExplored`, `IsVisible`, `HasPrivateInfo` |
+| `bool TryGetTurret(int viewer, int baseIndex, int slot, out TurretInfo info)` | False if the slot is empty or the turret is hidden. Slots 0..5 (`World.TurretSlots`) |
+| `bool TryGetTurret(int viewer, EntityId id, out TurretInfo info)` | Same by id |
+| `int GetProductionQueue(int viewer, int baseIndex, Span<UnitType> results)` | Entry 0 is in production. 0 entries unless the viewer owns the base |
+| `Vec2 GetTurretPosition(int baseIndex, int slot)` | Where a slot is. Public knowledge |
+
+Base ids are fixed: `EntityId.ForBase(baseIndex)`.
+
+### Fog of war
+
+| Member | Meaning |
+|---|---|
+| `bool IsVisible(int viewer, Vec2 position)` | Seen right now. Includes what allies see |
+| `bool IsExplored(int viewer, Vec2 position)` | Seen now or earlier |
+| `FogState GetFog(int viewer, Vec2 position)` | `Unexplored`, `Explored` or `Visible` |
+| `int FogWidth`, `float FogCellSize` | The fog is a square grid of FogWidth x FogWidth cells, starting at (-half, -half), row by row along X |
+| `int CopyFog(int viewer, Span<byte> results)` | `FogState` per cell. Returns cells written, or 0 if the buffer is smaller than FogWidth² |
+
+Fog is refreshed every `VisionInterval` ticks (default 5, so up to 0.25 s old).
+
+### Events
+
+| Member | Meaning |
+|---|---|
+| `bool FilterEvent(int viewer, ref SimEvent e)` | False if the viewer must not learn of it. Otherwise blanks the fields it must not see (for example the id of a hidden shooter), so pass a copy |
+
+Field meaning per type is documented on `SimEventType`.
+
+### Factions, alliances and players
+
+| Member | Meaning |
+|---|---|
+| `bool TryGetFaction(int faction, out FactionInfo info)` | Resources, income, population, counts, `FactionStats`, controller, alliance. Not filtered: private to that faction |
+| `bool TryAddFaction(FactionController controller, out int faction, int baseIndex = -1)` | Late joiner. Gets a neutral base (the most remote one by default), start turrets, units and resources. False when no id or neutral base is left |
+| `bool RemoveFaction(int faction, bool regarrison = true)` | Gone for good: units vanish, bases turn neutral. Raises `FactionEliminated` with Item 1 |
+| `bool SetController(int faction, FactionController controller)` | Label only, for example Human to None on disconnect and back on reconnect. The faction keeps everything, and its units keep their orders |
+| `bool AreAllied(int a, int b)` | The only side check in the simulation. True for the same faction or a shared alliance id |
+| `int GetAlliance(int faction)`, `bool SetAlliance(int faction, int alliance)` | 0 is none. Takes effect at once: shared vision, no targeting, no damage, mutual repair. Allies win together |
+
+A dropped player: call `SetController(faction, None)` and keep the faction, or hand it to an AI with `Ai`. Call
+`RemoveFaction` once you give up on them.
+
+### Trusted server calls
+
+`EntityId SpawnUnit(UnitType, int faction, Vec2)`, `bool KillUnit(EntityId)`, `bool SetUnitHp(EntityId, float)`,
+`bool SetResources(int faction, float metal, float energy)`, `bool SetBaseOwner(int baseIndex, int faction)`,
+`EntityId AddTurret(int baseIndex, int slot, TurretType)`, `bool RemoveTurret(int baseIndex, int slot)`.
+Free and unchecked: never reachable from a client.
+
+### Persistence
+
+| Member | Meaning |
+|---|---|
+| `byte[] Save()` | Whole world with version and checksum. *Allocates* |
+| `void Save(Stream stream)` | Same, written to a stream. *Allocates* |
+| `static bool TryLoad(byte[] data, WorldConfig config, out World world, out LoadError error)` | *Allocates.* Never throws for bad data. Use the config of the original match; its Map and Seed are ignored |
+| `ulong ComputeStateHash()` | Hash of everything that is saved. Reuses a buffer after the first call. Takes about as long as Save |
+
+A loaded world continues exactly like the original. Save between Steps. Not saved: `Events`, `Config`, `Data`.
+
+## Other types
+
+- `WorldConfig`, `MatchRules`, `MapSettings`, `MapDefinition`, `BaseSpawn`, `Asteroid`: setup.
+- `GameData` (`UnitDef`, `TurretDef`, `WeaponDef`, `BaseTierDef`): every gameplay number. `GameData.CreateDefault()`.
+- `MapGenerator.Generate(MapSettings settings, float mapHalfSize, int factionCount, GameData data, ulong seed)`:
+  returns a `MapDefinition`. *Allocates.*
+- `UnitInfo`, `ProjectileInfo`, `BaseInfo`, `TurretInfo`, `FactionInfo`, `FactionStats`, `MatchInfo`: plain structs.

@@ -1,0 +1,7 @@
+{
+    "name": "RTS.Ai",
+    "rootNamespace": "Rts.Ai",
+    "references": ["RTS.Sim", "RTS.Protocol", "RTS.Session"],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

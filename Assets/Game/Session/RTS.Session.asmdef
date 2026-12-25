@@ -1,0 +1,11 @@
+{
+    "name": "RTS.Session",
+    "rootNamespace": "Rts.Session",
+    "references": [
+        "RTS.Sim",
+        "RTS.Protocol"
+    ],
+    "autoReferenced": true,
+    "noEngineReferences": true,
+    "defineConstraints": []
+}
