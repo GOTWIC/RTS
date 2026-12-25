@@ -495,6 +495,49 @@ namespace Rts.Session.Tests
             public void Think(World world, int faction) { }
         }
 
+        private sealed class NamedBrain : IBrain
+        {
+            public NamedBrain(string name) { Name = name; }
+            public string Name { get; }
+            public void Think(World world, int faction) { }
+        }
+
+        private static int ClanMembers(ClientGame game) => game.Clans.Values.Sum(c => c.Members.Length);
+
+        [Test]
+        public void AiPlayersFormClansAmongThemselves()
+        {
+            var net = new Loopback(new ServerGame.Settings { SubstituteBrain = _ => new IdleBrain() }, Loopback.Config(8));
+            for (int f = 1; f <= 6; f++) { net.Server.SetBrain(f, new NamedBrain("Pilot " + f)); }
+            ClientGame a = net.Join("Ann", "token-ann-1", out _), b = net.Join("Bob", "token-bob-1", out int bob);
+            var news = new List<string>();
+            a.ChatArrived += m => news.Add(m.Text);
+            // Bob is away with a computer looking after his bases. That is no reason to sign him up
+            net.Leave(bob);
+            net.Run(20 * 230);
+            Assert.AreEqual(0, a.Clans.Count, "not in the first minutes");
+            net.Run(20 * 1200);
+            Assert.Greater(a.Clans.Count, 0);
+            Assert.IsTrue(news.Any(n => n.Contains("founded the clan")));
+            Assert.IsFalse(a.Clans.Values.Any(c => c.Members.Contains(a.Faction) || c.Members.Contains(b.Faction)));
+            Assert.IsTrue(a.Clans.Values.All(c => c.Members.Length >= 2 && c.Members.Length <= a.MaxClanSize && !c.Open));
+            int sides = 8 - ClanMembers(a) + a.Clans.Count;
+            Assert.GreaterOrEqual(sides, 3);
+        }
+
+        [Test]
+        public void NobodyFormsClansInSmallMatchesOrWhenTurnedOff()
+        {
+            foreach ((int players, bool allowed) in new[] { (4, true), (8, false) })
+            {
+                var net = new Loopback(new ServerGame.Settings { AiClans = allowed }, Loopback.Config(players));
+                for (int f = 2; f <= players; f++) { net.Server.SetBrain(f, new NamedBrain("Pilot " + f)); }
+                ClientGame a = net.Join("Ann", "token-ann-1", out _);
+                net.Run(20 * 900);
+                Assert.AreEqual(0, a.Clans.Count);
+            }
+        }
+
         [Test]
         public void AiPlayersAnswerInvitations()
         {

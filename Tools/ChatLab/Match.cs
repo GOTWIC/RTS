@@ -130,6 +130,7 @@ internal sealed class Match : IDisposable
             {
                 if (quiet) { continue; }
                 if (e.Type == SimEventType.BaseCaptured && e.OtherFaction != 0) { Console.WriteLine($"{Stamp()}      * {match.Game.NameOf(e.Faction)} takes a base from {match.Game.NameOf(e.OtherFaction)}"); }
+                if (e.Type == SimEventType.AllianceChanged) { Console.WriteLine($"{Stamp()}      * {match.Game.NameOf(e.Faction)} " + (e.Item != 0 ? "is in clan " + e.Item : "has no clan now")); }
                 if (e.Type == SimEventType.FactionEliminated) { Console.WriteLine($"{Stamp()}      * {match.Game.NameOf(e.Faction)} is out"); }
             }
             long before = Stopwatch.GetTimestamp();

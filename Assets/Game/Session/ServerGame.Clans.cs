@@ -71,7 +71,7 @@ namespace Rts.Session
                     if (wanted.Requests.Count >= MaxRequests) { return ClanResult.NotAllowed; }
                     if (wanted.Requests.Add(faction)) { clansChanged = true; Tell(wanted.Leader, NameOf(faction) + " asks to join your clan"); }
                     // An AI that leads a clan decides by itself
-                    if (players[wanted.Leader]?.Brain != null) { AskAi(wanted.Id, faction, faction); }
+                    if (IsAiPlayer(wanted.Leader)) { AskAi(wanted.Id, faction, faction); }
                     return ClanResult.Done;
                 case ClanAction.Leave:
                     if (own == null) { return ClanResult.NotInClan; }
@@ -87,7 +87,7 @@ namespace Rts.Session
                     if (!own.Invited.Add(target)) { return ClanResult.Done; }
                     clansChanged = true;
                     Tell(target, $"{NameOf(faction)} invites you to the clan {own.Name}");
-                    if (players[target]?.Brain != null && !IsConnected(target)) { AskAi(own.Id, target, faction); }
+                    if (IsAiPlayer(target)) { AskAi(own.Id, target, faction); }
                     return ClanResult.Done;
                 case ClanAction.Decline:
                     // The invited player says no, or the leader refuses a request
@@ -198,6 +198,7 @@ namespace Rts.Session
 
         private void UpdateClans()
         {
+            ConsiderAiClans();
             for (int i = answers.Count - 1; i >= 0; i--)
             {
                 AiAnswer answer = answers[i];

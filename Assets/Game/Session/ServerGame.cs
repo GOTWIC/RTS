@@ -37,6 +37,8 @@ namespace Rts.Session
             /// <summary>Lets clients watch without playing. They see the whole map, so only for matches of AIs or friends.</summary>
             public bool AllowSpectators;
             public bool AllowClans = true;
+            /// <summary>Computer players found and join clans among themselves.</summary>
+            public bool AiClans = true;
             /// <summary>0 allows a third of all players, so a clan can't win just by inviting everyone.</summary>
             public int MaxClanSize;
             /// <summary>Takes over from a player who left. Null leaves their faction idle.</summary>
