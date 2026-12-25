@@ -399,6 +399,45 @@ MonoBehaviour:
       Engines:
       - {x: -0.9645896, y: -0.0841326, z: -5.695168}
       - {x: 0.9645896, y: -0.0841326, z: -5.695168}
+    - Name: Ship_Support_B
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 62d036b1c9a5ee64898c3d86ab5cf3a7, type: 2}
+        - {fileID: 4300000, guid: 7645ae4dcd2426f4ea7cea1ee4bff438, type: 2}
+        - {fileID: 4300000, guid: 119e21da87418a34486c2a6b585a2be2, type: 2}
+        - {fileID: 4300000, guid: 86b758fdf73377f40bc55f3b4089867c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 461a2edf715854c47ad6233b49f487b9, type: 2}
+      Radius: 7.40326
+      Muzzles:
+      - {x: -1.1575284, y: 0.03396787, z: 6.036217}
+      - {x: 1.1575284, y: 0.03396787, z: 6.036217}
+      Grips: []
+      Engines:
+      - {x: -1.5493073, y: -0.05507278, z: -5.432218}
+      - {x: -0.51643574, y: -0.05507278, z: -5.432218}
+      - {x: 0.51643574, y: -0.05507278, z: -5.432218}
+      - {x: 1.5493073, y: -0.05507278, z: -5.432218}
   Turrets:
   - Designs:
     - Name: Turret_Missile
