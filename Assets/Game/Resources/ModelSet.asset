@@ -838,7 +838,197 @@ MonoBehaviour:
   - Designs: []
   - Designs: []
   - Designs: []
-  - Designs: []
+  - Designs:
+    - Name: Struct_Shield_L1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 5cd622a5ffaa1754c943efdcbb2b88d1, type: 2}
+        - {fileID: 4300000, guid: 6461cc5eecd62e64e923fed1b8956170, type: 2}
+        - {fileID: 4300000, guid: 36421daa69c8598469c7b5bbd383b435, type: 2}
+        - {fileID: 4300000, guid: 69d81af031f156c4d8f77a5cc8407bc0, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: e0cec090d7634854380670e02623e398, type: 2}
+      Radius: 6.46957
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 2.43, z: 0}
+    - Name: Struct_Shield_L2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: cd59106f45dd4e341a022f97c93c8978, type: 2}
+        - {fileID: 4300000, guid: 902e6d53a2c9de54c95c2f35d334ab25, type: 2}
+        - {fileID: 4300000, guid: 373aaed7e9c9f9e48b7f6908d00ed48c, type: 2}
+        - {fileID: 4300000, guid: e347b72949b520542917c4e4ea9f0e0b, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 1d19ce56bb78eb44fbc7f61ce70c4898, type: 2}
+      Radius: 7.8495054
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 5.256, z: 0}
+    - Name: Struct_Shield_L3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: f817d7bc17241dd4881d7e159018e5f7, type: 2}
+        - {fileID: 4300000, guid: 7dfc12cd3027b5d4083c8b17406b706c, type: 2}
+        - {fileID: 4300000, guid: cd23a9ea7ee0bc548abd0a87420d4d0b, type: 2}
+        - {fileID: 4300000, guid: 3fc4982a01891ad43bb4222c331704c9, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7ee20f3644eeaf94daa67cf2d7b834dd, type: 2}
+      Radius: 10.176971
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 7.1679997, z: 0}
+    - Name: Struct_Shield_L4
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 6c5f422ac2ef1f44ebfae9ede173b7eb, type: 2}
+        - {fileID: 4300000, guid: f4fe832033d51e9428bf636c9a791f99, type: 2}
+        - {fileID: 4300000, guid: 65ff429651c439c46ba7d3f8f5cb3cb3, type: 2}
+        - {fileID: 4300000, guid: c97492873bc44a74cbc876b2bb1dbe52, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 308ee6346fbf82d41acf0057f08da1ff, type: 2}
+      Radius: 11.78567
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 8.571, z: 0}
+    - Name: Struct_Shield_L5
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: c29bbee070c22d046b66df5d6f85bc20, type: 2}
+        - {fileID: 4300000, guid: d27b498aa72d1794d8318b0910aa91d8, type: 2}
+        - {fileID: 4300000, guid: f343983873add12439a52827c6df30cc, type: 2}
+        - {fileID: 4300000, guid: 2e500747f5a4bd240b51552ea38713be, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 14356359eaf81e34ab0f52c3be4de05c, type: 2}
+      Radius: 13.027067
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 10.806, z: 0}
   - Designs:
     - Name: Struct_Shipyard_L1
       Parts:
