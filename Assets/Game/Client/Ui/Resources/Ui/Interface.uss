@@ -345,7 +345,8 @@
 .chat { width: 430px; margin-bottom: 10px; align-items: flex-start; }
 .chat__list { width: 430px; max-height: 190px; flex-shrink: 1; }
 .chat--open .chat__list { max-height: 290px; min-height: 120px; background-color: var(--glass); border-width: 1px; border-color: var(--line); border-top-color: var(--line-bright); border-bottom-width: 0; border-top-left-radius: 3px; border-top-right-radius: 3px; padding: 6px 4px 6px 0; }
-.chat__line { flex-direction: row; padding: 2px 10px; align-items: flex-start; flex-shrink: 0; }
+.chat__line { flex-direction: row; padding: 2px 10px; margin-bottom: 1px; align-items: flex-start; align-self: flex-start; flex-shrink: 0; max-width: 430px; background-color: rgba(7, 11, 16, 0.5); border-radius: 2px; }
+.chat--open .chat__line { align-self: stretch; background-color: rgba(0, 0, 0, 0); margin-bottom: 0; }
 .chat--open .chat__line:hover { background-color: var(--raised); }
 .chat__names { flex-direction: row; flex-shrink: 0; margin-right: 8px; }
 .chat__from { -unity-font-definition: url("Fonts/IBMPlexSansCondensed-SemiBold.ttf"); }

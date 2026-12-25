@@ -562,7 +562,8 @@ namespace Rts.Client
                 if (lights[i].Age / lights[i].Life > lights[oldest].Age / lights[oldest].Life) { oldest = i; }
             }
             ref PooledLight l = ref lights[oldest];
-            l.Light.transform.position = place + Vector3.up * 5f;
+            // High enough that the nearest hull is lit brightly but keeps its texture
+            l.Light.transform.position = place + Vector3.up * (range * 0.16f);
             l.Light.range = range;
             l.Light.color = new Color(1f, 0.68f, 0.4f);
             l.Light.enabled = true;
