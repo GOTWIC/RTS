@@ -1,9 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using Mirror;
-using System.Linq;
 
 public class TurretCustomization : NetworkBehaviour
 {
@@ -14,79 +11,31 @@ public class TurretCustomization : NetworkBehaviour
 
     [SerializeField] private GameObject gunBase = null;
 
-    [SerializeField] private List<Material> turretAccents;
-    [SerializeField] private List<GameObject> listOfChildren;
+    private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+
+    private readonly List<Material> turretAccents = new List<Material>();
+    private bool? shownAsMine = null;
 
     void Start()
     {
-        List<Material> turretMaterials;
-
-        GetChildRecursive(gunBase);
-
-        listOfChildren.Add(gunBase);
-
-        foreach (GameObject g in listOfChildren)
+        // Parts with two materials use the second one as their accent colour
+        foreach (Renderer rend in gunBase.GetComponentsInChildren<Renderer>(true))
         {
-            if(!g.TryGetComponent<Renderer>(out Renderer rend)) { continue; }
-
-            turretMaterials = rend.materials.ToList();
-
-            if(turretMaterials.Count == 2)
-            {
-                turretAccents.Add(turretMaterials[1]);
-            }
-
-            /*
-
-            foreach(Material mat in turretMaterials)
-            {
-                if (mat.name == "Main color 02")
-                {
-                    turretAccents.Add(mat);
-                }
-            }
-            */
-        }
-    }
-
-    private void GetChildRecursive(GameObject obj)
-    {
-        if (null == obj)
-            return;
-
-        foreach (Transform child in obj.transform)
-        {
-            if (null == child)
-                continue;
-            //child.gameobject contains the current child you can do whatever you want like add it to an array
-            listOfChildren.Add(child.gameObject);
-            GetChildRecursive(child.gameObject);
+            Material[] materials = rend.materials;
+            if (materials.Length == 2) { turretAccents.Add(materials[1]); }
         }
     }
 
     void Update()
     {
-        updateTurretColors();
-    }
+        // Only touch materials when ownership changes
+        if (shownAsMine == hasAuthority) { return; }
+        shownAsMine = hasAuthority;
 
-    private void updateTurretColors()
-    {
-        if (hasAuthority)
+        foreach (Material turretAccent in turretAccents)
         {
-            foreach (Material turretAccent in turretAccents)
-            {
-                turretAccent.color = albedoColorPlayer;
-                turretAccent.SetColor("_EmissionColor", emissionColorPlayer);
-            }
-        }
-
-        else
-        {
-            foreach (Material turretAccent in turretAccents)
-            {
-                turretAccent.color = albedoColorEnemy;
-                turretAccent.SetColor("_EmissionColor", emissionColorEnemy);
-            }
+            turretAccent.color = hasAuthority ? albedoColorPlayer : albedoColorEnemy;
+            turretAccent.SetColor(EmissionColor, hasAuthority ? emissionColorPlayer : emissionColorEnemy);
         }
     }
 }

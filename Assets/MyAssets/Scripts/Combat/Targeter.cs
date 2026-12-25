@@ -28,14 +28,18 @@ public class Targeter : NetworkBehaviour
     #region Server
 
 
-    // This command is very questionable, look into later (client shouldn't be making decisons without validation)
+    // Runs on the server with input from a client, so nothing in it can be trusted
     [Command]
-    public void CmdSetTarget(GameObject targetObject, string targetSetter)
+    public void CmdSetTarget(GameObject targetObject)
     {
-        if(!targetObject.TryGetComponent<Targetable>(out Targetable target)) { return; }
+        if (targetObject == null) { return; }
+        if (!targetObject.TryGetComponent<Targetable>(out Targetable target)) { return; }
+
+        // Players can't attack what they own
+        if (target.connectionToClient == connectionToClient) { return; }
 
         this.target = target;
-        this.targetSetter = targetSetter;
+        targetSetter = "user";
     }
 
     [Server]
@@ -51,6 +55,7 @@ public class Targeter : NetworkBehaviour
     public void clearTarget()
     {
         target = null;
+        targetSetter = string.Empty;
     }
 
     #endregion

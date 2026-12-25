@@ -15,22 +15,25 @@ public class Spawner : NetworkBehaviour//, IPointerClickHandler
     [SerializeField] private GameObject[] spawnableUnits;
     [SerializeField] private GameObject[] spawnableTurrets;
 
-    private GameObject[] turrets = new GameObject[6];
-    private List<int> openTurretLocations = new List<int>();
+    private GameObject[] turrets;
+
+    private void Awake()
+    {
+        turrets = new GameObject[turretLocations.Length];
+    }
 
     #region Server
 
     [Command]
     public void CmdSpawnUnit(int unitID)
     {
-        GameObject unitPrefab = spawnableUnits[unitID];
+        // The ID comes from a client, so it can be anything
+        if (unitID < 0 || unitID >= spawnableUnits.Length) { return; }
 
         Vector3 spawnPoint = new Vector3(unitSpawnPoint.position.x, 0, unitSpawnPoint.position.z);
 
         // Spawns on Server
-        GameObject prefabInstance = Instantiate(unitPrefab, spawnPoint, unitSpawnPoint.rotation);
-
-        Debug.Log(spawnPoint);
+        GameObject prefabInstance = Instantiate(spawnableUnits[unitID], spawnPoint, unitSpawnPoint.rotation);
 
         // Spawns on Network
         // "connectionToClient" makes sure that the spawned object belongs to me
@@ -40,104 +43,70 @@ public class Spawner : NetworkBehaviour//, IPointerClickHandler
     [Command]
     public void CmdSpawnTurret(int turretID)
     {
-        if(openTurretLocations.Count == 0) { return; }
-
-        int availableIndex = openTurretLocations[0];
-
-        GameObject turretPrefab = spawnableTurrets[turretID];
-
-        GameObject prefabInstance = Instantiate(turretPrefab, turretLocations[availableIndex].position, turretLocations[availableIndex].rotation);
-        NetworkServer.Spawn(prefabInstance, connectionToClient);
-        turrets[availableIndex] = prefabInstance;
-
-        // Since the location is now taken, remove it from the list of available spots
-        openTurretLocations.RemoveAt(0);
-
-        // Add the turret's target point to the building's targetable script
-        targetable.addTargetPoint(prefabInstance.GetComponent<Turret>().getTargetPoint());
+        ServerSpawnTurret(turretID);
     }
 
     [Server]
     public void ServerSpawnTurret(int turretID)
     {
-        ServerTurretUpdate();
-        if (openTurretLocations.Count == 0) { return; }
+        if (turretID < 0 || turretID >= spawnableTurrets.Length) { return; }
 
-        int availableIndex = openTurretLocations[0];
+        int index = getOpenTurretLocation();
+        if (index < 0) { return; }
 
-        GameObject turretPrefab = spawnableTurrets[turretID];
-
-        GameObject prefabInstance = Instantiate(turretPrefab, turretLocations[availableIndex].position, turretLocations[availableIndex].rotation);
+        Transform location = turretLocations[index];
+        GameObject prefabInstance = Instantiate(spawnableTurrets[turretID], location.position, location.rotation);
         NetworkServer.Spawn(prefabInstance, connectionToClient);
-        turrets[availableIndex] = prefabInstance;
-
-        // Since the location is now taken, remove it from the list of available spots
-        openTurretLocations.RemoveAt(0);
-
+        turrets[index] = prefabInstance;
 
         // Add the turret's target point to the building's targetable script
         targetable.addTargetPoint(prefabInstance.GetComponent<Turret>().getTargetPoint());
     }
 
+    // Hands the base and its turrets to a player, or back to the server if newOwner is null
+    [Server]
+    public void ServerSetOwner(NetworkConnectionToClient newOwner)
+    {
+        setOwner(netIdentity, newOwner);
+
+        foreach (GameObject turret in turrets)
+        {
+            if (turret != null) { setOwner(turret.GetComponent<NetworkIdentity>(), newOwner); }
+        }
+    }
+
+    private static void setOwner(NetworkIdentity identity, NetworkConnectionToClient newOwner)
+    {
+        if (identity.connectionToClient == newOwner) { return; }
+        if (identity.connectionToClient != null) { identity.RemoveClientAuthority(); }
+        if (newOwner != null) { identity.AssignClientAuthority(newOwner); }
+    }
+
+    // First location whose turret was destroyed or never built, or -1
+    private int getOpenTurretLocation()
+    {
+        for (int i = 0; i < turretLocations.Length; i++)
+        {
+            if (turrets[i] == null) { return i; }
+        }
+        return -1;
+    }
+
     void Update()
     {
-        if (hasAuthority)
-        {
-            baseUIParent.SetActive(true);
-            turretUpdate();
-        }
-        else
-            baseUIParent.SetActive(false);   
+        baseUIParent.SetActive(hasAuthority);
 
+        if (isServer) { ServerTurretUpdate(); }
     }
 
-    [Command]
-    private void turretUpdate()
-    {
-        // Iterate through each turret
-        for (int i = 0; i < turrets.Length; i++)
-        {
-            GameObject turret = turrets[i];
-
-            // If the index has no turret, then it was destroyed or not created,
-            // so add it to the list of available spots
-            if (turret == null)
-            {
-                if (openTurretLocations.Contains(i)) { continue; }
-                openTurretLocations.Add(i);
-                continue;
-            }
-
-            
-            // The index has a turret, so update it's position and rotation
-            Transform location = (Transform)turretLocations.GetValue(i);
-            turret.transform.position = location.position;
-            turret.transform.rotation = location.rotation;
-        }
-    }
-
+    // Keeps turrets attached to the base
     [Server]
     private void ServerTurretUpdate()
     {
-        // Iterate through each turret
-        for (int i = 0; i < turrets.Length; i++)
+        for (int i = 0; i < turretLocations.Length; i++)
         {
-            GameObject turret = turrets[i];
-
-            // If the index has no turret, then it was destroyed or not created,
-            // so add it to the list of available spots
-            if (turret == null)
-            {
-                if (openTurretLocations.Contains(i)) { continue; }
-                openTurretLocations.Add(i);
-                continue;
-            }
-
-
-            // The index has a turret, so update it's position and rotation
-            Transform location = (Transform)turretLocations.GetValue(i);
-            turret.transform.position = location.position;
-            turret.transform.rotation = location.rotation;
+            if (turrets[i] == null) { continue; }
+            turrets[i].transform.SetPositionAndRotation(turretLocations[i].position, turretLocations[i].rotation);
         }
     }
 

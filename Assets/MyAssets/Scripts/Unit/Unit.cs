@@ -27,7 +27,7 @@ public class Unit : NetworkBehaviour
 
     private void OnDestroy()
     {
-        health.ServerOnDie += dyingSequence;
+        health.ServerOnDie -= dyingSequence;
     }
 
     public UnitMovement getUnitMovement()

@@ -41,9 +41,14 @@ public class Targetable : NetworkBehaviour
         targetingPoints.Add(targetPoint);
     }
 
-    public void Start()
+    // Ignores points whose turret was destroyed earlier this frame
+    public bool hasTargetingPoints()
     {
-
+        foreach (Transform point in targetingPoints)
+        {
+            if (point != null) { return true; }
+        }
+        return false;
     }
 
     [ServerCallback]
@@ -51,11 +56,7 @@ public class Targetable : NetworkBehaviour
     {
         if (targetingPoints == null) { return; }
 
-        foreach(Transform turret in targetingPoints)
-        {
-            if (turret == null)
-                targetingPoints.Remove(turret);
-        }
+        targetingPoints.RemoveAll(turret => turret == null);
     }
 
     public string getTargetType()

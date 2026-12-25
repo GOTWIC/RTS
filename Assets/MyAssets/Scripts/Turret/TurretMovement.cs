@@ -81,7 +81,7 @@ public class TurretMovement : NetworkBehaviour
         // Rotate the horizontal module
         horizontalModule.rotation = Quaternion.RotateTowards(horizontalModule.rotation, targetRotationH, rotationSpeedH * Time.deltaTime);
         // Return the distance left to rotate
-        return (int)(targetRotationH.eulerAngles - horizontalModule.rotation.eulerAngles).y;
+        return (int)Mathf.Abs(Mathf.DeltaAngle(horizontalModule.rotation.eulerAngles.y, targetRotationH.eulerAngles.y));
     }
 
     private int RotateVertically(int angle)
@@ -89,7 +89,7 @@ public class TurretMovement : NetworkBehaviour
         Quaternion targetRotationV = verticalModule.rotation;
         targetRotationV = Quaternion.Euler(270 + angle, verticalModule.rotation.eulerAngles.y, verticalModule.rotation.eulerAngles.z);
         verticalModule.rotation = Quaternion.RotateTowards(verticalModule.rotation, targetRotationV, rotationSpeedV * Time.deltaTime);
-        return (int)(targetRotationV.eulerAngles - verticalModule.rotation.eulerAngles).x;
+        return (int)Quaternion.Angle(verticalModule.rotation, targetRotationV);
     }
 
     private void tryToFire(int hDiff, int vDiff)
@@ -104,6 +104,8 @@ public class TurretMovement : NetworkBehaviour
         GameObject projectileInstance = Instantiate(
                 projectilePrefab, projectileSpawnPoint.position, Quaternion.identity);
         TurretProjectile projectile = projectileInstance.GetComponent<TurretProjectile>();
+        // The target has to be set before spawning, so it is part of the spawn message
+        projectile.setTargetPosition(targeter.getTarget().getTargetPoint().position);
         NetworkServer.Spawn(projectileInstance, connectionToClient);
 
         /*
@@ -112,8 +114,6 @@ public class TurretMovement : NetworkBehaviour
         TurretProjectile smoke = smokeInstance.GetComponent<TurretProjectile>();
         NetworkServer.Spawn(smokeInstance, connectionToClient);
         */
-
-        projectile.setTargetPosition(targeter.getTarget().getTargetPoint().position);
 
         lastFireTime = Time.time;
     }

@@ -63,9 +63,14 @@ public class UnitFiring : NetworkBehaviour
         }
 
         // Rotate to target
-        Quaternion targetRotation = Quaternion.LookRotation(targetTransform.position - transform.position);
-
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+        // (only around the vertical axis, so units don't tip over towards high or low targets)
+        Vector3 toTarget = targetTransform.position - transform.position;
+        toTarget.y = 0;
+        if (toTarget != Vector3.zero)
+        {
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation, Quaternion.LookRotation(toTarget), rotationSpeed * Time.deltaTime);
+        }
         
         
         if (Time.time > (1 / fireRate) + lastFireTime)

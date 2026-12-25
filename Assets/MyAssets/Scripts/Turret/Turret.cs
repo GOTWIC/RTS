@@ -50,7 +50,7 @@ public class Turret : NetworkBehaviour
 
     private void OnDestroy()
     {
-        health.ServerOnDie += dyingSequence;
+        health.ServerOnDie -= dyingSequence;
     }
 
 

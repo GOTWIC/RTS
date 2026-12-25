@@ -13,19 +13,26 @@ public class UnitEnemyRadar : NetworkBehaviour
     [SerializeField] GameObject radarBounds = null;
     [SerializeField] private List<Targetable> enemiesInRange = new List<Targetable>();
 
+    private float nextScanTime = 0f;
 
     #region Server
 
     [ServerCallback]
     private void Start()
     {
-        radarBounds.transform.localScale = new Vector3(detectionRange * 2, detectionRange * 2, detectionRange * 2);        
+        radarBounds.transform.localScale = new Vector3(detectionRange * 2, detectionRange * 2, detectionRange * 2);
+
+        // Spread the scans of many units over different frames
+        nextScanTime = Time.time + Random.Range(0f, EnemyScanner.ScanInterval);
     }
 
     [ServerCallback]
     private void Update()
     {
-        updateEnemyRadar();
+        if (Time.time < nextScanTime) { return; }
+        nextScanTime = Time.time + EnemyScanner.ScanInterval;
+
+        EnemyScanner.FindEnemyUnits(transform.position, detectionRange, connectionToClient, enemiesInRange);
 
         // Check if there is a target
         if(targeter.getTarget() != null)
@@ -44,64 +51,14 @@ public class UnitEnemyRadar : NetworkBehaviour
             return; 
         }
 
-        // For now, do nothing 
-        if(agent.hasPath) {}
-
         scanForEnemy(); 
-    }
-
-    [Server]
-    private void AddEnemy(Targetable target)
-    {
-        enemiesInRange.Add(target);
-    }
-
-    [Server]
-    private void RemoveEnemy(Targetable target)
-    {
-        enemiesInRange.Remove(target);
     }
 
     [Server]
     private void scanForEnemy()
     {
-        if (enemiesInRange.Count == 0) { return; }
-
-        while (enemiesInRange[0] == null)
-        {
-            enemiesInRange.RemoveAt(0);
-            if (enemiesInRange.Count == 0) { return; }
-        }
-
-        // For now, just pick the first enemy
-        // Later, we can pick the closest enemy, or we can prioritize defenses/buildings of units, etc
-        targeter.ServerSetTarget(enemiesInRange[0].gameObject, "radar");
-    }
-
-    [Server]
-    private void updateEnemyRadar()
-    {
-        Collider[] hitColliders = Physics.OverlapSphere(transform.position, detectionRange);
-        List<Targetable> targets = new List<Targetable>();
-
-        foreach (var other in hitColliders)
-        {
-            // Continue if object is not targetable
-            if (!other.TryGetComponent<Targetable>(out Targetable target)) { continue; }
-
-            // Continue if the object is a friendly
-            if (other.TryGetComponent<NetworkIdentity>(out NetworkIdentity networkIdentity))
-            {
-                if (networkIdentity.connectionToClient == connectionToClient) { continue; }
-            }
-
-            // For now, only target units
-            if (!other.TryGetComponent<Unit>(out Unit unit)) { continue; }
-
-            targets.Add(target);
-        }
-
-        enemiesInRange = targets;
+        Targetable closest = EnemyScanner.Closest(transform.position, enemiesInRange);
+        if (closest != null) { targeter.ServerSetTarget(closest.gameObject, "radar"); }
     }
 
     #endregion

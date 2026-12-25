@@ -1,12 +1,11 @@
-using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using Mirror;
-using System.Linq;
 
 public class BaseCustomization : NetworkBehaviour
 {
+    private enum Relation { Unknown, Mine, Neutral, Enemy }
+
     [SerializeField] private TMP_Text baseName = null;
     [SerializeField] private GameObject haloRing = null;
     [SerializeField] private GameObject mapIconOBJ = null;
@@ -16,7 +15,6 @@ public class BaseCustomization : NetworkBehaviour
     [SerializeField] private Color emissionColorPlayer;
     [SerializeField] private Color mapIconColorPlayer;
 
-
     [SerializeField] private Color albedoColorEnemy;
     [SerializeField] private Color emissionColorEnemy;
     [SerializeField] private Color mapIconColorEnemy;
@@ -24,103 +22,72 @@ public class BaseCustomization : NetworkBehaviour
     [SerializeField] private Color albedoColorUnoccupied;
     [SerializeField] private Color emissionColorUnoccupied;
 
+    private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
-    private List<Material> ringMaterials;
-    private Material ringLight;
-    private Material ringDots;
+    private Material ringLight = null;
+    private Material ringDots = null;
+    private Material mapIcon = null;
 
-    private List<Material> mapIconMaterials;
-    private Material mapIcon;
-
+    private Relation shown = Relation.Unknown;
 
     private void Start()
     {
-        ringMaterials = haloRing.GetComponent<Renderer>().materials.ToList();
-        ringDots = ringMaterials[2];
-        ringLight = ringMaterials[3];
+        if (haloRing != null)
+        {
+            Material[] ringMaterials = haloRing.GetComponent<Renderer>().materials;
+            ringDots = ringMaterials[2];
+            ringLight = ringMaterials[3];
+        }
 
-        mapIconMaterials = mapIconOBJ.GetComponent<Renderer>().materials.ToList();
-        mapIcon = mapIconMaterials[0];
+        if (mapIconOBJ != null) { mapIcon = mapIconOBJ.GetComponent<Renderer>().material; }
     }
-
 
     void Update()
     {
-        // For now, these are set to update. Later, they will change when there is a change in ownership,
-        // rather than every frame
-        if(baseName != null) { updateBaseName(); }
+        Relation current = getRelation();
 
-        if(haloRing!= null) { updateHaloRingColors(); }
+        // Only touch materials when the relation to this base changes
+        if (current == shown) { return; }
+        shown = current;
 
-        if(mapIconOBJ != null) { updateMinimapIcon(); }
-    }
-
-    private void updateBaseName()
-    {
-        if (hasAuthority)
+        switch (current)
         {
-            baseName.text = "Home";
-            baseName.color = new Color(0, 150, 250);
-        }
-
-        else
-        {
-            // Check if its a neutral base
-            if(baseState.getBaseState() == "conquerable")
-            {
-                baseName.text = "Neutral";
-                baseName.color = new Color(150, 150, 150);
-            }
-
-            else
-            {
-                baseName.text = "Enemy";
-                baseName.color = new Color(255, 0, 0);
-            } 
+            case Relation.Mine:
+                show("Home", new Color32(0, 150, 250, 255), albedoColorPlayer, emissionColorPlayer, mapIconColorPlayer);
+                break;
+            case Relation.Neutral:
+                show("Neutral", new Color32(150, 150, 150, 255), albedoColorUnoccupied, emissionColorUnoccupied, albedoColorUnoccupied);
+                break;
+            default:
+                show("Enemy", new Color32(255, 0, 0, 255), albedoColorEnemy, emissionColorEnemy, mapIconColorEnemy);
+                break;
         }
     }
 
-    private void updateHaloRingColors()
+    private Relation getRelation()
     {
-        if (hasAuthority)
-        {
-            ringLight.color = albedoColorPlayer;
-            ringLight.SetColor("_EmissionColor", emissionColorPlayer);
-            ringDots.color = albedoColorPlayer;
-            ringDots.SetColor("_EmissionColor", emissionColorPlayer);
-        }
-
-        else
-        {
-            // Check if its a neutral base
-            if (baseState.getBaseState() == "conquerable")
-            {
-                ringLight.color = albedoColorUnoccupied;
-                ringLight.SetColor("_EmissionColor", emissionColorUnoccupied);
-                ringDots.color = albedoColorUnoccupied;
-                ringDots.SetColor("_EmissionColor", emissionColorUnoccupied);
-            }
-
-            else
-            {
-                ringLight.color = albedoColorEnemy;
-                ringLight.SetColor("_EmissionColor", emissionColorEnemy);
-                ringDots.color = albedoColorEnemy;
-                ringDots.SetColor("_EmissionColor", emissionColorEnemy);
-            }
-        }
+        if (hasAuthority) { return Relation.Mine; }
+        return baseState.getBaseState() == "conquerable" ? Relation.Neutral : Relation.Enemy;
     }
 
-    private void updateMinimapIcon()
+    private void show(string label, Color labelColor, Color albedo, Color emission, Color mapColor)
     {
-        if (hasAuthority)
+        if (baseName != null)
         {
-            mapIcon.color = albedoColorPlayer;
+            baseName.text = label;
+            baseName.color = labelColor;
         }
 
-        else
-        {
-            mapIcon.color = albedoColorEnemy;
-        }
+        setColors(ringLight, albedo, emission);
+        setColors(ringDots, albedo, emission);
+
+        if (mapIcon != null) { mapIcon.color = mapColor; }
+    }
+
+    private static void setColors(Material material, Color albedo, Color emission)
+    {
+        if (material == null) { return; }
+        material.color = albedo;
+        material.SetColor(EmissionColor, emission);
     }
 }

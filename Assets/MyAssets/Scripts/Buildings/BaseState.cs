@@ -8,88 +8,65 @@ public class BaseState : NetworkBehaviour
     [SerializeField] private string baseOwnershipState = "";
 
     [SerializeField] private Spawner spawner = null;
-
-    private NetworkIdentity baseID = null;
+    [Tooltip("How close an APC has to get to capture this base once it is conquerable")]
+    [SerializeField] private float captureRadius = 8f;
 
     private bool initialized = false;
 
-
-
     /* NOTES
-     * 
-     * All bases on the map that will ever exist are spawned in when the server starts. 
-     * As a result, all bases are (at the beginning) owned by the server. 
+     *
+     * All bases on the map that will ever exist are spawned in when the server starts.
+     * As a result, all bases are (at the beginning) owned by the server.
      * When a player joins, a random base is picked, and is assigned to the player (by assigning a client connection to it)
      * All of this happens in the Network Manager
-     * 
-     * Base State simply represents the state of the base IRRESPECTIVE OF OWNER. 
+     *
+     * Base State simply represents the state of the base IRRESPECTIVE OF OWNER.
      * This means that it has NO RELATION to who owns the base, whether thats the server, the player, or an enemy
      * In technical terms, a base's connectionToClient status is not related to base's status
-     * 
+     *
      * All bases start off with a single turret, and they are all in the "owned state"
      * When a base's turrets are all gone, it switches to "conquerable"
      * When an APC enters the base, the base enters the "transition" state.
      * After transitioning (assigning authority to new owner, destroying APC, etc.), the base goes back to the "owned" state
-     * 
+     *
      */
-
-
 
     [ServerCallback]
     void Start()
     {
-        baseID = gameObject.GetComponent<NetworkIdentity>();
-
         // By default, all bases spawned should have one turret
         spawner.ServerSpawnTurret(0);
-
-
-        // The following lines of code are deprecated, as bases no long spawn with ownership.
-        /*
-        // Check if the base is owned by a player when its spawned (this means its a player's home base)
-        if (baseID.connectionToClient != null) {
-            // Set Base State
-            baseOwnershipState = "owned";
-        }
-        */
-
         initialized = true;
     }
 
     [ServerCallback]
     void Update()
     {
-
         if (!initialized) { return; }
 
         // If the base has turrets, the base is not conquerable
-        if(targetable.getTargetingPoints().Count > 0) {baseOwnershipState = "owned"; return; }
+        if (targetable.hasTargetingPoints())
+        {
+            baseOwnershipState = "owned";
+            return;
+        }
 
-        // If we get here, either the base is conquerable or transitioning
-
-        if(baseOwnershipState != "transitioning"){
+        // The last turret just fell: the owner loses the base once, not every frame
+        if (baseOwnershipState != "conquerable")
+        {
             baseOwnershipState = "conquerable";
-
-            // Reset Network Connection 
-            baseID.RemoveClientAuthority();
+            spawner.ServerSetOwner(null);
         }
 
-        if(baseOwnershipState == "conquerable"){
+        foreach (Collider other in Physics.OverlapSphere(transform.position, captureRadius))
+        {
+            if (!other.TryGetComponent<UnitConquering>(out UnitConquering uc)) { continue; }
 
-            Collider[] hitColliders = Physics.OverlapSphere(gameObject.transform.position, 5);
+            transitionOwnership(uc);
 
-            for (int i = 0; i < hitColliders.Length; i++)
-            {
-                if (hitColliders[i].TryGetComponent<UnitConquering>(out UnitConquering uc))
-                {
-                    transitionOwnership(uc);
-                }
-            }
+            // Only one APC can capture the base
+            return;
         }
-
-
-        // Might want to trigger some events at some point
-
     }
 
     [Server]
@@ -97,23 +74,18 @@ public class BaseState : NetworkBehaviour
     {
         baseOwnershipState = "transitioning";
 
-        // Get the new owner client connection from the APC
-        NetworkConnectionToClient newOwnerConnection = uc.gameObject.GetComponent<NetworkIdentity>().connectionToClient;
-
-        // Destroy the APC
+        // Get the new owner client connection from the APC, before the APC is destroyed
+        NetworkConnectionToClient newOwnerConnection = uc.connectionToClient;
         uc.selfDestruct();
 
-        // Assign the base to the new owner
-        baseID.AssignClientAuthority(newOwnerConnection);
-
-        // Spawn a single turret
+        // Assign the base to the new owner, then give it a single turret
+        spawner.ServerSetOwner(newOwnerConnection);
         spawner.ServerSpawnTurret(0);
 
         baseOwnershipState = "owned";
-
     }
 
-    [Server]
+    // Synced, so clients can read it too
     public string getBaseState()
     {
         return baseOwnershipState;

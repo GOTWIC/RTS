@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using static UnityEditor.Experimental.AssetDatabaseExperimental.AssetDatabaseCounters;
 
 public class UnitCommander : MonoBehaviour
 {
@@ -24,6 +23,9 @@ public class UnitCommander : MonoBehaviour
     private void Update()
     {
         if (!Mouse.current.rightButton.wasPressedThisFrame) { return; }
+
+        // Clicks on the interface are not orders
+        if (UnitSelectionHandler.isPointerOverUI()) { return; }
 
         Ray ray = mainCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
 
@@ -68,6 +70,7 @@ public class UnitCommander : MonoBehaviour
     {
         foreach(Unit unit in selectionHandler.getSelectedUnits())
         {
+            if (unit == null) { continue; }
             unit.getUnitMovement().CmdMove(point);
         }
     }
@@ -76,7 +79,8 @@ public class UnitCommander : MonoBehaviour
     {
         foreach (Unit unit in selectionHandler.getSelectedUnits())
         {
-            unit.getTargeter().CmdSetTarget(target.gameObject, "user");
+            if (unit == null) { continue; }
+            unit.getTargeter().CmdSetTarget(target.gameObject);
         }
     }
 

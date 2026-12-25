@@ -13,7 +13,10 @@ public class UnitConquering : NetworkBehaviour
         // Check if there is a target
         Targetable target = targeter.getTarget();
 
-        if(target == null) { return; }
+        if(target == null) {
+            hasValidTarget = false;
+            return;
+        }
 
         // Clear and Return if the target isn't a base
         if(target.getTargetType() != "base"){ 
@@ -24,9 +27,8 @@ public class UnitConquering : NetworkBehaviour
 
         // Check if the target is conquerable
         BaseState baseState = target.GetComponent<BaseState>();
-        string baseOwnershipState = baseState.getBaseState();
 
-        if(baseOwnershipState != "conquerable"){
+        if(baseState == null || baseState.getBaseState() != "conquerable"){
             targeter.clearTarget();
             hasValidTarget = false;
             return;

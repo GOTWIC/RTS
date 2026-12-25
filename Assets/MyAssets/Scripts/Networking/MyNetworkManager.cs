@@ -15,65 +15,62 @@ public class MyNetworkManager : NetworkManager
 
     [SerializeField] private GameObject cube = null;
 
-    private Camera mainCamera = null;
-
-
-
     public override void OnServerAddPlayer(NetworkConnectionToClient conn)
     {
         base.OnServerAddPlayer(conn);
 
-
-        // Pick a random base
-        int baseNum = Random.Range(0, baseList.Count);
-
-        // Retries
-        int maxHomeRetries = 100;
-        int retries = 0;
-
-        // Try to randomly spawn first
-        while (baseList[baseNum].GetComponent<NetworkIdentity>().connectionToClient != null && retries < maxHomeRetries)
+        Spawner homeBase = pickHomeBase();
+        if (homeBase == null)
         {
-            baseNum = Random.Range(0, baseList.Count);
-            retries += 1;
+            Debug.LogError("No free base left for the new player");
+            return;
         }
 
-        // If by extreme chance the base is unable to spawn, iterate over the collection to guarentee a spawn
-        if(retries == 10)
-        {
-            for(int i = 0; i < baseList.Count; i++)
-            {
-                baseNum = Random.Range(0, baseList.Count);
-                if (baseList[baseNum].GetComponent<NetworkIdentity>().connectionToClient == null) { break; }
-            }
-        }
+        homeBase.ServerSetOwner(conn);
 
-        // Assign base to client
-        baseList[baseNum].GetComponent<NetworkIdentity>().AssignClientAuthority(conn);
-
-        // Get the main camera
-        mainCamera = Camera.main;
-
-        Vector3 basePos = baseList[baseNum].transform.position;
-
-        // Move the camera to the home base's position
-        mainCamera.transform.position = new Vector3(basePos.x, mainCamera.transform.position.y, basePos.z + 100);
+        // The camera belongs to the new player, which is usually not on this machine
+        conn.identity.GetComponent<PlayerScript>().TargetFocusCamera(homeBase.transform.position);
     }
 
-    public override void OnStartServer()
+    public override void OnServerDisconnect(NetworkConnectionToClient conn)
     {
-        base.OnStartServer();
+        // Mirror destroys everything a leaving player owns. Bases have to stay on the map,
+        // so hand them back to the server first
+        foreach (GameObject baseObject in baseList)
+        {
+            if (baseObject == null) { continue; }
+            Spawner spawner = baseObject.GetComponent<Spawner>();
+            if (spawner.connectionToClient == conn) { spawner.ServerSetOwner(null); }
+        }
+
+        base.OnServerDisconnect(conn);
+    }
+
+    // A random base that no player owns, or null if there is none
+    private Spawner pickHomeBase()
+    {
+        List<Spawner> freeBases = new List<Spawner>();
+        foreach (GameObject baseObject in baseList)
+        {
+            if (baseObject == null) { continue; }
+            Spawner spawner = baseObject.GetComponent<Spawner>();
+            if (spawner.connectionToClient == null) { freeBases.Add(spawner); }
+        }
+
+        return freeBases.Count == 0 ? null : freeBases[Random.Range(0, freeBases.Count)];
     }
 
     public void Update()
     {
-        cube.transform.position = new Vector3(cube.transform.position.x + 0.01f, cube.transform.position.y, cube.transform.position.z);
+        // Decoration in the menu scene
+        if (cube != null) { cube.transform.position += Vector3.right * (0.6f * Time.deltaTime); }
     }
 
     [Server]
     private void LoadBases()
     {
         int basesSpawned = 0;
+        baseList.Clear();
 
         for(int i = 0; i < numBasesToSpawn; i++)
         {
@@ -110,15 +107,14 @@ public class MyNetworkManager : NetworkManager
             }
         }
 
-        Debug.Log(basesSpawned);
+        Debug.Log($"Spawned {basesSpawned} bases");
     }
 
     public override void OnServerSceneChanged(string sceneName)
     {
         base.OnServerSceneChanged(sceneName);
 
-        // NOTE: This string value has to change if the play scene name ever changes
-        if (sceneName != "Assets/SCENES/MainScene.unity") { return; }
+        if (sceneName != onlineScene) { return; }
         LoadBases();
     }
 

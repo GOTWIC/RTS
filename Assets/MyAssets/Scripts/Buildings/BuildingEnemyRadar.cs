@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Mirror;
@@ -10,91 +9,43 @@ public class BuildingEnemyRadar : NetworkBehaviour
     [SerializeField] private float detectionRange = 0f;
     [SerializeField] private List<Targetable> enemiesInRange = new List<Targetable>();
 
-    private 
+    private float nextScanTime = 0f;
 
-    // Start is called before the first frame update
-    void Start()
+    public override void OnStartServer()
     {
-        
+        // Spread the scans of many bases over different frames
+        nextScanTime = Time.time + Random.Range(0f, EnemyScanner.ScanInterval);
     }
 
     [ServerCallback]
-    // Update is called once per frame
     void Update()
     {
-        updateEnemyRadar();
+        if (Time.time < nextScanTime) { return; }
+        nextScanTime = Time.time + EnemyScanner.ScanInterval;
+
+        EnemyScanner.FindEnemyUnits(transform.position, detectionRange, connectionToClient, enemiesInRange);
         manageTarget();
-    }
-
-
-    [Server]
-    private void updateEnemyRadar()
-    {
-        Collider[] hitColliders = Physics.OverlapSphere(transform.position, detectionRange);
-        List<Targetable> targets = new List<Targetable>();
-
-        foreach (var other in hitColliders)
-        {
-            // Continue if object is not targetable
-            if (!other.TryGetComponent<Targetable>(out Targetable target)) { continue; }
-
-            // Continue if the object is a friendly
-            if (other.TryGetComponent<NetworkIdentity>(out NetworkIdentity networkIdentity))
-            {
-                if (networkIdentity.connectionToClient == connectionToClient) { continue; }
-            }
-
-            // Only target units
-            if (!other.TryGetComponent<Unit>(out Unit unit)) { continue; }
-
-            targets.Add(target);
-        }
-
-        enemiesInRange = targets;
     }
 
     [Server]
     private void manageTarget()
-    { 
-        GameObject[] turrets = spawner.getTurrets();
-        foreach(GameObject turretObj in turrets)
+    {
+        foreach (GameObject turretObj in spawner.getTurrets())
         {
             // First check if the turret even exists
-            if(turretObj == null) { continue; }
+            if (turretObj == null) { continue; }
 
             // Get the turret script, this is the base's interface to control the turret
             if (!turretObj.TryGetComponent<Turret>(out Turret turret)) { continue; }
 
-            // Check if there is already a target
-            if (turret.getTarget() != null)
-            {
-                // Check if the current target is still in range
-                if (enemiesInRange.Contains(turret.getTarget())) { continue; }
+            // Keep the current target for as long as it stays in range
+            Targetable current = turret.getTarget();
+            if (current != null && enemiesInRange.Contains(current)) { continue; }
 
-                // Target is not in range anymore, clear target
-                else
-                    turret.ServerClearTarget();
-            }
+            Targetable next = EnemyScanner.Closest(turretObj.transform.position, enemiesInRange);
 
-            // Turret has no target, so try to set it.
-
-            // Check if there are any enemies in range
-            if (enemiesInRange.Count == 0) { continue; }
-
-
-            while (enemiesInRange[0] == null)
-            {
-                enemiesInRange.RemoveAt(0);
-                if (enemiesInRange.Count == 0) { continue; }
-            }
-
-            // For now, just pick the first enemy
-            // Later, we can pick the closest enemy, or we can prioritize defenses/buildings of units, etc
-            turret.ServerSetTarget(enemiesInRange[0].gameObject, "base");
-
-
+            if (next != null) { turret.ServerSetTarget(next.gameObject, "base"); }
+            else if (current != null) { turret.ServerClearTarget(); }
         }
     }
-
-
 }
