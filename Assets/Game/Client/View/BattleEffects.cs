@@ -520,6 +520,7 @@ namespace Rts.Client
             Glow(place, 2.2f, new Color(0.62f, 0.8f, 1f, 2f), 0.14f);
             Glow(place, 0.8f, new Color(0.9f, 0.95f, 1f, 3f), 0.22f);
             Sparks(place, Vector3.up, Random.Range(4, 9), 11f, new Color(1f, 0.72f, 0.4f, 1f));
+            if (Random.value < 0.4f) { Sound?.Invoke("Weld", place, 1f); }
         }
 
         /// <summary>A new ship lets go of its station: gas from the clamps.</summary>
@@ -535,6 +536,7 @@ namespace Rts.Client
                 });
             }
             Glow(place, size * 2.6f, new Color(0.5f, 0.72f, 1f, 0.8f), 0.4f);
+            Sound?.Invoke("ShipLaunch", place, Mathf.Clamp(0.5f + size * 0.09f, 0.6f, 1f));
         }
 
         private void Debris(Vector3 place, int pieces, float speed)

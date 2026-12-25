@@ -254,6 +254,38 @@ def base_falling(r, i):
     return space(mix(*layers), "void", .36)
 
 
+@recipe("ShipLaunch", "Impact", 3, 0.42, "new ship leaving its station: clamps let go, gas, engines come up", low=-5, high=3)
+def ship_launch(r, i):
+    d, p, peak = 2.3, spread(r, i, 3, 5), (1.0, .8, 1.25)[i]
+    n = ns(d)
+    out = []
+    for k, at in enumerate((0, r.uniform(.07, .11), r.uniform(.17, .24))):
+        thud = shape(sine(glide(.5, 150 * p, 58 * p, .03)) * decay(.5, .07), 1.8)
+        clack = bp(noise(ns(.5), r), (1250, 1700, 980)[k] * p, 1.4) * decay(.5, .016)
+        out += [(thud, .8 * .75 ** k, at), (clack, .5 * .8 ** k, at)]
+    gas = lp(hp(noise(n, r), 1500), 7000) * curve(d, [(0, .001), (.05, 1), (.45, .35), (1.0, .02), (d, .001)], log=True)
+    rise = curve(d, [(0, .001), (peak - .7, .01), (peak, 1), (peak + .45, .6), (d, .001)], log=True)
+    flutter = 1 + .35 * smooth_random(n, r, 26)
+    fc = curve(d, [(0, 160 * p), (peak, 620 * p), (d, 330 * p)], log=True)
+    jet = sweep_filter(noise(n, r, -3), fc, 1.0, "bp") * rise * flutter
+    motor = sweep_filter(saw(fc * .16) + saw(fc * .162, .4), fc * 1.1, .8) * rise
+    out += [(gas, (.22, .42, .12)[i]), (jet, (1.1, .8, 1.2)[i]), (motor, (.22, .4, .12)[i])]
+    return space(shape(norm(mix(*out)), 1.2), "bay", .26)
+
+
+@recipe("Weld", "Impact", 4, 0.16, "welding torch at a construction site: arc buzz and spatter", low=-10, high=6)
+def weld(r, i):
+    d, p = 0.75, spread(r, i, 4, 2.5)
+    n = ns(d)
+    length = r.uniform(.28, .5)
+    env = curve(d, [(0, .001), (.012, 1), (length, .7), (length + .05, .02), (d, .001)], log=True)
+    stutter = np.clip(.6 + .8 * smooth_random(n, r, 45), 0, 1)
+    buzz = bp(square(curve(d, [(0, 104 * p), (d, 98 * p)])), 1900 * p, .7) * env * stutter
+    arc = bp(noise(n, r), 2900 * p, 1.1) * env * stutter
+    spatter = crackle(d, r, 420 * np.exp(-tt(d) / .22), (2100 * p, 3100 * p, 4300 * p), 5)
+    return lp(space(shape(norm(mix((buzz, .6), (arc, .6), (spatter, .3))), 1.2), "bay", .2), 6500)
+
+
 # ================================================================ interface
 
 @recipe("UiHover", "UI", 3, 0.18, "pointer enters a button", fade=.4)

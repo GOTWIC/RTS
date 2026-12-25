@@ -165,6 +165,31 @@
       ]
     },
     {
+      "name": "ShipLaunch",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.42,
+      "use": "new ship leaving its station: clamps let go, gas, engines come up",
+      "files": [
+        "Sfx_ShipLaunch_01",
+        "Sfx_ShipLaunch_02",
+        "Sfx_ShipLaunch_03"
+      ]
+    },
+    {
+      "name": "Weld",
+      "category": "Impact",
+      "loop": false,
+      "volume": 0.16,
+      "use": "welding torch at a construction site: arc buzz and spatter",
+      "files": [
+        "Sfx_Weld_01",
+        "Sfx_Weld_02",
+        "Sfx_Weld_03",
+        "Sfx_Weld_04"
+      ]
+    },
+    {
       "name": "UiHover",
       "category": "UI",
       "loop": false,

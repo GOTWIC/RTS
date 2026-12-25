@@ -125,6 +125,23 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: c614c7bf286f8ca42a83e7293c56f8a6, type: 3}
     - {fileID: 8300000, guid: 7c8103c0e43aa2945a3f4a7d5857c67e, type: 3}
+  - Name: ShipLaunch
+    Category: Impact
+    Loop: 0
+    Volume: 0.42
+    Clips:
+    - {fileID: 8300000, guid: 86730f1bb59e9e945b480dc3c04a66aa, type: 3}
+    - {fileID: 8300000, guid: 3778f2aae70d32b478460959b3c05fc8, type: 3}
+    - {fileID: 8300000, guid: d6f79e6a5b7a17545b7ac092d908cf13, type: 3}
+  - Name: Weld
+    Category: Impact
+    Loop: 0
+    Volume: 0.16
+    Clips:
+    - {fileID: 8300000, guid: 0be6abcc9a80910418fd054dd0b2c22f, type: 3}
+    - {fileID: 8300000, guid: 115fc5b41c329b94683d02710d028479, type: 3}
+    - {fileID: 8300000, guid: 2bd690bc6b5985e47b9537f5dd4a1420, type: 3}
+    - {fileID: 8300000, guid: ae866e4931f1a9f478b58989af8145a3, type: 3}
   - Name: UiHover
     Category: UI
     Loop: 0
