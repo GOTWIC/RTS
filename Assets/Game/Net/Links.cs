@@ -41,6 +41,7 @@ namespace Rts.Net
 
         public NetworkLink(string address, ushort port)
         {
+            KcpLog.Quiet();
             client = new KcpClient(
                 () => { IsConnected = true; Connected?.Invoke(); },
                 (data, _) => Received?.Invoke(data),

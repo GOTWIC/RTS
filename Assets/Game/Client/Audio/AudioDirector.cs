@@ -56,6 +56,9 @@ namespace Rts.Client
             }
         }
 
+        /// <summary>For tests that nobody should hear.</summary>
+        public static bool Muted { get; set; }
+
         public void SetMood(MusicMood next)
         {
             if (mood == next) { return; }
@@ -137,7 +140,7 @@ namespace Rts.Client
 
         private void Update()
         {
-            AudioListener.volume = GameSettings.MasterVolume;
+            AudioListener.volume = Muted ? 0f : GameSettings.MasterVolume;
             float dt = Time.unscaledDeltaTime;
             heat = Mathf.Max(0f, heat - dt * 0.07f);
 

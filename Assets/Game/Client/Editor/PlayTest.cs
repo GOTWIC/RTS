@@ -23,11 +23,11 @@ namespace Rts.Client.Editor
         private static readonly List<string> Errors = new List<string>();
         private static readonly List<(string Name, Func<bool> Do, double Limit)> Steps = new List<(string, Func<bool>, double)>();
         private static GameApp app;
-        private static RenderTexture screen;
+        private static RenderTexture screen, world;
         private static int step;
         private static double stepStart;
         private static bool failed;
-        private static int frames;
+        private static int frames, lastFrame = -1;
         private static double frameTime, worstFrame;
 
         static PlayTest()
@@ -51,6 +51,7 @@ namespace Rts.Client.Editor
         {
             if (!File.Exists(ScenePath)) { CreateScene(); }
             SessionState.SetBool(Key, true);
+            if (Application.isBatchMode) { EditorUtility.audioMasterMute = true; }
             EditorSceneManager.OpenScene(ScenePath);
             EditorApplication.EnterPlaymode();
         }
@@ -76,10 +77,12 @@ namespace Rts.Client.Editor
             EntityId[] squad = null;
             Vector3 start = default;
 
+            Do("menu", 12, () => Elapsed > 4 && Shot("play_menu"));
+
             // Watching AIs: the heaviest scenes, with everything visible
             Do("watching starts", 20, () =>
             {
-                if (step == 0 && Match == null) { app.StartMatch(new MatchOptions { Spectate = true, Opponents = 8, Bases = 40, Difficulty = 2, Seed = 11 }); }
+                if (Match == null) { app.StartMatch(new MatchOptions { Spectate = true, Opponents = 8, Bases = 40, Difficulty = 2, Seed = 11 }); }
                 return Match != null && Match.Game.IsSpectating && Match.Units.Units.Count > 0;
             });
             Do("first picture", 5, () => Elapsed > 1.5 && Look(BiggestBase(), 170) && Elapsed > 3 && Shot("play_base"));
@@ -122,6 +125,8 @@ namespace Rts.Client.Editor
                 return Match.Units.Units.Any(u => u.Owner == Match.Game.Faction && !squad.Contains(new EntityId(u.Id)));
             });
             Do("own picture", 6, () => { Look(HomeBase(), 190); return Elapsed > 2.5 && Shot("play_home"); });
+            Do("station panel", 6, () => { Match.Selection.SelectBase(Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Index); return Elapsed > 2 && Shot("play_station"); });
+            Do("fleet panel", 6, () => { Match.Selection.Set(Match.Units.Units.Where(u => u.Owner == Match.Game.Faction).Select(u => u.Id)); return Elapsed > 2 && Shot("play_fleet"); });
             Do("leaving saves the match", 10, () =>
             {
                 if (app.Match != null) { app.Match.Leave(); return false; }
@@ -187,7 +192,7 @@ namespace Rts.Client.Editor
             RenderTexture.active = old;
             File.WriteAllBytes($"Logs/shots/{name}.jpg", pixels.EncodeToJPG(90));
             UnityEngine.Object.Destroy(pixels);
-            Debug.Log($"CI: shot {name}: {Match.Units.Units.Count} units, {Match.Drawer.DrawnInstances} models in {Match.Drawer.DrawCalls} calls, {Match.Effects.Particles.Count} particles, frame {frameTime / Math.Max(1, frames) * 1000:0.0} ms, worst {worstFrame * 1000:0} ms");
+            Debug.Log(Match == null ? "CI: shot " + name : $"CI: shot {name}: {Match.Units.Units.Count} units, {Match.Drawer.DrawnInstances} models in {Match.Drawer.DrawCalls} calls, {Match.Effects.Particles.Count} particles, frame {frameTime / Math.Max(1, frames) * 1000:0.0} ms, worst {worstFrame * 1000:0} ms");
             frames = 0;
             frameTime = worstFrame = 0;
             return true;
@@ -203,6 +208,7 @@ namespace Rts.Client.Editor
                     app = UnityEngine.Object.FindFirstObjectByType<GameApp>();
                     if (app == null) { return; }
                     screen = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    world = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                     Steps.Clear();
                     Plan();
                     stepStart = EditorApplication.timeSinceStartup;
@@ -210,10 +216,18 @@ namespace Rts.Client.Editor
                 frames++;
                 frameTime += Time.unscaledDeltaTime;
                 worstFrame = Math.Max(worstFrame, Time.unscaledDeltaTime);
-                if (Match != null && Match.Camera != null) { Match.Camera.GetComponent<Camera>().targetTexture = screen; }
+                // The interface draws over the picture of the world later in the frame
+                Ui.UiRoot.PreviewTarget = screen;
+                Camera view = Match != null && Match.Camera != null ? Match.Camera.GetComponent<Camera>() : app.Scene != null ? app.Scene.Camera : null;
+                if (view != null) { view.targetTexture = world; }
+                // The editor may tick several times per frame
+                bool newFrame = Time.frameCount != lastFrame;
+                lastFrame = Time.frameCount;
+                if (!newFrame) { return; }
 
                 (string name, Func<bool> action, double limit) = Steps[step];
                 bool done = action();
+                if (view != null) { Graphics.Blit(world, screen); }
                 if (!done && Elapsed < limit) { return; }
                 Report(done, name);
                 step++;

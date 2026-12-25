@@ -49,6 +49,8 @@ namespace Rts.Client
 
         /// <summary>Set by the interface while the pointer is over it, so the wheel scrolls lists instead.</summary>
         public bool PointerOverUi { get; set; }
+        /// <summary>Set while the player writes: arrow keys move the text cursor then.</summary>
+        public bool KeysBlocked { get; set; }
 
         private void Awake()
         {
@@ -105,7 +107,7 @@ namespace Rts.Client
             Mouse mouse = Mouse.current;
             Vector2 input = Vector2.zero;
 
-            if (keys != null)
+            if (keys != null && !KeysBlocked)
             {
                 if (keys.upArrowKey.isPressed) { input.y += 1; }
                 if (keys.downArrowKey.isPressed) { input.y -= 1; }

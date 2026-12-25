@@ -87,8 +87,9 @@ Shader "RTS/Effects"
             // Colour of glowing gas, 0 = cold to 1 = white hot
             half3 Heat(half t)
             {
-                half3 color = half3(smoothstep(0.02, 0.45, t), smoothstep(0.2, 1.1, t) * 0.74, smoothstep(0.6, 1.4, t) * 0.55);
-                return color * color * (0.3 + 3.6 * t * t);
+                half3 color = half3(smoothstep(0.08, 0.62, t), smoothstep(0.12, 1.05, t) * 0.72, smoothstep(0.55, 1.4, t) * 0.5);
+                // Cooling gas goes dark before it goes red
+                return color * color * (0.12 + 3.8 * t * t);
             }
 
             // Marches through a unit sphere of noise. Fire turns to soot as it cools.
@@ -137,7 +138,7 @@ Shader "RTS/Effects"
             half4 Frag(Varyings input) : SV_Target
             {
                 int kind = (int)(input.data.x + 0.5);
-                float progress = input.data.y, seed = input.data.z;
+                float progress = saturate(input.data.y), seed = input.data.z;
                 float2 uv = input.uv;
                 float r = length(uv);
                 half4 color = 0;
@@ -165,7 +166,8 @@ Shader "RTS/Effects"
                 {
                     float radius = lerp(0.15, 0.96, 1.0 - pow(1.0 - progress, 2.5));
                     float width = lerp(0.07, 0.016, progress);
-                    float ring = exp(-pow((r - radius) / width, 2.0));
+                    float offset = (r - radius) / width;
+                    float ring = exp(-offset * offset);
                     ring *= 0.6 + 0.8 * SAMPLE_TEXTURE3D_LOD(_Noise, sampler_Noise, float3(uv * 0.6, seed), 0).r;
                     color.rgb = input.color.rgb * ring * pow(1.0 - progress, 1.6) * input.color.a;
                 }
@@ -180,11 +182,12 @@ Shader "RTS/Effects"
                 else if (kind == EXHAUST)
                 {
                     // Starts at the nozzle (uv.y = 1) and thins out behind the ship
-                    float t = (1.0 - uv.y) * 0.5;
+                    // Clamped, because rounding at the edge can leave 0 to 1 and a negative base makes pow invalid
+                    float t = saturate((1.0 - uv.y) * 0.5);
                     float turbulence = SAMPLE_TEXTURE3D_LOD(_Noise, sampler_Noise, float3(uv.x * 0.25, t * 0.7 - _Time.y * 2.2, seed), 0).r;
                     float width = lerp(0.62, 0.16, t) * (0.75 + 0.5 * turbulence);
-                    float body = exp(-pow(uv.x / width, 2.0) * 2.6) * pow(1.0 - t, 2.2);
-                    float core = exp(-pow(uv.x / (width * 0.38), 2.0) * 2.6) * pow(saturate(1.0 - t * 1.9), 2.0);
+                    float body = exp(-uv.x * uv.x / (width * width) * 2.6) * pow(1.0 - t, 2.2);
+                    float core = exp(-uv.x * uv.x / (width * width * 0.1444) * 2.6) * pow(saturate(1.0 - t * 1.9), 2.0);
                     float start = smoothstep(0.0, 0.05, t);
                     color.rgb = (input.color.rgb * body * 1.5 + core * 3.2) * start * input.color.a;
                 }
@@ -194,7 +197,8 @@ Shader "RTS/Effects"
                 float behind = scene - input.positionCS.w;
                 clip(behind);
                 color *= saturate(behind / (input.data.w * (kind == FIRE || kind == SMOKE ? 0.6 : 0.15)));
-                return color;
+                // One invalid pixel would become a huge white spot in the bloom
+                return min(max(color, 0.0), 60.0);
             }
             ENDHLSL
         }

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de5c42ca8afc8f74caf6c185ad97d0bc, type: 3}
+  m_Name: GameAssets
+  m_EditorClassIdentifier: RTS.Client::Rts.Client.GameAssets
+  Shaders:
+  - {fileID: 4800000, guid: 170c6f306e45b7d4cb3e8ce01ded0313, type: 3}
+  - {fileID: 4800000, guid: 85194ffdc7a98b04f803f77afd8fac4b, type: 3}
+  - {fileID: 4800000, guid: 25b8b0fb06a9fbf4f9c879417ec32522, type: 3}
+  - {fileID: 4800000, guid: 22593a39180f862408d207113aab3644, type: 3}
+  - {fileID: 4800000, guid: b3cb30b6435cc4746ae645b462faff50, type: 3}
+  - {fileID: 4800000, guid: 4f6b3643fbc29a7439e901ab5500127d, type: 3}
+  EffectNoise: {fileID: 11700000, guid: 078d95f786abd47489535e5e79cc73a4, type: 2}

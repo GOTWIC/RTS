@@ -146,7 +146,7 @@ namespace Rts.Client
             direction.Normalize();
 
             Model model = turret ? models.Turret((TurretType)(weapon - unitTypes), e.Faction) : models.Unit(weapon, e.Faction);
-            Vector3 muzzle = model != null && model.Muzzles.Length > 0 ? model.Muzzles[0] : new Vector3(0f, 0f, 4f);
+            Vector3 muzzle = model != null && model.Muzzles.Length > 0 ? model.Muzzles[Random.Range(0, model.Muzzles.Length)] : new Vector3(0f, 0f, 4f);
             Quaternion facing = Quaternion.LookRotation(new Vector3(direction.x, 0.0001f, direction.z));
             if (!turret && units.TryGet(e.Source.Value, out UnitView own)) { facing = Quaternion.Euler(0f, own.Yaw, 0f); center = own.Position; }
             else if (turret) { center = Ground(e.Position); TurretFired?.Invoke(e.Source, goal); }

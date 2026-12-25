@@ -42,6 +42,12 @@ namespace Rts.Client.Editor
                 drawer.Add(set.Unit(2, 1), new Vector3(16, 0, 0), Quaternion.Euler(0, 40, 0), 1, Color.cyan, new Vector3(0, 1, 0), 0, 0);
                 drawer.Add(set.Unit(1, 1), new Vector3(4, 0, -9), Quaternion.Euler(0, 40, 0), 1, Color.cyan, new Vector3(0, 1, 0.5f), 0, 0);
             });
+            // Seen from above, all bows must point up
+            Shot("fleet_top", Vector3.zero, 150, 90, () =>
+            {
+                for (int type = 0; type < set.Units.Length; type++) { drawer.Add(set.Unit(type, 1), new Vector3((type - 2.5f) * 27, 0, 14), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
+                for (int type = 0; type < set.Turrets.Length; type++) { drawer.Add(set.Turret((Sim.TurretType)type, 1), new Vector3((type - 1f) * 34, 0, -22), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
+            });
             for (int tier = 1; tier <= set.Stations.Length; tier++)
             {
                 int t = tier;

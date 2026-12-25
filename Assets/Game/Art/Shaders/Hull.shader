@@ -26,6 +26,7 @@ Shader "RTS/Hull"
         _State ("Flash, Built, Damage", Vector) = (0, 1, 0, 0)
 
         // Imported models keep metal and occlusion in separate textures and have no team mask
+        _RedIsTeam ("Red Parts Show the Team", Range(0, 1)) = 1
         [Toggle(_SEPARATE_MAPS)] _SeparateMaps ("Separate Metal and Occlusion Maps", Float) = 0
         [NoScaleOffset] _MetallicGlossMap ("Metal (R), Smoothness (A)", 2D) = "white" {}
         [NoScaleOffset] _OcclusionMap ("Occlusion (G)", 2D) = "white" {}
@@ -59,6 +60,7 @@ Shader "RTS/Hull"
             half _Smoothness;
             half _OcclusionStrength;
             half _TeamStrength;
+            half _RedIsTeam;
             float _DamageScale;
             float _BuildMin;
             float _BuildMax;
@@ -202,6 +204,15 @@ Shader "RTS/Hull"
                 albedo = lerp(albedo, team * saturate(luminance * 1.6 + 0.08), teamMask);
 
                 half3 emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_BaseMap, input.uv).rgb * _EmissionColor.rgb;
+                // Placeholder models have red paint and red lights: those show the owner's colour instead
+                #if defined(_SEPARATE_MAPS)
+                {
+                    half painted = saturate((albedo.r - max(albedo.g, albedo.b) * 1.35) * 9.0) * _RedIsTeam;
+                    albedo = lerp(albedo, team * (0.12 + 0.75 * albedo.r), painted);
+                    half red = saturate((emission.r - max(emission.g, emission.b) * 1.35) * 6.0) * _RedIsTeam;
+                    emission = lerp(emission, team * min(emission.r, 1.4), red);
+                }
+                #endif
 
                 // Battle damage: soot spreads as hit points drop, with glowing metal in the deepest spots
                 if (state.z > 0.01)

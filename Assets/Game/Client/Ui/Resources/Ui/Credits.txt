@@ -1,0 +1,6 @@
+# Typefaces
+IBM Plex Sans Condensed, by IBM. SIL Open Font License 1.1.
+Saira Semi Condensed, by Omnibus-Type. SIL Open Font License 1.1.
+# Software
+Made with Unity.
+Mirror networking, by the Mirror team. MIT License.

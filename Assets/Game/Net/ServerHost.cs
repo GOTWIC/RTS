@@ -26,6 +26,14 @@ namespace Rts.Net
         /// <summary>Null never saves.</summary>
         public string SavePath;
         public float SaveEverySeconds = 60f;
+        /// <summary>Creates something that runs along with the match on the server thread, such as the chat of AI players.</summary>
+        public Func<ServerGame, IServerExtension> Extension;
+    }
+
+    public interface IServerExtension : IDisposable
+    {
+        /// <summary>After every tick, on the server thread. World.Events still holds what happened in it.</summary>
+        void AfterStep();
     }
 
     /// <summary>
@@ -44,6 +52,7 @@ namespace Rts.Net
         private const int LocalIds = 1 << 30; // KCP ids are hashes; collisions are checked on connect
 
         private readonly HostOptions options;
+        private readonly IServerExtension extension;
         private readonly Action<string> log;
         private readonly Thread thread;
         private readonly ConcurrentQueue<Action> actions = new ConcurrentQueue<Action>();
@@ -87,6 +96,7 @@ namespace Rts.Net
 
             if (options.Port != 0)
             {
+                KcpLog.Quiet();
                 network = new KcpServer(
                     (id, _) => { remotes.Add(id); game.OnConnected(id); },
                     (id, data, _) => game.Receive(id, data),
@@ -95,6 +105,7 @@ namespace Rts.Net
                     Kcp.Config());
                 network.Start(options.Port);
             }
+            extension = options.Extension?.Invoke(game);
             thread = new Thread(Run) { Name = "RTS server", IsBackground = true, Priority = ThreadPriority.AboveNormal };
             thread.Start();
         }
@@ -126,7 +137,7 @@ namespace Rts.Net
                 log("server stopped: " + e);
                 foreach (LocalLink link in locals.Values) { link.Error = "The match stopped because of an internal error."; link.Closed = true; }
             }
-            finally { network?.Stop(); }
+            finally { network?.Stop(); extension?.Dispose(); }
         }
 
         private void Loop()
@@ -153,6 +164,7 @@ namespace Rts.Net
 
                 double before = clock.Elapsed.TotalMilliseconds;
                 game.Step();
+                extension?.AfterStep();
                 network?.TickOutgoing();
                 double took = clock.Elapsed.TotalMilliseconds - before;
                 sum += took;

@@ -19,6 +19,7 @@ namespace Rts.Client.Editor
         private const string Output = "Assets/Game/Art/ModelSet";
         private const string AssetPath = "Assets/Game/Resources/ModelSet.asset";
         private const string Prefabs = "Assets/MyAssets/PREFABS/";
+        private const string Finished = "Assets/Game/Art/Models/";
 
         private static readonly int[] ShipBudget = { 60000, 14000, 3500, 700 };
         private static readonly int[] TurretBudget = { 24000, 7000, 1800, 400 };
@@ -28,6 +29,8 @@ namespace Rts.Client.Editor
         {
             public string Name;
             public string Path;
+            /// <summary>Name of our own model in Art/Models. Used as soon as it and its textures exist.</summary>
+            public string FinishedName => Name.StartsWith("Turret") ? "Turret_" + Name.Substring(6) : Name.StartsWith("Station") ? "Station_T" + Name.Substring(7) : Name == "Missile" ? null : "Ship_" + Name;
             /// <summary>Longest horizontal side after scaling, in world units.</summary>
             public float Size;
             public int[] Budget;
@@ -41,7 +44,7 @@ namespace Rts.Client.Editor
         {
             new Source { Name = "Scout", Path = Prefabs + "Unit1.prefab", Size = 7.5f, Budget = ShipBudget, Tint = new Color(0.75f, 0.85f, 1f) },
             new Source { Name = "Fighter", Path = Prefabs + "Unit1.prefab", Size = 11f, Budget = ShipBudget },
-            new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 26f, Budget = ShipBudget },
+            new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 22f, Budget = ShipBudget },
             new Source { Name = "Artillery", Path = Prefabs + "Unit2.prefab", Size = 21f, Budget = ShipBudget, Tint = new Color(1f, 0.82f, 0.7f) },
             new Source { Name = "Conqueror", Path = Prefabs + "Unit3.prefab", Size = 20f, Budget = ShipBudget },
             new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 13f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) }
@@ -105,7 +108,91 @@ namespace Rts.Client.Editor
             Debug.Log("CI: PASS model set built");
         }
 
-        private static ModelVariants One(Source source) => new ModelVariants { Designs = new[] { Convert(source) } };
+        /// <summary>Our own finished designs replace the placeholder. Several of them alternate between the players.</summary>
+        private static ModelVariants One(Source source)
+        {
+            var designs = new List<Model>();
+            foreach (string suffix in new[] { "", "_B", "_C", "_D" })
+            {
+                string path = $"{Finished}{source.FinishedName}{suffix}.fbx";
+                if (source.FinishedName != null && File.Exists(path) && File.Exists(path.Replace(".fbx", "_Mask.png"))) { designs.Add(Import(source, path)); }
+            }
+            if (designs.Count == 0) { designs.Add(Convert(source)); }
+            return new ModelVariants { Designs = designs.ToArray() };
+        }
+
+        /// <summary>
+        /// A model from Tools/Blender: meshes named _LOD0 and up, points named Muzzle and Engine, one set of textures.
+        /// Turrets have their turning part below an object called Head.
+        /// </summary>
+        private static Model Import(Source source, string path)
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            GameObject instance = Object.Instantiate(root);
+            try
+            {
+                instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                MeshFilter[] meshes = instance.GetComponentsInChildren<MeshFilter>();
+                Transform head = instance.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Head");
+                Bounds bounds = default;
+                foreach (MeshFilter m in meshes.Where(m => m.name.EndsWith("_LOD0")))
+                {
+                    Bounds b = m.GetComponent<MeshRenderer>().bounds;
+                    if (bounds.size == Vector3.zero) { bounds = b; } else { bounds.Encapsulate(b); }
+                }
+                float scale = source.Size / Mathf.Max(bounds.size.x, bounds.size.z);
+                Vector3 origin = head != null ? new Vector3(head.position.x, 0f, head.position.z) : Vector3.zero;
+                Matrix4x4 toModel = Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-origin);
+                Material material = FinishedMaterial(source, name, bounds.size.y * scale);
+
+                var parts = new List<ModelPart>();
+                foreach (bool aims in new[] { false, true })
+                {
+                    var lods = new List<Mesh>();
+                    for (int level = 0; level < 6; level++)
+                    {
+                        CombineInstance[] pieces = meshes.Where(m => m.name.EndsWith("_LOD" + level) && (head != null && m.transform.IsChildOf(head)) == aims)
+                            .Select(m => new CombineInstance { mesh = m.sharedMesh, transform = toModel * m.transform.localToWorldMatrix }).ToArray();
+                        if (pieces.Length == 0) { continue; }
+                        var mesh = new Mesh { indexFormat = IndexFormat.UInt32, name = $"{name}_{(aims ? "Head" : "Body")}_LOD{lods.Count}" };
+                        mesh.CombineMeshes(pieces, true, true);
+                        MeshUtility.Optimize(mesh);
+                        lods.Add(Save(mesh, $"{Output}/{mesh.name}.asset"));
+                    }
+                    if (lods.Count > 0) { parts.Add(new ModelPart { Name = aims ? "Head" : "Body", Motion = aims ? PartMotion.Aim : PartMotion.Fixed, Lods = lods.ToArray(), Materials = new[] { material } }); }
+                }
+                Vector3[] Points(string kind) => instance.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith(kind)).OrderBy(t => t.name).Select(t => toModel.MultiplyPoint3x4(t.position)).ToArray();
+                Vector3[] muzzles = Points("Muzzle"), engines = Points("Engine");
+                Debug.Log($"CI: finished model {name}: {string.Join(", ", parts.Select(p => p.Name + " " + string.Join("/", p.Lods.Select(Triangles)) + " tris"))}, {muzzles.Length} muzzles, {engines.Length} engines");
+                return new Model
+                {
+                    Name = name, Parts = parts.ToArray(), Radius = bounds.extents.magnitude * scale,
+                    Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines
+                };
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        private static Material FinishedMaterial(Source source, string name, float height)
+        {
+            Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{Finished}{name}_{kind}.png");
+            var material = new Material(Shader.Find("RTS/Hull")) { enableInstancing = true, name = name };
+            material.SetTexture("_BaseMap", Map("BaseColor"));
+            material.SetTexture("_BumpMap", Map("Normal"));
+            material.SetTexture("_MaskMap", Map("Mask"));
+            Texture2D glow = Map("Emission");
+            if (glow != null) { material.SetTexture("_EmissionMap", glow); material.SetColor("_EmissionColor", Color.white * 2.5f); }
+            material.SetFloat("_DamageScale", Mathf.Clamp(14f / source.Size, 0.25f, 1.5f));
+            material.SetFloat("_BuildMin", -height);
+            material.SetFloat("_BuildMax", height);
+            string path = $"{Output}/{name}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing == null) { AssetDatabase.CreateAsset(material, path); return material; }
+            EditorUtility.CopySerialized(material, existing);
+            Object.DestroyImmediate(material);
+            return existing;
+        }
 
         private static Model Convert(Source source)
         {

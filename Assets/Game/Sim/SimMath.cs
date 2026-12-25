@@ -75,7 +75,7 @@ namespace Rts.Sim
         public bool Contains(Vec2 p) => p.X >= Min.X && p.X <= Max.X && p.Z >= Min.Z && p.Z <= Max.Z;
     }
 
-    internal static class SimMath
+    public static class SimMath
     {
         public const float DegToRad = MathF.PI / 180f;
 

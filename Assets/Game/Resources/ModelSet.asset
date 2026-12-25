@@ -1,0 +1,674 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea12462c2d794384eb0102ae767e434d, type: 3}
+  m_Name: ModelSet
+  m_EditorClassIdentifier: RTS.Client::Rts.Client.ModelSet
+  Units:
+  - Designs:
+    - Name: Scout
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 706314c44e6d30b4091e35644f69366a, type: 2}
+        - {fileID: 4300000, guid: 636395f532563a84d9c027cdbefb7466, type: 2}
+        - {fileID: 4300000, guid: 6a2980e18388e5a478f5daef6c4207c7, type: 2}
+        - {fileID: 4300000, guid: dc003b619324a5e4abd125cc25cbfe30, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: f604ac554c50b3844824cf4da82343f7, type: 2}
+        - {fileID: 2100000, guid: 9a533a580d14c58449d45d9104f54d7e, type: 2}
+      Radius: 4.756202
+      Muzzles:
+      - {x: 0, y: 0, z: 3.375}
+      Engines:
+      - {x: 0, y: 0, z: -3.6}
+  - Designs:
+    - Name: Fighter
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fd1f2010e8f17054b9c6c75c20041520, type: 2}
+        - {fileID: 4300000, guid: c49d6f4e25a0bc24c9353e2fef634b53, type: 2}
+        - {fileID: 4300000, guid: aeac70861246efb429cb249239f602ff, type: 2}
+        - {fileID: 4300000, guid: bed8b092332e2d24084f4f0cfbaf2fac, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: e274d5a03ddfb544a85e0412bea5f672, type: 2}
+        - {fileID: 2100000, guid: b4b3a91d64b81f74aaa8481d88fe2714, type: 2}
+      Radius: 6.9757633
+      Muzzles:
+      - {x: 0, y: 0, z: 4.95}
+      Engines:
+      - {x: 0, y: 0, z: -5.2799997}
+  - Designs:
+    - Name: Ship_Frigate
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 11885308471460c4f9fdb9826891e44f, type: 2}
+        - {fileID: 4300000, guid: 3f421be7022474740a22bbbf7c332957, type: 2}
+        - {fileID: 4300000, guid: c8d422780471a354f8009f3d0bb325f3, type: 2}
+        - {fileID: 4300000, guid: bcfa8a182037cce46b39c57c087b304f, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7648dd12b2067de45b016685b22e7df1, type: 2}
+      Radius: 13.848606
+      Muzzles:
+      - {x: 0, y: 1.507195, z: 7.9339957}
+      - {x: 0, y: 1.555021, z: 3.533995}
+      - {x: -5.356522, y: 1.1006732, z: 2.6731253}
+      - {x: 5.356522, y: 1.1006732, z: 2.6731253}
+      Engines:
+      - {x: -2.4391305, y: -0.07106594, z: -9.5703535}
+      - {x: 2.4391305, y: -0.07106594, z: -9.5703535}
+      - {x: 0, y: -0.07106594, z: -9.689919}
+  - Designs:
+    - Name: Artillery
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fc9631458c2611f4d98843bf3907b2df, type: 2}
+        - {fileID: 4300000, guid: 79c87b6620fd03d43a87337c8e4df94d, type: 2}
+        - {fileID: 4300000, guid: e84fee4fed89e024d852e33fd033bb63, type: 2}
+        - {fileID: 4300000, guid: 6503852769b891641b98568c21d1a999, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 8c7fddb5f15d7af4992a3e9a07aed117, type: 2}
+        - {fileID: 2100000, guid: e46a861f408d22c4fa82972a9881fed5, type: 2}
+        - {fileID: 2100000, guid: 26d2dbee93dbc4f4db9a5c4a881fe413, type: 2}
+        - {fileID: 2100000, guid: dfe060365944d5a4aa4bd139a1e1fa62, type: 2}
+        - {fileID: 2100000, guid: 90ea096e523385149a2f1f5b42bdd7fa, type: 2}
+        - {fileID: 2100000, guid: 04594a8f7b9c9ac4ebeeba0dd9d69b37, type: 2}
+        - {fileID: 2100000, guid: b386929a2342976449d6e32d4ffd80b5, type: 2}
+        - {fileID: 2100000, guid: 75439d6508210d544a744c88e5b292bd, type: 2}
+        - {fileID: 2100000, guid: 29fa619c637d27241ab795962b3e7113, type: 2}
+        - {fileID: 2100000, guid: 989fda7ebe476a644b58906e907130ac, type: 2}
+        - {fileID: 2100000, guid: 5f33202e84cb5fa4a8315d976c60013c, type: 2}
+        - {fileID: 2100000, guid: bf04e5fe9c832014ea16682082c7c651, type: 2}
+        - {fileID: 2100000, guid: cd9f51822da500e4abfa1e7e1f50a794, type: 2}
+      Radius: 10.84856
+      Muzzles:
+      - {x: 0, y: 0, z: 9.45}
+      Engines:
+      - {x: 0, y: 0, z: -10.08}
+  - Designs:
+    - Name: Conqueror
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0d7eb2baf18eeb14b8bd875480eb3339, type: 2}
+        - {fileID: 4300000, guid: 525a54b42b7c4f544a6959291f58126b, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: c7f67de5f6f3661408bba8100291763d, type: 2}
+      Radius: 13.636069
+      Muzzles:
+      - {x: 0, y: 0, z: 9}
+      Engines:
+      - {x: 0, y: 0, z: -9.599999}
+  - Designs:
+    - Name: Support
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: f03eace9ccd7dea4ebeed77475fff4af, type: 2}
+        - {fileID: 4300000, guid: 1760d022a35c02a46a2674305f2bcbe0, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 2606ce818b3463048ac9435b27aafcd6, type: 2}
+      Radius: 8.863445
+      Muzzles:
+      - {x: 0, y: 0, z: 5.85}
+      Engines:
+      - {x: 0, y: 0, z: -6.24}
+  Turrets:
+  - Designs:
+    - Name: TurretMissile
+      Parts:
+      - Name: Head
+        Motion: 1
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 995652053f8582c47bb866fd9d4ddb6d, type: 2}
+        - {fileID: 4300000, guid: 9a643405307b6fc4e8985fc4bdac684f, type: 2}
+        - {fileID: 4300000, guid: e10dbbc78139ec848aee6576e3c5b193, type: 2}
+        - {fileID: 4300000, guid: fe13435c44c0b0148ac095b63c5a3edc, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: acde14ab046ae5d47a4844e551e53609, type: 2}
+        - {fileID: 2100000, guid: b4741816b72a0414683587fc79cff12f, type: 2}
+        - {fileID: 2100000, guid: 5d2372b2f9d38f041b51ff8ed44d8839, type: 2}
+      Radius: 8.555513
+      Muzzles:
+      - {x: 0, y: 3.863696, z: 8.25}
+      Engines:
+      - {x: 0, y: 0, z: -7.2}
+  - Designs:
+    - Name: TurretLaser
+      Parts:
+      - Name: Head
+        Motion: 1
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 5668a808914f9fe49891ef5aee153fd9, type: 2}
+        - {fileID: 4300000, guid: a0cbe7a60d194e04cb22da2fe0d88975, type: 2}
+        - {fileID: 4300000, guid: 17ce39e6785e4804c8446200466d7344, type: 2}
+        - {fileID: 4300000, guid: 97290a4f92252c240bce124a24f4de46, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: a476837687ef1ba47abedde55ac00121, type: 2}
+        - {fileID: 2100000, guid: f64da1f22987fe24c8975d62f6345c28, type: 2}
+        - {fileID: 2100000, guid: 40afe5632a2f65840849f1b6c2e1c25e, type: 2}
+      Radius: 7.414778
+      Muzzles:
+      - {x: 0, y: 3.3485365, z: 7.15}
+      Engines:
+      - {x: 0, y: 0, z: -6.24}
+  - Designs:
+    - Name: TurretFlak
+      Parts:
+      - Name: Head
+        Motion: 1
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: da75fbffab96f9b419dddd366e718249, type: 2}
+        - {fileID: 4300000, guid: 975942a096b280348b20f9cd6f838c79, type: 2}
+        - {fileID: 4300000, guid: fb6e993781f618941b0204305ba63872, type: 2}
+        - {fileID: 4300000, guid: f6c2b243749f1134c84b78f9a33c7c02, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: c223c2382da8746448bf78f1e75a8d7d, type: 2}
+        - {fileID: 2100000, guid: 3a4d5e93f6422814cb66d49862fdbc6d, type: 2}
+        - {fileID: 2100000, guid: e40f851fa7c8434448cdd616b4748b61, type: 2}
+      Radius: 6.2740436
+      Muzzles:
+      - {x: 0, y: 2.8333774, z: 6.05}
+      Engines:
+      - {x: 0, y: 0, z: -5.2799997}
+  Stations:
+  - Designs:
+    - Name: Station1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 2f7c3cfe9a4eb4b4aabaeed43850eb3b, type: 2}
+        - {fileID: 4300000, guid: b8ff212ccd2f35f47aef6b260edac002, type: 2}
+        - {fileID: 4300000, guid: 66954f4e2118751469fb0c9baedd28da, type: 2}
+        - {fileID: 4300000, guid: e165bcca7a4e3a141ac9321f40d61bc6, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: bababa9cbc56b0c4594d9ecba94b650a, type: 2}
+        - {fileID: 2100000, guid: 658cd888941110b4da111aba4e7567c9, type: 2}
+        - {fileID: 2100000, guid: 39163b2323e71d443b62cb1e852d92c9, type: 2}
+        - {fileID: 2100000, guid: 67d9e27851c3b8e49a7631bcb805f6d0, type: 2}
+        - {fileID: 2100000, guid: b43b0f7dc097d1748ba05f0a60e39a7c, type: 2}
+        - {fileID: 2100000, guid: c54f316a8ced4be40a69a69d991449c3, type: 2}
+        - {fileID: 2100000, guid: 1dd05c1754a554f49b9bb9d1bba90a7d, type: 2}
+        - {fileID: 2100000, guid: cf54133c2c69af943b9558fe6d37bd3d, type: 2}
+      Radius: 33.34732
+      Muzzles:
+      - {x: 0, y: 0, z: 18}
+      Engines:
+      - {x: 0, y: 0, z: -19.199999}
+  - Designs:
+    - Name: Station2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 7a840f96a20deb9439e5665290acb1e9, type: 2}
+        - {fileID: 4300000, guid: 0864531af1f23f44fbb4f416a42fa464, type: 2}
+        - {fileID: 4300000, guid: 2005ffedec0977b438079cce84865d23, type: 2}
+        - {fileID: 4300000, guid: d0308265edd7cb941a647e91b6764e44, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 49537c887c16e9442930a8d6283882b9, type: 2}
+        - {fileID: 2100000, guid: 60a3ac1327e4b454e856b0f118d16479, type: 2}
+        - {fileID: 2100000, guid: fe07af407601e92458986ae13fa6185e, type: 2}
+        - {fileID: 2100000, guid: 8073fcebf9c4fbd4c83dd84c4c7b4cc4, type: 2}
+        - {fileID: 2100000, guid: e399a10b27ae8ff47979da638a40f1af, type: 2}
+        - {fileID: 2100000, guid: 90e9467862cac0140ab3c0d6f03da0dc, type: 2}
+      Radius: 37.879128
+      Muzzles:
+      - {x: 0, y: 0, z: 21.599998}
+      Engines:
+      - {x: 0, y: 0, z: -23.039999}
+  - Designs:
+    - Name: Station3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 70e05293ef6f60d43a466f060abde55f, type: 2}
+        - {fileID: 4300000, guid: 1e7788bdf808b064bbda5de613365b10, type: 2}
+        - {fileID: 4300000, guid: c80db0a0fef6a394ca25f3b0982125f8, type: 2}
+        - {fileID: 4300000, guid: 93ab9aa077c769c439f1f6ace9e75514, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: ac83fa73b91ae76499fe4fc02993c99b, type: 2}
+        - {fileID: 2100000, guid: e5ca8610942f6e4479c61b69e24b4631, type: 2}
+        - {fileID: 2100000, guid: 96ff3bce3cd6bd046977480d7229a6b2, type: 2}
+        - {fileID: 2100000, guid: 74950ac26b7a6f04a8c9a84870670a9c, type: 2}
+        - {fileID: 2100000, guid: cc9237ba973af3d49ac80eaa674a03dc, type: 2}
+        - {fileID: 2100000, guid: 923c2c72f849cb340814bb39425c3832, type: 2}
+        - {fileID: 2100000, guid: 0b3ab0c82aedd814ea0688185dacf299, type: 2}
+        - {fileID: 2100000, guid: 5eda64332ec5b1e44b14c3dd054ca80e, type: 2}
+        - {fileID: 2100000, guid: 4d9559997aec2954f9e51627bdf2aa3a, type: 2}
+      Radius: 45.05067
+      Muzzles:
+      - {x: 0, y: 0, z: 22.5}
+      Engines:
+      - {x: 0, y: 0, z: -24}
+  Asteroids:
+    Designs:
+    - Name: Asteroid0
+      Parts:
+      - Name: Rock
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: aa9bd90735371224785c09f1aae5763e, type: 2}
+        - {fileID: 4300000, guid: 31b57866c8eff0941838fd49871b8ba4, type: 2}
+        - {fileID: 4300000, guid: a4dd0263aab9a154e86f36a0ddd354a1, type: 2}
+        - {fileID: 4300000, guid: b73025b1508abc5428e48cf4011a3689, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
+      Radius: 1.25
+      Muzzles: []
+      Engines: []
+    - Name: Asteroid1
+      Parts:
+      - Name: Rock
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 5eba3695502255e44a9eea878282ed8e, type: 2}
+        - {fileID: 4300000, guid: 24250b08bd713a44f90336b1e5d322a7, type: 2}
+        - {fileID: 4300000, guid: b855f1a105cdd5f428500e3027a8f8a0, type: 2}
+        - {fileID: 4300000, guid: 22a19d2879bb4cb43b5a559747b30c2b, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
+      Radius: 1.25
+      Muzzles: []
+      Engines: []
+    - Name: Asteroid2
+      Parts:
+      - Name: Rock
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9b2ae0a3fae2a2349bf24c955a02ec72, type: 2}
+        - {fileID: 4300000, guid: ae2b87ffda59d3440b07194332d39bcf, type: 2}
+        - {fileID: 4300000, guid: 830d3e750c443f1489b68bdfffa0b1ba, type: 2}
+        - {fileID: 4300000, guid: eaa5314f451e972409a4a789e77e1d7a, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
+      Radius: 1.25
+      Muzzles: []
+      Engines: []
+    - Name: Asteroid3
+      Parts:
+      - Name: Rock
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: aacf94de46274324bbbc4eb1245ec3be, type: 2}
+        - {fileID: 4300000, guid: 1b83b0ae84f390441bd1691402800a22, type: 2}
+        - {fileID: 4300000, guid: 031477d3de1e85f40a86eecad4052fd6, type: 2}
+        - {fileID: 4300000, guid: 9e1d1a70385f16046b64b58f11f5be10, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
+      Radius: 1.25
+      Muzzles: []
+      Engines: []
+    - Name: Asteroid4
+      Parts:
+      - Name: Rock
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9f94418ec3c1ac44c999ec0070d40313, type: 2}
+        - {fileID: 4300000, guid: 45ec1a2da905c3940b6dc3be45d55613, type: 2}
+        - {fileID: 4300000, guid: 28c6108a343a44342a001900e20e0ed5, type: 2}
+        - {fileID: 4300000, guid: 0148c3d5abd5fd345843cb1e51c30b36, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 5eb111fda3b6a464ca5d3d247e290c40, type: 2}
+      Radius: 1.25
+      Muzzles: []
+      Engines: []
+  Missiles:
+    Designs:
+    - Name: Missile
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: b3a4fe3dbdcd28e46a975ac5fcaa48ed, type: 2}
+        - {fileID: 4300000, guid: e83c73d03d03a48478d0d57e68a98e0b, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 9c3476b5f79b78840bea8c45efb8ad0f, type: 2}
+      Radius: 2.3510427
+      Muzzles:
+      - {x: 0, y: 0, z: 2.0249999}
+      Engines:
+      - {x: 0, y: 0, z: -2.1599998}

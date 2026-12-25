@@ -5,7 +5,7 @@ Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or
 
 ## Phase 0: Baseline and engine
 
-- [ ] Get a Windows player build working (editor-only `using` lines currently break it)
+- [x] Windows player build works again (editor-only `using` lines broke it)
 - [x] Move to Unity 6000.7.1f1 and from Mirror 66 to Mirror 96.11.6
 - [x] Command-line scripts for compile, tests and builds, so every change can be checked
 
@@ -54,50 +54,51 @@ Trust and performance
 
 ## Phase 2: Safety net
 
-- [ ] Edit mode tests for pure logic (damage, targeting choice, base assignment, costs)
-- [ ] Play mode tests that host a match and check spawning, combat and capture
+- [x] Tests for the simulation (120), networking, sessions, AI and clans (31): `dotnet test` in `Tools/SimTests` and `Tools/SessionTests`
+- [x] The real game plays itself in the editor and takes pictures: `Tools/unity.sh run Rts.Client.Editor.PlayTest.Run`
 - [ ] Automated smoke test of the built player
 
 ## Phase 3: Core RTS loop
 
-- [ ] Resources: income per owned base, storage, server-side costs
-- [ ] Unit production queue with build times, progress and cancel
-- [ ] Turret building and repair with costs
-- [ ] Data-driven unit and turret stats (ScriptableObjects)
-- [ ] Formation movement, so groups stop fighting over one point
-- [ ] Attack-move, stop, hold position and patrol orders
-- [ ] Control groups, double-click to select a type, shift-queue orders
-- [ ] Smarter targeting: closest, weakest or highest threat
-- [ ] Win and lose conditions, match summary
+- [x] Resources: income per owned base, storage, server-side costs
+- [x] Unit production queue with build times, progress and cancel
+- [x] Turret building and repair with costs, base upgrades
+- [x] All numbers in one place (`Assets/Game/Sim/GameData.cs`)
+- [x] Formation movement
+- [x] Attack-move, stop, hold position, patrol, follow, capture
+- [x] Control groups, double-click to select a type, shift-queue orders
+- [x] Smarter targeting: distance, damage type and priority
+- [x] Win and lose conditions
+- [x] Balance measured with equal-cost battles: `Tools/AiArena ... duel`
 
 ## Phase 4: AI opponents
 
-- [ ] Server-side AI players that own bases like a real player
-- [ ] Economy and build decisions
-- [ ] Scouting, attack waves, defence and base capture
-- [ ] Difficulty levels
-- [ ] AI against AI matches run without graphics, used to find bugs and balance problems
+- [x] AI players that use the same orders and the same view as a person
+- [x] Economy, build decisions, scouting, attack waves, defence, capture
+- [x] Four difficulty levels, each clearly better than the last, without cheating
+- [x] AI against AI without graphics: `Tools/AiArena/check.sh`
 
 ## Phase 5: Feel and interface
 
-- [ ] HUD: resources, selection panel, production queue, alerts
-- [ ] Working main menu: solo against AI, host, join, settings
-- [ ] Minimap: units, camera view, attack alerts, right-click orders
-- [ ] Fog of war
-- [ ] Keyboard camera movement, smoother zoom, jump to base
-- [ ] Hit, death and capture effects with pooling
+- [~] HUD: resources, selection panel, production queue, alerts, player list
+- [~] Main menu: solo, host, join, watch, continue, settings
+- [~] Minimap
+- [x] Fog of war
+- [x] Keyboard camera movement, smooth zoom
+- [x] Fire, smoke, beams, trails, wrecks, battle damage on hulls
+- [x] Sound effects and music that follows the action
 
 ## Phase 6: Towards the MMO
 
-- [ ] Dedicated server build and command-line options
-- [ ] Interest management, so clients only receive what is near them
-- [ ] Save and load the world on the server
-- [ ] Reconnecting players get their bases back
-- [ ] Load test with many simulated units and clients
-- [ ] More ship variety beyond one model per role
+- [x] Dedicated server with command-line options (`Server/`)
+- [x] Clients only receive what they can see
+- [x] Save and load, autosave, continue
+- [x] Reconnecting players get their bases back
+- [x] Load test: 60 network players and 12 AIs, 2 to 2.5 ms per tick
+- [~] More and better ships (`Tools/Blender`)
 
 ## Phase 7: Social (last priority)
 
-- [ ] Chat: global, team, clan and private, with rate limits and muting
-- [ ] AI players that chat like people: compare small local language models, with prewritten lines as fallback
-- [ ] Clans: create, invite, join, leave, roles, shared vision and no friendly fire
+- [~] Chat window: all, clan, private
+- [~] AI players that chat like people: small local language model, with prewritten lines as fallback
+- [~] Clans: rules, saving and AI answers are done, the window is in progress

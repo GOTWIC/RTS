@@ -147,7 +147,9 @@ Shader "RTS/Markers"
                 {
                     float width = input.size.y;
                     float ring = Band(r - (input.size.x - width * 2.0), width);
-                    float glow = exp(-abs(r - (input.size.x - width * 2.0)) / (width * 3.0)) * 0.25;
+                    float glow = exp(-abs(r - (input.size.x - width * 2.0)) / (width * 2.5)) * 0.2;
+                    // Gone before the edge of the quad
+                    glow *= saturate((1.0 - length(uv)) * input.size.x / max(width, 0.001));
                     color.a *= saturate(ring + glow);
                 }
                 else if (kind == ICON)

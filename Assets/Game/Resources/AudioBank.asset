@@ -1,0 +1,309 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95b0f07cb2cb01f42908df078d648377, type: 3}
+  m_Name: AudioBank
+  m_EditorClassIdentifier: RTS.Client::Rts.Client.AudioBank
+  Sounds:
+  - Name: LaserLight
+    Category: Weapon
+    Loop: 0
+    Volume: 0.4
+    Clips:
+    - {fileID: 8300000, guid: bd1863baa9dde76409b84d627acf3347, type: 3}
+    - {fileID: 8300000, guid: 992bfc6bb60d4704b81b277a8c4907c3, type: 3}
+    - {fileID: 8300000, guid: 700e7cb43da2cde4b92ef654a1886898, type: 3}
+    - {fileID: 8300000, guid: afcc5ed3bcdf6264fb0f12ac63fd6671, type: 3}
+  - Name: FighterGun
+    Category: Weapon
+    Loop: 0
+    Volume: 0.34
+    Clips:
+    - {fileID: 8300000, guid: 60926f4846afd3e4891cd1d4e0d7180c, type: 3}
+    - {fileID: 8300000, guid: 646afbebbda335648876067f0ed26bd0, type: 3}
+    - {fileID: 8300000, guid: 4386105e5650c154e91bdedc4dc0aa5b, type: 3}
+    - {fileID: 8300000, guid: 9afa4d41a62627f4eb65f7d2a4370ecc, type: 3}
+  - Name: FrigateCannon
+    Category: Weapon
+    Loop: 0
+    Volume: 0.55
+    Clips:
+    - {fileID: 8300000, guid: 7123bbe62011ad34181e05e2fd8d3597, type: 3}
+    - {fileID: 8300000, guid: 66aebb5d9b81fc44398610b783185933, type: 3}
+    - {fileID: 8300000, guid: aef09cd0e29d2d64489771c9e4ce103c, type: 3}
+    - {fileID: 8300000, guid: eebf1c6f4cb191f4680565f86ae58114, type: 3}
+  - Name: ArtilleryLaunch
+    Category: Weapon
+    Loop: 0
+    Volume: 0.75
+    Clips:
+    - {fileID: 8300000, guid: a6d86c3aec7013f40b15734b8120eabf, type: 3}
+    - {fileID: 8300000, guid: ad4f66b50c105734691e7a3850b52889, type: 3}
+    - {fileID: 8300000, guid: abc4d247479c64043b0b45f3bd51b0e0, type: 3}
+  - Name: MissileLaunch
+    Category: Weapon
+    Loop: 0
+    Volume: 0.5
+    Clips:
+    - {fileID: 8300000, guid: 5e09e6c5d03d5c848a6871539e452524, type: 3}
+    - {fileID: 8300000, guid: c9407d1d2b8ba0346b9fe9479227dcf3, type: 3}
+    - {fileID: 8300000, guid: 66a681c38645a3949bc0ee68e0aa8984, type: 3}
+    - {fileID: 8300000, guid: 69be9ee123ea27d41a2b9a3e455220b9, type: 3}
+  - Name: FlakBurst
+    Category: Weapon
+    Loop: 0
+    Volume: 0.42
+    Clips:
+    - {fileID: 8300000, guid: 61eca318c256d1748a2ef5bdde1f5b29, type: 3}
+    - {fileID: 8300000, guid: 0ec1ed2172e95884981d951516d7c35a, type: 3}
+    - {fileID: 8300000, guid: da30b5b012adbac4abdbea8ca9c214ab, type: 3}
+    - {fileID: 8300000, guid: 6afd8d4d60b51bb48a5cebe02a903663, type: 3}
+  - Name: TurretLaser
+    Category: Weapon
+    Loop: 0
+    Volume: 0.48
+    Clips:
+    - {fileID: 8300000, guid: 799aaf4b6516b2847b316ca95a1c2c07, type: 3}
+    - {fileID: 8300000, guid: 929168572286d134abf464df30f6eca7, type: 3}
+    - {fileID: 8300000, guid: f79c4d1aa432b01439225e98a1a42b61, type: 3}
+    - {fileID: 8300000, guid: d7d699aecbf63be458230ca10ce87564, type: 3}
+  - Name: HitHull
+    Category: Impact
+    Loop: 0
+    Volume: 0.3
+    Clips:
+    - {fileID: 8300000, guid: 245642770ddc5444c8522e89c96e2259, type: 3}
+    - {fileID: 8300000, guid: 11cd4dab0b50a9d48a9cb9b16f12e286, type: 3}
+    - {fileID: 8300000, guid: a0c8069a3127310428cf5a8232e8f1d5, type: 3}
+    - {fileID: 8300000, guid: a76f5742a05192c44858ed35581c2f43, type: 3}
+  - Name: ShellExplosion
+    Category: Impact
+    Loop: 0
+    Volume: 0.6
+    Clips:
+    - {fileID: 8300000, guid: 44a7c1b8ecc486345894c7664bef1600, type: 3}
+    - {fileID: 8300000, guid: fa77f79c3a618c749950253d112b44d3, type: 3}
+    - {fileID: 8300000, guid: 3bf39326a70d849478e95c91b7921d67, type: 3}
+    - {fileID: 8300000, guid: aefaf412f1615764e92a31b03b4db539, type: 3}
+  - Name: ShipDeathSmall
+    Category: Impact
+    Loop: 0
+    Volume: 0.65
+    Clips:
+    - {fileID: 8300000, guid: b9aeac55980b5444581867785791c1d1, type: 3}
+    - {fileID: 8300000, guid: 30ff892a2c2a9154295e148172572582, type: 3}
+    - {fileID: 8300000, guid: 844f470539cb64646be652aa10f175b2, type: 3}
+    - {fileID: 8300000, guid: 6872e50302908e6418693a87437febe8, type: 3}
+  - Name: ShipDeathLarge
+    Category: Impact
+    Loop: 0
+    Volume: 0.9
+    Clips:
+    - {fileID: 8300000, guid: 20cf68a412480f74f9a624cf39e65237, type: 3}
+    - {fileID: 8300000, guid: 4cfc73bd19098854289556b9b3d76205, type: 3}
+    - {fileID: 8300000, guid: 44e6c425ccc8562429d8ff0564797f13, type: 3}
+  - Name: TurretDestroyed
+    Category: Impact
+    Loop: 0
+    Volume: 0.7
+    Clips:
+    - {fileID: 8300000, guid: e7377f08858487e4a8c29e01812bbf89, type: 3}
+    - {fileID: 8300000, guid: 44b9f611062ced642b432c91b1c64e6f, type: 3}
+    - {fileID: 8300000, guid: 937095b0f0d82224e90c3e0090335da0, type: 3}
+  - Name: BaseFalling
+    Category: Impact
+    Loop: 0
+    Volume: 1
+    Clips:
+    - {fileID: 8300000, guid: c614c7bf286f8ca42a83e7293c56f8a6, type: 3}
+    - {fileID: 8300000, guid: 7c8103c0e43aa2945a3f4a7d5857c67e, type: 3}
+  - Name: UiHover
+    Category: UI
+    Loop: 0
+    Volume: 0.18
+    Clips:
+    - {fileID: 8300000, guid: 6d67c722bb3e6b74c84da46a7ffde33b, type: 3}
+    - {fileID: 8300000, guid: e895b5700920e264f98a3e3d565c3902, type: 3}
+    - {fileID: 8300000, guid: 5bfde687b0aaf474ca250b1add78fd23, type: 3}
+  - Name: UiClick
+    Category: UI
+    Loop: 0
+    Volume: 0.4
+    Clips:
+    - {fileID: 8300000, guid: 67739fe20a493b5438487689359ceec4, type: 3}
+    - {fileID: 8300000, guid: 8d95a5c207e58fe4386bd8809e9f3239, type: 3}
+    - {fileID: 8300000, guid: 863342986f27b3b499dd539619fdf3d7, type: 3}
+  - Name: UiError
+    Category: UI
+    Loop: 0
+    Volume: 0.5
+    Clips:
+    - {fileID: 8300000, guid: bca3eb2d604610d4491e36135ec1b565, type: 3}
+    - {fileID: 8300000, guid: add5124567de4824184ba05f379d2619, type: 3}
+    - {fileID: 8300000, guid: fb8d3481677b8eb4eb2fa33a31fc7679, type: 3}
+  - Name: UnitSelect
+    Category: UI
+    Loop: 0
+    Volume: 0.42
+    Clips:
+    - {fileID: 8300000, guid: 6d52df4044f67c04d85c0b906284a98d, type: 3}
+    - {fileID: 8300000, guid: f4371ec09b9416e4fb48137a1b1f8887, type: 3}
+    - {fileID: 8300000, guid: d549e7a1c021c824db3455f46c21d250, type: 3}
+    - {fileID: 8300000, guid: f7b02547fdfad5d429592e8173365b61, type: 3}
+  - Name: GroupSelect
+    Category: UI
+    Loop: 0
+    Volume: 0.46
+    Clips:
+    - {fileID: 8300000, guid: 49b2c6cfda0da984391a0bd57f5ce805, type: 3}
+    - {fileID: 8300000, guid: 9c92c06cd6f4b8a44a63c411d955e90d, type: 3}
+    - {fileID: 8300000, guid: b8da15a70e4fad74d8157f15df798250, type: 3}
+  - Name: OrderMove
+    Category: UI
+    Loop: 0
+    Volume: 0.42
+    Clips:
+    - {fileID: 8300000, guid: bb69eb65f59dda74e9b2c968882d817e, type: 3}
+    - {fileID: 8300000, guid: 9ca0bce3d304b7c4caef602bb55881fe, type: 3}
+    - {fileID: 8300000, guid: 3a4a4ac0502d9f04db54cec21be56162, type: 3}
+    - {fileID: 8300000, guid: 2a9edd5008458b340878cf57f58a3665, type: 3}
+  - Name: OrderAttack
+    Category: UI
+    Loop: 0
+    Volume: 0.5
+    Clips:
+    - {fileID: 8300000, guid: 91c311ca8715ec946a0f3ef1b5720bef, type: 3}
+    - {fileID: 8300000, guid: f280d5db41a31314a948e7402dc06bfc, type: 3}
+    - {fileID: 8300000, guid: 40bf66c63d202004490639e37d697bcb, type: 3}
+    - {fileID: 8300000, guid: c742eb6c91c28674698e5fb17d93a92b, type: 3}
+  - Name: ChatMessage
+    Category: UI
+    Loop: 0
+    Volume: 0.35
+    Clips:
+    - {fileID: 8300000, guid: a796e0634703bd3408d7b29cf728be15, type: 3}
+    - {fileID: 8300000, guid: 64f44baad0daded4c8401b3f98831b55, type: 3}
+    - {fileID: 8300000, guid: 7e4ff2a4d817d0649ab36df7f87349dc, type: 3}
+  - Name: ChatNotify
+    Category: UI
+    Loop: 0
+    Volume: 0.6
+    Clips:
+    - {fileID: 8300000, guid: 92c1fa1f1262649478a840c6ef40106b, type: 3}
+  - Name: AlertBaseAttack
+    Category: Alert
+    Loop: 0
+    Volume: 0.9
+    Clips:
+    - {fileID: 8300000, guid: 1b6a5c2c7c205c949a17bb79405443d5, type: 3}
+  - Name: AlertUnitReady
+    Category: Alert
+    Loop: 0
+    Volume: 0.55
+    Clips:
+    - {fileID: 8300000, guid: df2682936da84bf4785a35f950473c87, type: 3}
+  - Name: AlertConstruction
+    Category: Alert
+    Loop: 0
+    Volume: 0.65
+    Clips:
+    - {fileID: 8300000, guid: 032802445bbf75444a638e6877b45972, type: 3}
+  - Name: AlertBaseCaptured
+    Category: Alert
+    Loop: 0
+    Volume: 0.85
+    Clips:
+    - {fileID: 8300000, guid: cbdaef3f3c20b934dbdf6a36b47106f4, type: 3}
+  - Name: AlertBaseLost
+    Category: Alert
+    Loop: 0
+    Volume: 0.9
+    Clips:
+    - {fileID: 8300000, guid: d7d70eb09813a744fb09a3d6ae2c7d66, type: 3}
+  - Name: AlertLowResources
+    Category: Alert
+    Loop: 0
+    Volume: 0.6
+    Clips:
+    - {fileID: 8300000, guid: 9f3bcba3ab77515449c6096a8385e124, type: 3}
+  - Name: AlertMatchStart
+    Category: Alert
+    Loop: 0
+    Volume: 0.9
+    Clips:
+    - {fileID: 8300000, guid: eed50390b09a65b4aa7e42b806f76692, type: 3}
+  - Name: AlertVictory
+    Category: Alert
+    Loop: 0
+    Volume: 1
+    Clips:
+    - {fileID: 8300000, guid: 638ddbbc0f2e4dc48b0e6036c4607da4, type: 3}
+  - Name: AlertDefeat
+    Category: Alert
+    Loop: 0
+    Volume: 0.95
+    Clips:
+    - {fileID: 8300000, guid: b42e3e0f5f7b36c47ac2237d5a7f34fc, type: 3}
+  - Name: LoopEngineSmall
+    Category: Loop
+    Loop: 1
+    Volume: 0.25
+    Clips:
+    - {fileID: 8300000, guid: d4f10e31dc5d1e04db74f32d058e6c60, type: 3}
+  - Name: LoopEngineLarge
+    Category: Loop
+    Loop: 1
+    Volume: 0.4
+    Clips:
+    - {fileID: 8300000, guid: 3f84a2afef2cbe6419b86f673c8c656a, type: 3}
+  - Name: LoopCapture
+    Category: Loop
+    Loop: 1
+    Volume: 0.45
+    Clips:
+    - {fileID: 8300000, guid: 926ef37a6df990a4b9e2424f3af47482, type: 3}
+  - Name: LoopBaseAmbience
+    Category: Loop
+    Loop: 1
+    Volume: 0.3
+    Clips:
+    - {fileID: 8300000, guid: 39d170f39ba099947b6ecc8f9820ca9e, type: 3}
+  - Name: LoopRepairBeam
+    Category: Loop
+    Loop: 1
+    Volume: 0.35
+    Clips:
+    - {fileID: 8300000, guid: ab2bf2a3fc290304db83ca6746cc3c69, type: 3}
+  Music:
+  - Name: Menu
+    Category: Music
+    Loop: 1
+    Volume: 0.7
+    Clips:
+    - {fileID: 8300000, guid: 644ca8b6f6b78fa44a5b1f1a75890cd8, type: 3}
+  - Name: Exploration
+    Category: Music
+    Loop: 1
+    Volume: 0.45
+    Clips:
+    - {fileID: 8300000, guid: 6358c2e45024bb34fbf4eda36ea52400, type: 3}
+  - Name: Tension
+    Category: Music
+    Loop: 1
+    Volume: 0.5
+    Clips:
+    - {fileID: 8300000, guid: 55945d4667937854d98ce7238a0da93d, type: 3}
+  - Name: Battle
+    Category: Music
+    Loop: 1
+    Volume: 0.6
+    Clips:
+    - {fileID: 8300000, guid: 36b6c626eba3d814999e7f9059816f12, type: 3}

@@ -99,7 +99,7 @@ namespace Rts.Session
         /// <summary>The host should close this connection.</summary>
         public event Action<int> Disconnect;
         /// <summary>Faction, channel, text. For AI players that answer.</summary>
-        public event Action<int, ChatChannel, string> ChatReceived;
+        public event Action<int, ChatChannel, string, int> ChatReceived;
 
         public ServerGame(World world, Action<int, ArraySegment<byte>, Delivery> send, Settings settings = null)
         {
@@ -337,7 +337,7 @@ namespace Rts.Session
                              channel == ChatChannel.Private && faction == to;
                 if (hears) { SendChat(client, channel, from, text); }
             }
-            ChatReceived?.Invoke(from, channel, text);
+            ChatReceived?.Invoke(from, channel, text, to);
         }
 
         public void SystemMessage(string text)

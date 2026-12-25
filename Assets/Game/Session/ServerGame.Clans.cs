@@ -32,6 +32,9 @@ namespace Rts.Session
         private int nextClan = 1;
         private bool clansChanged;
 
+        /// <summary>An AI turned down an invitation: its faction, and who had invited it.</summary>
+        public event Action<int, int> InvitationDeclined;
+
         private Clan ClanOf(int faction) => clans.TryGetValue(World.GetAlliance(faction), out Clan clan) ? clan : null;
 
         private void ReceiveClan(Client client, ref BitReader r)
@@ -196,7 +199,11 @@ namespace Rts.Session
                 clan.Invited.Remove(answer.Faction);
                 clan.Requests.Remove(answer.Faction);
                 clansChanged = true;
-                if (invited) { Tell(clan.Leader, NameOf(answer.Faction) + " declined your invitation"); }
+                if (invited)
+                {
+                    Tell(clan.Leader, NameOf(answer.Faction) + " declined your invitation");
+                    InvitationDeclined?.Invoke(answer.Faction, clan.Leader);
+                }
                 else { Tell(answer.Faction, clan.Name + " declined your request"); }
             }
             foreach (SimEvent e in World.Events)

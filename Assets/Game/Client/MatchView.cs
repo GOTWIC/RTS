@@ -35,7 +35,7 @@ namespace Rts.Client
         private readonly Dictionary<uint, int> turretSlots = new Dictionary<uint, int>();
         private readonly HashSet<uint> living = new HashSet<uint>();
         private Func<bool> pointerOverUi = () => false, typing = () => false;
-        private float time, pruneTimer, savedShadowDistance;
+        private float time, pruneTimer, waited, savedShadowDistance;
         private bool ready;
 
         public ClientGame Game { get; private set; }
@@ -152,6 +152,9 @@ namespace Rts.Client
 
             if (!ready)
             {
+                // Bases can arrive a few frames after the first ships; the camera needs to know where home is
+                waited += Time.unscaledDeltaTime;
+                if (!Game.IsSpectating && !HasHome() && waited < 2f) { return; }
                 ready = true;
                 Camera.FocusOn(HomePosition(), true);
                 Started?.Invoke();
@@ -165,8 +168,15 @@ namespace Rts.Client
             }
             bool over = pointerOverUi();
             Camera.PointerOverUi = over;
+            Camera.KeysBlocked = typing();
             if (Selection.Units.Count == 0 && PendingOrder != OrderMode.Rally || Selection.BaseIndex < 0 && PendingOrder == OrderMode.Rally) { PendingOrder = OrderMode.Default; }
             input.Update(over, typing());
+        }
+
+        private bool HasHome()
+        {
+            foreach (BaseView view in Game.Bases) { if (view.IsOwnedBy(Game.Faction)) { return true; } }
+            return false;
         }
 
         private Vector3 HomePosition()
@@ -228,7 +238,7 @@ namespace Rts.Client
                 if (!info.IsExplored)
                 {
                     Markers.Ring(place, outer, hovered ? 0.6f : 0.35f, new Color(0.6f, 0.65f, 0.75f, 0.4f), 16);
-                    if (selected) { Markers.Selection(place, outer + 5f, 0.6f, Color.white); }
+                    if (selected) { Markers.Selection(place, outer + 5f, 0.25f, Color.white); }
                     continue;
                 }
 
@@ -242,7 +252,7 @@ namespace Rts.Client
                 }
                 Markers.Ring(place, outer, 0.18f, new Color(team.r, team.g, team.b, hovered ? 0.95f : 0.6f));
                 Markers.Disc(place, outer * 1.5f, new Color(team.r, team.g, team.b, info.Owner == 0 ? 0.02f : 0.05f));
-                if (selected) { Markers.Selection(place, outer + 5f, 0.6f, Color.white); }
+                if (selected) { Markers.Selection(place, outer + 5f, 0.25f, new Color(0.9f, 0.96f, 1f, 0.9f)); }
 
                 if (visible)
                 {
@@ -250,7 +260,7 @@ namespace Rts.Client
                     if (info.CapturingFaction != 0 && info.CaptureProgress > 0f)
                     {
                         Color taker = ColorOf(info.CapturingFaction);
-                        Markers.Arc(place, outer + 9f, 1.5f, new Color(taker.r, taker.g, taker.b, 0.95f), info.CaptureProgress);
+                        Markers.Arc(place, outer + 9f, 0.55f, new Color(taker.r, taker.g, taker.b, 0.95f), info.CaptureProgress);
                     }
                     else if (info.IsConquerable)
                     {
@@ -320,17 +330,7 @@ namespace Rts.Client
                 if (model != null) { drawer.Add(model, unit.Position, rotation, 1f, team, new Vector3(unit.Flash, 1f, 1f - unit.Hp), 0f, time); }
 
                 float speed = Mathf.Clamp01(unit.Velocity.magnitude / def.Speed);
-                if (model != null && model.Engines.Length > 0 && iconFade < 1f)
-                {
-                    UnitLayout.Engines(unit.Type, out int nozzles, out float spacing, out float width);
-                    Vector3 back = rotation * Vector3.back, side = rotation * Vector3.right, stern = unit.Position + rotation * model.Engines[0];
-                    float length = width * Mathf.Lerp(1.4f, 5.5f, speed), strength = Mathf.Lerp(0.35f, 1.3f, speed);
-                    for (int n = 0; n < nozzles; n++)
-                    {
-                        Vector3 nozzle = stern + side * ((n - (nozzles - 1) * 0.5f) * spacing);
-                        effects.Particles.AddNow(EffectKind.Exhaust, nozzle + back * (length - 0.3f), -back, new Vector2(width, length), new Color(0.3f, 0.55f, 1f, strength), 0f, (unit.Id & 63) / 63f);
-                    }
-                }
+                if (iconFade < 1f) { UnitLayout.Flames(effects.Particles, model, unit.Type, unit.Position, rotation, speed, (unit.Id & 63) / 63f); }
 
                 bool selected = Selection.Contains(unit.Id), hovered = input.HoveredUnit == unit.Id;
                 float radius = def.Radius * 1.45f;
