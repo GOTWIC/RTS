@@ -7,8 +7,6 @@ public class BaseUIDisplay : MonoBehaviour
     private Camera mainCamera;
     private Quaternion defaultRotation;
 
-    [SerializeField]
-
     // Start is called before the first frame update
     void Start()
     {

@@ -66,7 +66,7 @@ public class BaseCustomization : NetworkBehaviour
 
     private Relation getRelation()
     {
-        if (hasAuthority) { return Relation.Mine; }
+        if (isOwned) { return Relation.Mine; }
         return baseState.getBaseState() == "conquerable" ? Relation.Neutral : Relation.Enemy;
     }
 

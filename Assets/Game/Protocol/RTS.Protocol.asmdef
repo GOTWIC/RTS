@@ -1,0 +1,7 @@
+{
+    "name": "RTS.Protocol",
+    "rootNamespace": "Rts.Protocol",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

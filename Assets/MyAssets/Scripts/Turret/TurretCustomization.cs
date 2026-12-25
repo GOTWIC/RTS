@@ -29,13 +29,13 @@ public class TurretCustomization : NetworkBehaviour
     void Update()
     {
         // Only touch materials when ownership changes
-        if (shownAsMine == hasAuthority) { return; }
-        shownAsMine = hasAuthority;
+        if (shownAsMine == isOwned) { return; }
+        shownAsMine = isOwned;
 
         foreach (Material turretAccent in turretAccents)
         {
-            turretAccent.color = hasAuthority ? albedoColorPlayer : albedoColorEnemy;
-            turretAccent.SetColor(EmissionColor, hasAuthority ? emissionColorPlayer : emissionColorEnemy);
+            turretAccent.color = isOwned ? albedoColorPlayer : albedoColorEnemy;
+            turretAccent.SetColor(EmissionColor, isOwned ? emissionColorPlayer : emissionColorEnemy);
         }
     }
 }

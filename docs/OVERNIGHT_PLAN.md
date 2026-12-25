@@ -7,8 +7,16 @@ Legend: `[ ]` to do, `[~]` in progress, `[x]` done and checked, `[!]` blocked or
 
 - [ ] Import and compile on the installed editor (2022.2.2f1), record every error
 - [ ] Get a Windows player build working (editor-only `using` lines currently break it)
-- [!] Move to a newer Unity: 2022.2.2f1 is the only editor on this PC. Needs an OK to download Unity 6
+- [~] Move to Unity 6000.7.1f1 and from Mirror 66 to Mirror 96.11.6
 - [ ] Command-line scripts for compile, tests and builds, so every change can be checked
+
+## Rewrites decided on
+
+- Unit simulation: from one networked GameObject per unit to a standalone server simulation (`Assets/Game/Sim`)
+- Replication: from per-object sync to delta snapshots of what each player can see (`Assets/Game/Protocol`)
+- Mirror stays as transport and session layer only, on its current version
+- Rendering: instanced units with one shared shader, new models generated in Blender (`Tools/Blender`)
+- Models from the internet are placeholders. They get replaced over time, not tonight
 
 ## Phase 1: Bugs found by reading the code
 
@@ -82,3 +90,10 @@ Trust and performance
 - [ ] Save and load the world on the server
 - [ ] Reconnecting players get their bases back
 - [ ] Load test with many simulated units and clients
+- [ ] More ship variety beyond one model per role
+
+## Phase 7: Social (last priority)
+
+- [ ] Chat: global, team, clan and private, with rate limits and muting
+- [ ] AI players that chat like people: compare small local language models, with prewritten lines as fallback
+- [ ] Clans: create, invite, join, leave, roles, shared vision and no friendly fire

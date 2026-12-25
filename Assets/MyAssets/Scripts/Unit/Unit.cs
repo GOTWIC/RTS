@@ -56,7 +56,7 @@ public class Unit : NetworkBehaviour
     {
         if(!isClientOnly) { return; }
 
-        if(!hasAuthority) { return; }
+        if(!isOwned) { return; }
 
         AuthorityOnUnitSpawned?.Invoke(this);
     }
@@ -65,7 +65,7 @@ public class Unit : NetworkBehaviour
     {
         if (!isClientOnly) { return; }
 
-        if (!hasAuthority) { return; }
+        if (!isOwned) { return; }
 
         AuthorityOnUnitDespawned?.Invoke(this);
     }
@@ -85,7 +85,7 @@ public class Unit : NetworkBehaviour
     [Client]
     public void select()
     {
-        if (!hasAuthority) { return; }
+        if (!isOwned) { return; }
 
         onSelected?.Invoke();
     }
@@ -93,7 +93,7 @@ public class Unit : NetworkBehaviour
     [Client]
     public void deselect()
     {
-        if (!hasAuthority) { return; }
+        if (!isOwned) { return; }
 
         onDeselected?.Invoke();
     }

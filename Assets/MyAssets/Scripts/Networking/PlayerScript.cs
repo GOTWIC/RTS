@@ -72,14 +72,14 @@ public class PlayerScript : NetworkBehaviour
     private void AuthorityHandleUnitSpawned(Unit unit)
     {
         // Check that we own the player
-        if (!hasAuthority) { return; }
+        if (!isOwned) { return; }
         myUnits.Add(unit);
     }
 
     private void AuthorityHandleUnitDespawned(Unit unit)
     {
         // Check that we own the player
-        if (!hasAuthority) { return; }
+        if (!isOwned) { return; }
         myUnits.Remove(unit);
     }
 

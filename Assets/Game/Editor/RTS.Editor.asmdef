@@ -1,0 +1,7 @@
+{
+    "name": "RTS.Editor",
+    "rootNamespace": "Rts.EditorTools",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

@@ -94,7 +94,7 @@ public class Spawner : NetworkBehaviour//, IPointerClickHandler
 
     void Update()
     {
-        baseUIParent.SetActive(hasAuthority);
+        baseUIParent.SetActive(isOwned);
 
         if (isServer) { ServerTurretUpdate(); }
     }

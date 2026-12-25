@@ -35,7 +35,7 @@ public class UnitCommander : MonoBehaviour
 
         if(hit.collider.TryGetComponent<Targetable>(out Targetable target))
         { 
-            if(target.hasAuthority)
+            if(target.isOwned)
             {
                 // Possible grouping mechanics here
                 TryMove(hit.point);
