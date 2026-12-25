@@ -155,5 +155,6 @@ namespace Rts.Sim
         /// <summary>Domination: who holds enough bases right now (0 for nobody), and for how long, 0 to 1.</summary>
         public int DominationLeader;
         public float DominationProgress;
+        public float DominationSecondsLeft;
     }
 }

@@ -346,7 +346,8 @@ namespace Rts.Sim
             return new MatchInfo
             {
                 Mode = _config.Match.Mode, IsOver = _matchOver, Winner = _winner, WinnerAlliance = _winnerAlliance,
-                DominationLeader = leader, DominationProgress = MathF.Min(1f, _dominationTicks / needed)
+                DominationLeader = leader, DominationProgress = MathF.Min(1f, _dominationTicks / needed),
+                DominationSecondsLeft = leader != 0 ? MathF.Max(0f, (needed - _dominationTicks) / _config.TickRate) : 0f
             };
         }
     }

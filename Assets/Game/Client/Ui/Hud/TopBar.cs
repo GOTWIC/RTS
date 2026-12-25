@@ -109,6 +109,8 @@ namespace Rts.Client.Ui
             this.With(resources, middle, Ui.Box("topbar__side topbar__side--right").With(connectionBox, players, clans, help, menu));
         }
 
+        private int shownLeader;
+
         public bool PlayersOpen { set => players.On = value; }
 
         public void Refresh()
@@ -133,7 +135,10 @@ namespace Rts.Client.Ui
             int seconds = (int)hud.MatchSeconds;
             if (seconds != shownSeconds)
             {
-                if (shownSeconds < 0) { mode.text = hud.Faction > 0 ? Words.Name(hud.Game.Mode) : "Watching"; }
+                int leader = hud.Game.GoalLeader;
+                if (leader != 0) { mode.text = (leader == hud.Faction ? "You win in " : hud.NameOf(leader) + " wins in ") + hud.Game.GoalSeconds / 60 + ":" + (hud.Game.GoalSeconds % 60).ToString("00"); }
+                else if (shownSeconds < 0 || shownLeader != 0) { mode.text = hud.Faction > 0 ? Words.Name(hud.Game.Mode) : "Watching"; }
+                if (leader != shownLeader) { mode.EnableInClassList("topbar__mode--goal", leader != 0); shownLeader = leader; }
                 shownSeconds = seconds;
                 text.Clear().AddClock(seconds).To(clock);
             }

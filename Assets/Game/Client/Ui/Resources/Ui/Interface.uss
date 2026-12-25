@@ -140,6 +140,7 @@
 }
 .topbar__clock { font-size: 19px; -unity-text-align: middle-center; height: 22px; }
 .topbar__mode { font-size: var(--size-small); color: var(--text-faint); -unity-text-align: middle-center; height: 15px; }
+.topbar__mode--goal { color: rgb(255, 196, 92); -unity-font-style: bold; }
 .topbar__button { margin-left: 6px; }
 
 .badge { position: absolute; right: -6px; top: -5px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 12px; -unity-text-align: middle-center; background-color: var(--accent); color: rgb(10, 16, 22); border-radius: 9px; }

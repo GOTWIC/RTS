@@ -88,7 +88,7 @@ namespace Rts.Client
             AudioBank.Sound sound = bank != null ? bank.Find(name) : null;
             if (sound == null) { return; }
             float bus = sound.Category == "UI" ? GameSettings.InterfaceVolume : GameSettings.EffectsVolume;
-            Start(sound, loudness * bus, 0f, sound.Category == "UI" ? 0.02f : 0f);
+            Begin(sound, loudness * bus, 0f, sound.Category == "UI" ? 0.02f : 0f);
         }
 
         public void PlayAt(string name, Vector3 place, float loudness = 1f)
@@ -96,7 +96,7 @@ namespace Rts.Client
             AudioBank.Sound sound = bank != null ? bank.Find(name) : null;
             if (sound == null || Camera == null) { return; }
             float volume = loudness * Hear(place, out float pan) * GameSettings.EffectsVolume;
-            if (volume >= 0.02f) { Start(sound, volume, pan, 0.05f); }
+            if (volume >= 0.02f) { Begin(sound, volume, pan, 0.05f); }
         }
 
         private float Hear(Vector3 place, out float pan)
@@ -158,7 +158,7 @@ namespace Rts.Client
             }
         }
 
-        private void Start(AudioBank.Sound sound, float loudness, float pan, float pitchSpread)
+        private void Begin(AudioBank.Sound sound, float loudness, float pan, float pitchSpread)
         {
             if (sound.Clips.Length == 0 || loudness <= 0f) { return; }
             float now = Time.unscaledTime;

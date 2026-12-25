@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -95,6 +96,8 @@ namespace Rts.Session
         public long BytesSent { get; private set; }
         /// <summary>Unreadable or forbidden messages.</summary>
         public int BadMessages { get; private set; }
+
+        private int goalLeader;
 
         /// <summary>The host should close this connection.</summary>
         public event Action<int> Disconnect;
@@ -365,6 +368,7 @@ namespace Rts.Session
             CollectEvents();
             UpdateClans();
             if (playersChanged) { playersChanged = false; SendPlayers(); }
+            if (World.Tick % World.TickRate == 0) { SendGoal(); }
 
             float dt = 1f / World.TickRate;
             int offset = 0;
@@ -465,6 +469,18 @@ namespace Rts.Session
             }
             ArraySegment<byte> data = writer.Finish();
             foreach (Client client in clients.Values) { Send(client.Connection, data, Delivery.Reliable); }
+        }
+
+        private void SendGoal()
+        {
+            MatchInfo match = World.GetMatch();
+            if (match.Mode != MatchMode.Domination || match.DominationLeader == 0 && goalLeader == 0) { return; }
+            goalLeader = match.DominationLeader;
+            Begin(ServerMessage.Goal);
+            writer.WriteVar((uint)goalLeader);
+            writer.WriteVar((uint)Math.Ceiling(match.DominationSecondsLeft));
+            ArraySegment<byte> data = writer.Finish();
+            foreach (Client client in clients.Values.ToArray()) { Send(client.Connection, data, Delivery.Reliable); }
         }
 
         private bool IsInPlay(int faction) => World.TryGetFaction(faction, out FactionInfo info) && info.State != FactionState.Unused;

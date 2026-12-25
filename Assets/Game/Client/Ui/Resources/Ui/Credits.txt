@@ -1,3 +1,7 @@
+# Art
+Star map: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020.
+Asteroid and metal surfaces: ambientCG, CC0.
+Studio lighting for baking: Poly Haven, CC0.
 # Typefaces
 IBM Plex Sans Condensed, by IBM. SIL Open Font License 1.1.
 Saira Semi Condensed, by Omnibus-Type. SIL Open Font License 1.1.

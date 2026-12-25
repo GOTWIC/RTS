@@ -95,6 +95,9 @@ namespace Rts.Session
         public event Action PlayersChanged;
         public event Action<SimEvent> EventArrived;
         public event Action<ChatMessage> ChatArrived;
+        /// <summary>Domination: who holds enough bases to win, or 0, and the seconds until they do.</summary>
+        public int GoalLeader { get; private set; }
+        public int GoalSeconds { get; private set; }
         public event Action ClansChanged;
         public event Action<ClanResult> ClanRefused;
 
@@ -184,6 +187,11 @@ namespace Rts.Session
                 case ServerMessage.Effects: ok = ReadEvents(ref r); break;
                 case ServerMessage.Players: ok = ReadPlayers(ref r); break;
                 case ServerMessage.Chat: ok = ReadChat(ref r); break;
+                case ServerMessage.Goal:
+                    int leader = (int)r.ReadVar(), seconds = (int)r.ReadVar();
+                    ok = !r.Failed;
+                    if (ok) { GoalLeader = leader; GoalSeconds = seconds; }
+                    break;
                 case ServerMessage.Clans: ok = ReadClans(ref r); break;
                 case ServerMessage.ClanRefused:
                     var result = (ClanResult)r.Read(8);

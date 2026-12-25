@@ -127,6 +127,28 @@ namespace Rts.Session.Tests
         }
 
         [Test]
+        public void EveryoneSeesWhoIsAboutToWin()
+        {
+            WorldConfig config = Loopback.Config();
+            config.Match = new MatchRules { Mode = MatchMode.Domination, DominationShare = 0.6f, DominationSeconds = 60f };
+            var net = new Loopback(null, config);
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            ClientGame b = net.Join("Bob", "token-bob-1", out _);
+            net.Run(41);
+            Assert.AreEqual(0, b.GoalLeader);
+            int home = b.Bases.Single(v => v.IsOwnedBy(b.Faction)).Info.Index, start = a.Bases.Single(v => v.IsOwnedBy(a.Faction)).Info.Index;
+            for (int i = 0; i < net.Server.World.BaseCount; i++) { if (i != home) { net.Server.World.SetBaseOwner(i, a.Faction); } }
+            net.Run(20 * 10);
+            Assert.AreEqual(a.Faction, b.GoalLeader);
+            Assert.AreEqual(50, b.GoalSeconds, 2);
+            Assert.AreEqual(b.GoalSeconds, a.GoalSeconds);
+            for (int i = 0; i < net.Server.World.BaseCount; i++) { if (i != home && i != start) { net.Server.World.SetBaseOwner(i, 0); } }
+            net.Run(41);
+            Assert.AreEqual(0, b.GoalLeader);
+            Assert.AreEqual(0, a.BadMessages + b.BadMessages);
+        }
+
+        [Test]
         public void SurvivesHeavyPacketLoss()
         {
             var net = new Loopback { Loss = 0.4 };
