@@ -16,6 +16,8 @@ namespace Rts.Client.Editor
             importer.maxTextureSize = 4096;
             if (name.EndsWith("_Normal")) { importer.textureType = TextureImporterType.NormalMap; }
             else if (name.EndsWith("_Mask")) { importer.sRGBTexture = false; }
+            // Mostly black, and the windows of a station stay sharp at this size
+            else if (name.EndsWith("_Emission")) { importer.maxTextureSize = 2048; }
             else if (name == "StarMap")
             {
                 importer.sRGBTexture = false;

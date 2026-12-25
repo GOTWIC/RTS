@@ -401,13 +401,15 @@ namespace Rts.Client
             Vector3[] arms = model.Grips.Length > 0 ? model.Grips : model.Muzzles;
             Quaternion turned = Quaternion.Euler(0f, unit.Yaw, unit.Bank);
             Color color = Color.Lerp(team, Color.white, 0.2f).linear;
-            Vector3 side = turned * Vector3.right;
+            Vector3 side = turned * Vector3.right, near = unit.Position - station;
+            near.y = 0f;
+            near = near.normalized * 13f;
             for (int n = 0; n < arms.Length && n < 2; n++)
             {
                 Vector3 start = unit.Position + turned * arms[n];
                 float phase = time * 1.1f + n * 3.1f;
                 // Every arm works on its own side, so the beams never cross
-                Vector3 goal = station + side * (Mathf.Sign(arms[n].x) * (8f + Mathf.Sin(phase) * 5f)) + new Vector3(0f, 9f + Mathf.Sin(phase * 1.7f) * 3f, Mathf.Cos(phase * 0.8f) * 5f);
+                Vector3 goal = station + near + side * (Mathf.Sign(arms[n].x) * (6f + Mathf.Sin(phase) * 4f)) + Vector3.up * (4f + Mathf.Sin(phase * 1.7f) * 3f);
                 Vector3 line = (goal - start) * 0.5f;
                 color.a = 0.35f + 0.5f * progress;
                 particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(1.1f, line.magnitude), color, 0f, n * 0.5f);
