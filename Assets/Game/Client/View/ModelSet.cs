@@ -36,6 +36,8 @@ namespace Rts.Client
         /// <summary>Around the origin, in world units.</summary>
         public float Radius = 5f;
         public Vector3[] Muzzles = Array.Empty<Vector3>();
+        /// <summary>Tips of the arms that hold a station during a capture. Left first, empty for most models.</summary>
+        public Vector3[] Grips = Array.Empty<Vector3>();
         public Vector3[] Engines = Array.Empty<Vector3>();
 
         public bool IsUsable => Parts.Length > 0;

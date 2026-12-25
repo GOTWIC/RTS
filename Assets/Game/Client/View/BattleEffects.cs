@@ -396,15 +396,18 @@ namespace Rts.Client
         /// <summary>The conqueror holds on to a station with beams while it takes it. Call every frame.</summary>
         public void Capture(in UnitView unit, Vector3 station, float progress, Color team)
         {
-            Vector3[] arms = models.Unit(unit.Type, unit.Owner)?.Muzzles;
-            if (arms == null) { return; }
+            Model model = models.Unit(unit.Type, unit.Owner);
+            if (model == null) { return; }
+            Vector3[] arms = model.Grips.Length > 0 ? model.Grips : model.Muzzles;
             Quaternion turned = Quaternion.Euler(0f, unit.Yaw, unit.Bank);
             Color color = Color.Lerp(team, Color.white, 0.2f).linear;
+            Vector3 side = turned * Vector3.right;
             for (int n = 0; n < arms.Length && n < 2; n++)
             {
                 Vector3 start = unit.Position + turned * arms[n];
                 float phase = time * 1.1f + n * 3.1f;
-                Vector3 goal = station + new Vector3(Mathf.Sin(phase) * 9f, 9f + Mathf.Sin(phase * 1.7f) * 3f, Mathf.Cos(phase * 0.8f) * 9f);
+                // Every arm works on its own side, so the beams never cross
+                Vector3 goal = station + side * (Mathf.Sign(arms[n].x) * (8f + Mathf.Sin(phase) * 5f)) + new Vector3(0f, 9f + Mathf.Sin(phase * 1.7f) * 3f, Mathf.Cos(phase * 0.8f) * 5f);
                 Vector3 line = (goal - start) * 0.5f;
                 color.a = 0.35f + 0.5f * progress;
                 particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(1.1f, line.magnitude), color, 0f, n * 0.5f);

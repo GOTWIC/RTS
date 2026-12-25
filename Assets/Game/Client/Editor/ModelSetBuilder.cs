@@ -163,12 +163,12 @@ namespace Rts.Client.Editor
                     if (lods.Count > 0) { parts.Add(new ModelPart { Name = aims ? "Head" : "Body", Motion = aims ? PartMotion.Aim : PartMotion.Fixed, Lods = lods.ToArray(), Materials = new[] { material } }); }
                 }
                 Vector3[] Points(string kind) => instance.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith(kind)).OrderBy(t => t.name).Select(t => toModel.MultiplyPoint3x4(t.position)).ToArray();
-                Vector3[] muzzles = Points("Muzzle"), engines = Points("Engine");
+                Vector3[] muzzles = Points("Muzzle"), engines = Points("Engine"), grips = Points("Grip");
                 Debug.Log($"CI: finished model {name}: {string.Join(", ", parts.Select(p => p.Name + " " + string.Join("/", p.Lods.Select(Triangles)) + " tris"))}, {muzzles.Length} muzzles, {engines.Length} engines");
                 return new Model
                 {
                     Name = name, Parts = parts.ToArray(), Radius = bounds.extents.magnitude * scale,
-                    Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines
+                    Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines, Grips = grips
                 };
             }
             finally { Object.DestroyImmediate(instance); }
