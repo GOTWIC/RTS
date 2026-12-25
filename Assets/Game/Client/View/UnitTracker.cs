@@ -21,6 +21,8 @@ namespace Rts.Client
         /// <summary>1 right after a hit, then fades.</summary>
         public float Flash;
         public byte Flags;
+        /// <summary>Seconds since it was first seen. Large for everything that was there from the start.</summary>
+        public float Age;
     }
 
     /// <summary>
@@ -35,6 +37,7 @@ namespace Rts.Client
             public float Flash;
             public float Hp;
             public int Seen;
+            public float Age;
             public UnitView View;
         }
 
@@ -44,7 +47,7 @@ namespace Rts.Client
         private readonly Dictionary<uint, Memory> memory = new Dictionary<uint, Memory>();
         private readonly List<uint> forgotten = new List<uint>();
         private double renderTick;
-        private bool started;
+        private bool started, hasDrawn;
         private int frame;
 
         /// <summary>How far behind the newest snapshot to draw, in simulation ticks.</summary>
@@ -93,6 +96,7 @@ namespace Rts.Client
 
             Blend(a.Units, b.Units, t, seconds, deltaTime);
             Forget();
+            hasDrawn |= units.Count > 0;
         }
 
         private void Advance(uint newest, float deltaTime)
@@ -160,7 +164,9 @@ namespace Rts.Client
             };
 
             bool known = memory.TryGetValue(b.Id, out Memory m);
-            if (!known) { m.Hp = view.Hp; }
+            if (!known) { m.Hp = view.Hp; m.Age = hasDrawn ? 0f : 1000f; }
+            else { m.Age += deltaTime; }
+            view.Age = m.Age;
             if (view.Hp < m.Hp - 0.002f) { m.Flash = 1f; }
             m.Hp = view.Hp;
             m.Flash = Mathf.Max(0f, m.Flash - deltaTime * 6f);

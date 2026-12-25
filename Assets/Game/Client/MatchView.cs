@@ -35,6 +35,8 @@ namespace Rts.Client
         private float[] turretYaw = Array.Empty<float>(), turretAim = Array.Empty<float>();
         private readonly Dictionary<uint, int> turretSlots = new Dictionary<uint, int>();
         private readonly HashSet<uint> living = new HashSet<uint>();
+        // Where ships that were just built came from; their own place when that was no station
+        private readonly Dictionary<uint, Vector3> launches = new Dictionary<uint, Vector3>();
         private Func<bool> pointerOverUi = () => false, typing = () => false;
         private float time, pruneTimer, waited, savedShadowDistance;
         private bool ready;
@@ -288,6 +290,7 @@ namespace Rts.Client
                         float pulse = 0.45f + 0.35f * Mathf.Sin(time * 4f);
                         Markers.Ring(place, Data.CaptureRadius, 0.22f, new Color(1f, 0.82f, 0.3f, pulse), 24);
                     }
+                    if (info.IsUpgrading && dt > 0f) { effects.Weld(place, 24f, 9f, dt * 2f); }
                     // Fires where the turrets used to be
                     if (info.IsConquerable && dt > 0f && UnityEngine.Random.value < dt * 2.5f)
                     {
@@ -325,11 +328,41 @@ namespace Rts.Client
             float health = turret.MaxHp > 0f ? turret.Hp / turret.MaxHp : 1f;
             float built = turret.State == TurretState.Building ? Mathf.Max(0.02f, turret.Progress) : 1f;
             drawer.Add(model, place, Quaternion.identity, 1f, team, new Vector3(0f, built, 1f - health), turretYaw[index], time);
+            if (turret.State == TurretState.Building && dt > 0f) { effects.Weld(place, 3.5f, 2f + 6f * built, dt); }
             if (turret.State == TurretState.Building) { Markers.Arc(place, 7f, 0.16f, new Color(1f, 0.8f, 0.4f, 0.9f), turret.Progress); }
             if (health < 0.995f && turret.State == TurretState.Active || showBar && turret.State == TurretState.Active)
             {
                 Markers.Bar(place + Vector3.up * 11f, 5f, 0.6f, health, HealthColor(health));
             }
+        }
+
+        /// <summary>
+        /// Just built, so it slides out of its station while the last plates close. Only for ships that can't have come
+        /// out of the fog instead.
+        /// </summary>
+        /// <returns>How much of the hull is there.</returns>
+        private float Launch(ref UnitView unit, float size)
+        {
+            const float Seconds = 2.4f, Way = 20f;
+            if (unit.Age >= Seconds || unit.Owner != Game.Faction && !Game.IsSpectating) { return 1f; }
+            if (!launches.TryGetValue(unit.Id, out Vector3 station))
+            {
+                station = unit.Position;
+                float reach = Data.BaseRadius + 30f;
+                foreach (BaseView view in Game.Bases)
+                {
+                    var place = new Vector3(view.Info.Position.X, unit.Position.y, view.Info.Position.Z);
+                    if (view.Info.Owner == unit.Owner && (place - unit.Position).sqrMagnitude < reach * reach) { station = place; break; }
+                }
+                if (launches.Count > 256) { launches.Clear(); }
+                launches[unit.Id] = station;
+                if (station != unit.Position && !Paused) { effects.Release(Vector3.MoveTowards(unit.Position, station, Way), size); }
+            }
+            Vector3 back = station - unit.Position;
+            if (back.sqrMagnitude < 1f) { return 1f; }
+            float inside = 1f - Mathf.SmoothStep(0f, 1f, unit.Age / Seconds);
+            unit.Position += back.normalized * (Way * inside);
+            return Mathf.Lerp(0.35f, 1f, unit.Age / (Seconds * 0.45f));
         }
 
         private void DrawUnits(float distance, float iconFade)
@@ -344,13 +377,15 @@ namespace Rts.Client
                 if (unit.Type >= Data.Units.Length) { continue; }
                 UnitDef def = Data.Units[unit.Type];
                 if (!drawer.IsVisible(unit.Position, def.Radius * 4f)) { continue; }
+                float built = Launch(ref unit, def.Radius);
 
                 Color team = ColorOf(unit.Owner);
                 Quaternion rotation = Quaternion.Euler(0f, unit.Yaw, unit.Bank);
                 Model model = models.Unit(unit.Type, unit.Owner);
-                if (model != null) { drawer.Add(model, unit.Position, rotation, 1f, team, new Vector3(unit.Flash, 1f, 1f - unit.Hp), 0f, time); }
+                if (model != null) { drawer.Add(model, unit.Position, rotation, 1f, team, new Vector3(unit.Flash, built, 1f - unit.Hp), 0f, time); }
 
                 float speed = Mathf.Clamp01(unit.Velocity.magnitude / def.Speed);
+                if (built < 1f || unit.Age < 2f) { speed = Mathf.Max(speed, Mathf.Clamp01(unit.Age) * 0.8f * Mathf.Clamp01(2.4f - unit.Age)); }
                 if (iconFade < 1f) { UnitLayout.Flames(effects.Particles, model, unit.Type, unit.Position, rotation, speed, (unit.Id & 63) / 63f); }
 
                 if (speed > 0.05f && !Paused)

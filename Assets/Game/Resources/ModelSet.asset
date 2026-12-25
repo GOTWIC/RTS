@@ -51,6 +51,42 @@ MonoBehaviour:
       - {x: 0, y: -0.07132412, z: -3.122395}
       - {x: -0.7129277, y: -0.07132412, z: -2.0957792}
       - {x: 0.7129277, y: -0.07132412, z: -2.0957792}
+    - Name: Ship_Scout_B
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 0
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9c9b053c7bdf5ce47a96a1e34cc34a67, type: 2}
+        - {fileID: 4300000, guid: ff9070cbfe1a7804ebc2ffa0e6bfea39, type: 2}
+        - {fileID: 4300000, guid: 30b49c0dd652fbc4392a0ac567fe52bc, type: 2}
+        - {fileID: 4300000, guid: 227d3fc2c6543ba45a8dff1c4d0460c9, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7ee4cd4a8b12bab4fb172bbec0597c3f, type: 2}
+      Radius: 4.8428044
+      Muzzles:
+      - {x: 0, y: -0.029121207, z: 4.8937006}
+      Grips: []
+      Engines:
+      - {x: -0.4626168, y: -0.015102519, z: -2.6483548}
+      - {x: 0.4626168, y: -0.015102519, z: -2.6483548}
   - Designs:
     - Name: Ship_Fighter
       Parts:

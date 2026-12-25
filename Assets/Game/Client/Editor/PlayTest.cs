@@ -121,8 +121,20 @@ namespace Rts.Client.Editor
             Do("training works", 15, () =>
             {
                 BaseView home = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction));
+                Look(HomeBase(), 95);
                 if (home.Info.QueueLength == 0 && Elapsed < 0.5) { Match.Send(Command.Train(home.Info.Index, UnitType.Scout)); }
                 return Match.Units.Units.Any(u => u.Owner == Match.Game.Faction && !squad.Contains(new EntityId(u.Id)));
+            });
+            Do("a new ship leaves the station", 6, () =>
+            {
+                Match.Selection.Clear();
+                UnitView fresh = Match.Units.Units.First(u => u.Owner == Match.Game.Faction && u.Age < 100f);
+                if (shots < 7) { Match.Camera.FocusOn(Vector3.Lerp(fresh.Position, HomeBase(), 0.3f), true); Match.Camera.SetDistance(75f, true); }
+                else { Look(HomeBase(), 95); }
+                if (shots < 5 && Elapsed > 0.25) { shots = 5; Shot("play_launch_1"); BaseView home = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)); Match.Send(Command.BuildTurret(home.Info.Index, Array.FindIndex(home.Turrets, t => t.State == TurretState.Empty), TurretType.Laser)); }
+                if (shots == 5 && Elapsed > 0.8) { shots = 6; Shot("play_launch_2"); }
+                if (shots == 6 && Elapsed > 1.5) { shots = 7; Shot("play_launch_3"); }
+                return Elapsed > 4 && Shot("play_turret_build");
             });
             Do("own picture", 6, () => { Look(HomeBase(), 190); return Elapsed > 2.5 && Shot("play_home"); });
             Do("station panel", 6, () => { Match.Selection.SelectBase(Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Index); return Elapsed > 2 && Shot("play_station"); });

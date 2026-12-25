@@ -50,7 +50,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BuildMax: 16.262932
-    - _BuildMin: -16.262932
+    - _BuildMin: 0
     - _BumpScale: 1
     - _Cull: 2
     - _DamageScale: 0.35

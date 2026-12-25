@@ -144,7 +144,7 @@ namespace Rts.Client.Editor
                 float scale = source.Size / Mathf.Max(bounds.size.x, bounds.size.z);
                 Vector3 origin = head != null ? new Vector3(head.position.x, 0f, head.position.z) : Vector3.zero;
                 Matrix4x4 toModel = Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-origin);
-                Material material = FinishedMaterial(source, name, bounds.size.y * scale);
+                Material material = FinishedMaterial(source, name, bounds.min.y * scale, bounds.max.y * scale);
 
                 var parts = new List<ModelPart>();
                 foreach (bool aims in new[] { false, true })
@@ -174,7 +174,7 @@ namespace Rts.Client.Editor
             finally { Object.DestroyImmediate(instance); }
         }
 
-        private static Material FinishedMaterial(Source source, string name, float height)
+        private static Material FinishedMaterial(Source source, string name, float lowest, float highest)
         {
             Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{Finished}{name}_{kind}.png");
             var material = new Material(Shader.Find("RTS/Hull")) { enableInstancing = true, name = name };
@@ -184,8 +184,8 @@ namespace Rts.Client.Editor
             Texture2D glow = Map("Emission");
             if (glow != null) { material.SetTexture("_EmissionMap", glow); material.SetColor("_EmissionColor", Color.white * 2.5f); }
             material.SetFloat("_DamageScale", Mathf.Clamp(14f / source.Size, 0.25f, 1.5f));
-            material.SetFloat("_BuildMin", -height);
-            material.SetFloat("_BuildMax", height);
+            material.SetFloat("_BuildMin", lowest);
+            material.SetFloat("_BuildMax", highest);
             string path = $"{Output}/{name}.mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing == null) { AssetDatabase.CreateAsset(material, path); return material; }

@@ -511,6 +511,32 @@ namespace Rts.Client
             }
         }
 
+        /// <summary>Someone is working here with a torch. Call every frame.</summary>
+        public void Weld(Vector3 middle, float radius, float height, float deltaTime)
+        {
+            if (Random.value > deltaTime * 3.5f) { return; }
+            Vector2 spot = Random.insideUnitCircle * radius;
+            Vector3 place = middle + new Vector3(spot.x, height * Random.Range(0.3f, 1f), spot.y);
+            Glow(place, 2.2f, new Color(0.62f, 0.8f, 1f, 2f), 0.14f);
+            Glow(place, 0.8f, new Color(0.9f, 0.95f, 1f, 3f), 0.22f);
+            Sparks(place, Vector3.up, Random.Range(4, 9), 11f, new Color(1f, 0.72f, 0.4f, 1f));
+        }
+
+        /// <summary>A new ship lets go of its station: gas from the clamps.</summary>
+        public void Release(Vector3 place, float size)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 way = Random.onUnitSphere;
+                particles.Add(new Particle
+                {
+                    Kind = EffectKind.Smoke, Position = place + way * size * 0.5f, Velocity = way * size * 1.6f, Drag = 2.4f, Rotation = Random.value * 6.28f, Spin = Random.Range(-0.4f, 0.4f),
+                    StartSize = size * 0.35f, EndSize = size * Random.Range(0.9f, 1.4f), Life = Random.Range(0.7f, 1.3f), Color = new Color(0.4f, 0.46f, 0.54f, 0.13f)
+                });
+            }
+            Glow(place, size * 2.6f, new Color(0.5f, 0.72f, 1f, 0.8f), 0.4f);
+        }
+
         private void Debris(Vector3 place, int pieces, float speed)
         {
             for (int i = 0; i < pieces; i++)
