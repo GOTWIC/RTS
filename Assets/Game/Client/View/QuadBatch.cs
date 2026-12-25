@@ -31,6 +31,7 @@ namespace Rts.Client
 
         public int Count { get; private set; }
 
+        /// <param name="material">Belongs to the batch from now on.</param>
         public QuadBatch(Material material) { this.material = material; }
 
         public void Clear() => Count = 0;
@@ -55,6 +56,11 @@ namespace Rts.Client
             Graphics.RenderPrimitives(settings, MeshTopology.Triangles, 6, Count);
         }
 
-        public void Dispose() { buffer?.Dispose(); buffer = null; }
+        public void Dispose()
+        {
+            buffer?.Dispose();
+            buffer = null;
+            if (Application.isPlaying) { UnityEngine.Object.Destroy(material); } else { UnityEngine.Object.DestroyImmediate(material); }
+        }
     }
 }

@@ -144,6 +144,7 @@ namespace Rts.Client
         private void Fire(in SimEvent e)
         {
             int weapon = e.Item, unitTypes = data.Units.Length;
+            if (weapon < 0) { return; }
             bool turret = weapon >= unitTypes;
             WeaponDef def = turret ? data.Turrets[Mathf.Min(weapon - unitTypes, data.Turrets.Length - 1)].Weapon : data.Units[weapon].Weapon;
             if (def == null) { return; }
@@ -368,7 +369,7 @@ namespace Rts.Client
                     // The beam wanders over the hull like a welder
                     float phase = time * 2.3f + r.Source.Index * 1.7f;
                     // On top of the hull: inside it, the beam would end at the outer wall
-                    float reach = r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView hull) ? data.Units[hull.Type].Radius : 4f;
+                    float reach = r.Target.Kind == EntityKind.Unit && units.TryGet(r.Target.Value, out UnitView hull) && hull.Type < data.Units.Length ? data.Units[hull.Type].Radius : 4f;
                     Vector3 spot = r.To + new Vector3(Mathf.Sin(phase) * reach * 0.4f, reach * 0.75f, Mathf.Cos(phase * 1.31f) * reach * 0.4f);
                     half = (spot - r.From) * 0.5f;
                     float strength = Mathf.Clamp01((r.Until - time) * 6f);
@@ -426,7 +427,7 @@ namespace Rts.Client
             Vector3 place = Ground(e.Position) + Vector3.up * UnitLayout.Height(type, e.Source.Value);
             float yaw = Random.value * 360f;
             Vector3 velocity = Vector3.zero;
-            if (units.TryGet(e.Source.Value, out UnitView last)) { place = last.Position; yaw = last.Yaw; velocity = last.Velocity; }
+            if (units.TryGetLast(e.Source.Value, out UnitView last)) { place = last.Position; yaw = last.Yaw; velocity = last.Velocity; }
 
             Model model = models.Unit(type, e.Faction);
             float size = data.Units[type].Radius;

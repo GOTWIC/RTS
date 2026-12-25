@@ -76,6 +76,7 @@ namespace Rts.Chatter.Tests
             int count = (int)(seconds * World.TickRate);
             for (int i = 0; i < count; i++)
             {
+                Game.Refresh(1f / World.TickRate);
                 Game.Step();
                 Director.Tick(World.Events);
                 if (realTime && Director.IsWaitingForModel) { Thread.Sleep(1000 / World.TickRate); }
@@ -694,8 +695,8 @@ namespace Rts.Chatter.Tests
                 Assert.Less(clock.ElapsedMilliseconds, 2000);
 
                 using (Process p = Process.GetProcessById(first)) { p.Kill(); p.WaitForExit(5000); }
-                Assert.IsNull(model.Complete(PromptBuilder.WarmUp, 5000));
-                string again = null;
+                // The next call either fails or already waits for the new process, depending on who notices first
+                string again = model.Complete(PromptBuilder.WarmUp, 5000);
                 for (int i = 0; i < 60 && again == null; i++) { again = model.Complete(PromptBuilder.WarmUp, 30000); if (again == null) { Thread.Sleep(500); } }
                 Assert.IsNotNull(again, "did not come back: " + model.Error);
                 second = model.ProcessId;

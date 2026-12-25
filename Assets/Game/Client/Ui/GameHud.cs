@@ -64,6 +64,8 @@ namespace Rts.Client.Ui
             selectionDirty = true;
             sawDefeat = false;
             nextSlow = 0f;
+            // Joined, or continued, a match that is already decided
+            if (context.Game.Ended is SimEvent end) { OnEvent(end); }
         }
 
         public void Hide()

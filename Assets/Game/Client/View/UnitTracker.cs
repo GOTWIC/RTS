@@ -35,6 +35,7 @@ namespace Rts.Client
             public float Flash;
             public float Hp;
             public int Seen;
+            public UnitView View;
         }
 
         private readonly ClientGame game;
@@ -59,6 +60,14 @@ namespace Rts.Client
             if (indexById.TryGetValue(id, out int index)) { view = units[index]; return true; }
             view = default;
             return false;
+        }
+
+        /// <summary>Also finds a unit that was drawn until a moment ago, such as one that just died.</summary>
+        public bool TryGetLast(uint id, out UnitView view)
+        {
+            bool known = memory.TryGetValue(id, out Memory last);
+            view = last.View;
+            return known;
         }
 
         public void Update(float deltaTime)
@@ -103,49 +112,68 @@ namespace Rts.Client
         private void Blend(List<EntityState> from, List<EntityState> to, float t, float seconds, float deltaTime)
         {
             frame++;
-            Quantizer q = game.Quantizer;
             int i = 0;
             for (int j = 0; j < to.Count; j++)
             {
                 EntityState b = to[j];
-                while (i < from.Count && from[i].Id < b.Id) { i++; }
-                bool both = i < from.Count && from[i].Id == b.Id;
+                while (i < from.Count && from[i].Id < b.Id) { DrawLeaving(from[i++], t, seconds, deltaTime); }
+                if (i < from.Count && from[i].Id == b.Id) { Draw(from[i++], b, t, seconds, deltaTime); }
                 // Just came into view: wait until the drawn moment reaches it
-                if (!both && t < 1f) { continue; }
-                EntityState a = both ? from[i] : b;
-
-                var start = new Vector3(q.Position(a.X), 0f, q.Position(a.Z));
-                var end = new Vector3(q.Position(b.X), 0f, q.Position(b.Z));
-                float yawA = Quantizer.Angle(a.Heading) * Mathf.Rad2Deg;
-                float turn = Mathf.DeltaAngle(yawA, Quantizer.Angle(b.Heading) * Mathf.Rad2Deg);
-
-                var view = new UnitView
-                {
-                    Id = b.Id,
-                    Type = b.Kind,
-                    Owner = b.Owner,
-                    Position = Vector3.LerpUnclamped(start, end, t) + Vector3.up * UnitLayout.Height(b.Kind, b.Id),
-                    Yaw = yawA + turn * t,
-                    Velocity = (end - start) / seconds,
-                    Hp = Mathf.Lerp(Quantizer.Fraction(a.Hp), Quantizer.Fraction(b.Hp), t),
-                    Flags = b.Flags
-                };
-
-                bool known = memory.TryGetValue(b.Id, out Memory m);
-                if (!known) { m.Hp = view.Hp; }
-                if (view.Hp < m.Hp - 0.002f) { m.Flash = 1f; }
-                m.Hp = view.Hp;
-                m.Flash = Mathf.Max(0f, m.Flash - deltaTime * 6f);
-                float bankTarget = Mathf.Clamp(-turn / seconds * 0.16f, -28f, 28f);
-                m.Bank = Mathf.Lerp(m.Bank, bankTarget, 1f - Mathf.Exp(-5f * deltaTime));
-                m.Seen = frame;
-                memory[b.Id] = m;
-                view.Bank = m.Bank;
-                view.Flash = m.Flash;
-
-                indexById[view.Id] = units.Count;
-                units.Add(view);
+                else if (t >= 1f) { Draw(b, b, t, seconds, deltaTime); }
             }
+            while (i < from.Count) { DrawLeaving(from[i++], t, seconds, deltaTime); }
+        }
+
+        // Died or went out of sight between the two snapshots: it flies on until then instead of vanishing early
+        private void DrawLeaving(in EntityState last, float t, float seconds, float deltaTime)
+        {
+            if (t >= 1f) { return; }
+            Vector3 velocity = memory.TryGetValue(last.Id, out Memory m) ? m.View.Velocity : Vector3.zero;
+            Draw(last, last, t, seconds, deltaTime);
+            UnitView view = units[units.Count - 1];
+            view.Velocity = velocity;
+            view.Position += velocity * (t * seconds);
+            units[units.Count - 1] = view;
+            m = memory[view.Id];
+            m.View = view;
+            memory[view.Id] = m;
+        }
+
+        private void Draw(in EntityState a, in EntityState b, float t, float seconds, float deltaTime)
+        {
+            Quantizer q = game.Quantizer;
+            var start = new Vector3(q.Position(a.X), 0f, q.Position(a.Z));
+            var end = new Vector3(q.Position(b.X), 0f, q.Position(b.Z));
+            float yawA = Quantizer.Angle(a.Heading) * Mathf.Rad2Deg;
+            float turn = Mathf.DeltaAngle(yawA, Quantizer.Angle(b.Heading) * Mathf.Rad2Deg);
+
+            var view = new UnitView
+            {
+                Id = b.Id,
+                Type = b.Kind,
+                Owner = b.Owner,
+                Position = Vector3.LerpUnclamped(start, end, t) + Vector3.up * UnitLayout.Height(b.Kind, b.Id),
+                Yaw = yawA + turn * t,
+                Velocity = (end - start) / seconds,
+                Hp = Mathf.Lerp(Quantizer.Fraction(a.Hp), Quantizer.Fraction(b.Hp), t),
+                Flags = b.Flags
+            };
+
+            bool known = memory.TryGetValue(b.Id, out Memory m);
+            if (!known) { m.Hp = view.Hp; }
+            if (view.Hp < m.Hp - 0.002f) { m.Flash = 1f; }
+            m.Hp = view.Hp;
+            m.Flash = Mathf.Max(0f, m.Flash - deltaTime * 6f);
+            float bankTarget = Mathf.Clamp(-turn / seconds * 0.16f, -28f, 28f);
+            m.Bank = Mathf.Lerp(m.Bank, bankTarget, 1f - Mathf.Exp(-5f * deltaTime));
+            m.Seen = frame;
+            view.Bank = m.Bank;
+            view.Flash = m.Flash;
+            m.View = view;
+            memory[b.Id] = m;
+
+            indexById[view.Id] = units.Count;
+            units.Add(view);
         }
 
         private void Forget()

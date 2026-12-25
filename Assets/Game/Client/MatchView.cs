@@ -149,6 +149,8 @@ namespace Rts.Client
         {
             if (link == null) { return; }
             link.Poll();
+            // The server waits a moment so that its reason arrives. No need to wait with it
+            if (Game.Refused != RefuseReason.None) { link.Dispose(); }
             Units.Update(Paused ? 0f : Time.unscaledDeltaTime);
             if (!Game.IsReady || Game.Frames.Count == 0) { return; }
 

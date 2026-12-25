@@ -38,6 +38,8 @@ namespace Rts.Session
         public ChatChannel Channel;
         /// <summary>0 for the server.</summary>
         public int From;
+        /// <summary>Private messages: the reader.</summary>
+        public int To;
         public string Text;
     }
 
@@ -98,6 +100,8 @@ namespace Rts.Session
         /// <summary>Domination: who holds enough bases to win, or 0, and the seconds until they do.</summary>
         public int GoalLeader { get; private set; }
         public int GoalSeconds { get; private set; }
+        /// <summary>How the match ended, or null while it runs.</summary>
+        public SimEvent? Ended { get; private set; }
         public event Action ClansChanged;
         public event Action<ClanResult> ClanRefused;
 
@@ -205,6 +209,8 @@ namespace Rts.Session
 
         private bool ReadWelcome(ref BitReader r)
         {
+            // There is only one per match. Everything the view built rests on the first
+            if (IsReady) { return false; }
             int version = (int)r.Read(16);
             int faction = (int)r.ReadVar();
             float half = Wire.ReadFloat(ref r);
@@ -293,6 +299,7 @@ namespace Rts.Session
             {
                 SimEvent e = Wire.ReadEvent(ref r, quantizer);
                 if (r.Failed) { return false; }
+                if (e.Type == SimEventType.MatchEnded) { Ended = e; }
                 EventArrived?.Invoke(e);
             }
             return !r.Failed;
@@ -357,8 +364,10 @@ namespace Rts.Session
         {
             var message = new ChatMessage
             {
-                Channel = (ChatChannel)r.Read(2), From = (int)r.ReadVar(), Text = Wire.ReadString(ref r)
+                Channel = (ChatChannel)r.Read(2), From = (int)r.ReadVar()
             };
+            if (message.Channel == ChatChannel.Private) { message.To = (int)r.ReadVar(); }
+            message.Text = Wire.ReadString(ref r);
             if (r.Failed) { return false; }
             ChatArrived?.Invoke(message);
             return true;

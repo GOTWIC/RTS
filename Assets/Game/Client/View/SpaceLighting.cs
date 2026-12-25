@@ -63,6 +63,7 @@ namespace Rts.Client
             volume.transform.SetParent(parent, false);
             volume.isGlobal = true;
             VolumeProfile profile = volume.profile;
+            volume.gameObject.AddComponent<OwnedProfile>().Profile = profile;
             var bloom = profile.Add<Bloom>();
             bloom.threshold.Override(1.1f);
             bloom.intensity.Override(0.55f);
@@ -77,5 +78,20 @@ namespace Rts.Client
             vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.5f);
         }
+    }
+
+    /// <summary>Removes the settings made for one volume together with it. Unity would keep them until the scene changes.</summary>
+    internal sealed class OwnedProfile : MonoBehaviour
+    {
+        public VolumeProfile Profile;
+
+        private void OnDestroy()
+        {
+            if (Profile == null) { return; }
+            foreach (VolumeComponent part in Profile.components) { Remove(part); }
+            Remove(Profile);
+        }
+
+        private static void Remove(Object thing) { if (Application.isPlaying) { Destroy(thing); } else { DestroyImmediate(thing); } }
     }
 }

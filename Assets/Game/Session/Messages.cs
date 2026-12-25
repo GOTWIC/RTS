@@ -3,7 +3,7 @@ namespace Rts.Session
     public static class ProtocolInfo
     {
         /// <summary>Raise this whenever a message format changes. Server and client have to match.</summary>
-        public const int Version = 5;
+        public const int Version = 6;
 
         /// <summary>Largest unreliable packet. Below the limit of the KCP transport and of common networks.</summary>
         public const int MaxPacket = 1100;
@@ -53,7 +53,14 @@ namespace Rts.Session
         Clan
     }
 
-    public enum RefuseReason : byte { None, WrongVersion, ServerFull, NameTaken, BadHello, NoSpectators }
+    public enum RefuseReason : byte
+    {
+        None, WrongVersion, ServerFull, NameTaken, BadHello, NoSpectators,
+        /// <summary>The same player connected again from somewhere else.</summary>
+        Replaced,
+        /// <summary>The player was defeated and someone new got the place. Joining again starts over.</summary>
+        Defeated
+    }
 
     public enum ClanAction : byte
     {

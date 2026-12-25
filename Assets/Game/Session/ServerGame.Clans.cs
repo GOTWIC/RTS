@@ -167,6 +167,17 @@ namespace Rts.Session
             clansChanged = playersChanged = true;
         }
 
+        private void ForgetInClans(int faction)
+        {
+            foreach (Clan clan in clans.Values)
+            {
+                if (clan.Members.Contains(faction)) { RemoveMember(clan, faction, "A member is out of the match"); break; }
+            }
+            foreach (Clan clan in clans.Values) { clansChanged |= clan.Invited.Remove(faction) | clan.Requests.Remove(faction); }
+            answers.RemoveAll(a => a.Faction == faction);
+            clanCooldown.Remove(faction);
+        }
+
         /// <summary>Tells one player something, if they are connected.</summary>
         private void Tell(int faction, string text)
         {

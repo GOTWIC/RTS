@@ -101,6 +101,73 @@ namespace Rts.Net.Tests
         }
 
         [Test]
+        public void RefusedPlayersLearnWhyOverTheNetwork()
+        {
+            const ushort port = 17896;
+            using (var host = new ServerHost(Options(port)))
+            using (ILink local = host.ConnectLocally())
+            {
+                ClientGame a = Play(local, "Ann", "token-ann-1");
+                Assert.IsTrue(Wait(() => a.Frames.Count > 1, 5, local));
+                for (int i = 0; i < 5; i++)
+                {
+                    using (ILink remote = new NetworkLink("127.0.0.1", port))
+                    {
+                        ClientGame b = Play(remote, "Ann", "another-token");
+                        bool ended = false;
+                        remote.Disconnected += () => ended = true;
+                        Assert.IsTrue(Wait(() => ended, 5, local, remote), "the server hangs up");
+                        Assert.AreEqual(RefuseReason.NameTaken, b.Refused);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AWrongAddressIsReported()
+        {
+            using (ILink link = new NetworkLink("no-such-host.invalid", 17894))
+            {
+                bool ended = false;
+                link.Disconnected += () => ended = true;
+                Assert.IsTrue(Wait(() => ended, 5, link));
+                Assert.AreEqual("This address was not found.", link.Error);
+            }
+        }
+
+        [Test]
+        public void AFloodOfJunkDoesNotHoldUpTheMatch()
+        {
+            const ushort port = 17897;
+            using (var host = new ServerHost(Options(port)))
+            using (ILink local = host.ConnectLocally())
+            using (var socket = new System.Net.Sockets.UdpClient())
+            {
+                ClientGame a = Play(local, "Ann", "token-ann-1");
+                Assert.IsTrue(Wait(() => a.Frames.Count > 1, 5, local));
+                int before = host.Current.Tick;
+                var random = new Random(3);
+                var clock = Stopwatch.StartNew();
+                int sent = 0;
+                while (clock.Elapsed.TotalSeconds < 3)
+                {
+                    var junk = new byte[random.Next(6, 60)];
+                    random.NextBytes(junk);
+                    junk[0] = 1;
+                    socket.Send(junk, junk.Length, "127.0.0.1", port);
+                    if (++sent % 50 == 0) { local.Poll(); Thread.Sleep(1); }
+                }
+                Assert.Greater(sent, 3000);
+                Assert.Greater(host.Current.Tick - before, 30, "20 ticks a second for 3 seconds, reported once a second");
+                using (ILink remote = new NetworkLink("127.0.0.1", port))
+                {
+                    ClientGame b = Play(remote, "Bob", "token-bob-1");
+                    Assert.IsTrue(Wait(() => b.Frames.Count > 1, 5, local, remote));
+                }
+            }
+        }
+
+        [Test]
         public void UnreachableServerIsReported()
         {
             using (ILink link = new NetworkLink("127.0.0.1", 17894))

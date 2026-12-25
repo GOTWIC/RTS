@@ -27,6 +27,17 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        using var done = new ManualResetEventSlim();
+        using var saved = new ManualResetEventSlim();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.Set(); };
+        // Also when the system ends the program: it waits for this handler, and the handler for the last save
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { done.Set(); saved.Wait(10000); } catch (ObjectDisposedException) { } };
+        try { return Run(args, done); }
+        finally { saved.Set(); }
+    }
+
+    private static int Run(string[] args, ManualResetEventSlim done)
+    {
         var options = new Dictionary<string, string>();
         for (int i = 0; i < args.Length; i++)
         {
@@ -56,10 +67,6 @@ internal static class Program
         string chat = Text("chat", "Models");
         if (chat != "off") { host.Extension = Rts.Client.ChatExtension.Create(Directory.Exists(chat) ? Path.GetFullPath(chat) : null, true, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss} chat: {line}")); }
         byte[] save = host.SavePath != null && File.Exists(host.SavePath) ? File.ReadAllBytes(host.SavePath) : null;
-
-        using var done = new ManualResetEventSlim();
-        Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.Set(); };
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => done.Set();
 
         using var server = new ServerHost(host, save, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss} {line}"));
         Console.WriteLine($"{(save != null ? "continuing" : "new")} world on UDP port {port}: {bases} bases, {ai} computer players, {slots} player slots");

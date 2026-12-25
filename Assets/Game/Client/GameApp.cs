@@ -96,6 +96,15 @@ namespace Rts.Client
             return token;
         }
 
+        /// <summary>Every server gets its own secret, so nobody who runs one can pose as the player on another.</summary>
+        private static string TokenFor(string address, ushort port)
+        {
+            using (var hash = new HMACSHA256(System.Text.Encoding.UTF8.GetBytes(Token())))
+            {
+                return Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(address.Trim().ToLowerInvariant() + ":" + port)));
+            }
+        }
+
         // Matches --------------------------------------------------------------------------------
 
         public static HostOptions MakeHost(MatchOptions options)
@@ -174,7 +183,7 @@ namespace Rts.Client
                 SetStatus($"Port {setup.Port} is already in use.");
                 return;
             }
-            Open(host.ConnectLocally(), playerName, spectate);
+            Open(host.ConnectLocally(), playerName, Token(), spectate);
         }
 
         public void Join(string address, ushort port, string playerName)
@@ -184,7 +193,7 @@ namespace Rts.Client
             remotePort = port;
             remoteName = playerName;
             SetStatus($"Connecting to {address}...");
-            Open(new NetworkLink(address, port), playerName, false);
+            Open(new NetworkLink(address, port), playerName, TokenFor(address, port), false);
         }
 
         /// <summary>The server keeps the faction of a player who drops out, so coming back is worth trying.</summary>
@@ -199,14 +208,14 @@ namespace Rts.Client
             SetStatus($"Connection lost. Reconnecting to {address}, attempt {attempt} of {ReconnectAttempts}...");
         }
 
-        private void Open(ILink link, string playerName, bool spectate)
+        private void Open(ILink link, string playerName, string token, bool spectate)
         {
             match = new GameObject("Match").AddComponent<MatchView>();
             match.transform.SetParent(transform, false);
             link.Disconnected += OnDisconnected;
             match.Started += OnStarted;
             match.LeaveRequested += ShowMenu;
-            match.Begin(link, host, string.IsNullOrWhiteSpace(playerName) ? "Commander" : playerName, Token(), spectate, sound);
+            match.Begin(link, host, string.IsNullOrWhiteSpace(playerName) ? "Commander" : playerName, token, spectate, sound);
         }
 
         private void OnStarted()
@@ -253,6 +262,8 @@ namespace Rts.Client
                 case RefuseReason.WrongVersion: return "The server runs another version of the game.";
                 case RefuseReason.ServerFull: return "The server is full.";
                 case RefuseReason.NameTaken: return "Someone on the server already uses this name.";
+                case RefuseReason.Replaced: return "You joined this match from another window or computer.";
+                case RefuseReason.Defeated: return "You were defeated, and someone new took your place. Join again to start over.";
                 case RefuseReason.NoSpectators: return "This server does not allow spectators.";
                 default: return "The server refused the connection.";
             }

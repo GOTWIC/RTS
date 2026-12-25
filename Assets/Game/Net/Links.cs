@@ -31,7 +31,7 @@ namespace Rts.Net
     public sealed class NetworkLink : ILink
     {
         private readonly KcpClient client;
-        private bool ended;
+        private bool ended, told;
 
         public bool IsConnected { get; private set; }
         public string Error { get; private set; }
@@ -56,7 +56,12 @@ namespace Rts.Net
             if (IsConnected) { client.Send(data, Kcp.Channel(delivery)); }
         }
 
-        public void Poll() { if (!ended) { client.Tick(); } }
+        public void Poll()
+        {
+            if (!ended) { client.Tick(); }
+            // Always from here: a wrong address already fails while this link is being created, before anyone listens
+            if (ended && !told) { told = true; Disconnected?.Invoke(); }
+        }
 
         public void Dispose()
         {
@@ -71,7 +76,6 @@ namespace Rts.Net
             ended = true;
             IsConnected = false;
             Error = Error ?? "The connection to the server was closed.";
-            Disconnected?.Invoke();
         }
 
         private static string Describe(ErrorCode code)

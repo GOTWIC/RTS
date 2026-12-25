@@ -53,6 +53,7 @@ internal sealed class Match : IDisposable
     public void Step()
     {
         if (Game.World.TryGetFaction(Human, out FactionInfo info) && info.State == FactionState.Alive) { standIn.Think(Game.World, Human); }
+        Game.Refresh(1f / Game.World.TickRate);
         Game.Step();
         long before = Stopwatch.GetTimestamp();
         Director.Tick(Game.World.Events);

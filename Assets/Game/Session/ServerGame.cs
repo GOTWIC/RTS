@@ -40,6 +40,10 @@ namespace Rts.Session
             public int MaxClanSize;
             /// <summary>Takes over from a player who left. Null leaves their faction idle.</summary>
             public Func<int, IBrain> SubstituteBrain;
+            /// <summary>How long a connection may stay silent before it is closed.</summary>
+            public float HelloSeconds = 10f;
+            /// <summary>When a world is full, a newcomer gets the place of whoever has been away longer than this.</summary>
+            public float KeepAbsentHours = 72f;
         }
 
         private sealed class Player
@@ -50,12 +54,15 @@ namespace Rts.Session
             public string TokenHash = "";
             public Client Client;
             public IBrain Brain;
+            /// <summary>Ticks: when they first joined, and when they were last here.</summary>
+            public int JoinedAt, LeftAt;
         }
 
         private sealed class Client
         {
             public int Connection;
             public Player Player;
+            public int Since;
             public bool Spectates => Player.Faction == 0;
             /// <summary>Whose eyes this client sees through. Spectators see everything.</summary>
             public int Viewer => Spectates ? World.ServerView : Player.Faction;
@@ -74,13 +81,16 @@ namespace Rts.Session
         private const int MaxMessage = 16 * 1024;
         private const int MaxEffectsPerTick = 160;
         private const uint SaveMagic = 0x53535452; // "RTSS"
-        private const int SaveVersion = 2;
+        private const int SaveVersion = 3;
+        // Who played less than the first and has been away longer than the second was only passing through
+        private const int VisitSeconds = 300, VisitorAwaySeconds = 120;
 
         private readonly Settings settings;
         private readonly Action<int, ArraySegment<byte>, Delivery> send;
         private readonly Quantizer quantizer;
         private readonly Dictionary<int, Client> clients = new Dictionary<int, Client>();
-        private readonly HashSet<int> waiting = new HashSet<int>();
+        /// <summary>Connections that have not said hello yet, and for how many seconds.</summary>
+        private readonly Dictionary<int, float> waiting = new Dictionary<int, float>();
         private readonly Player[] players;
         private readonly BitWriter writer = new BitWriter();
         private readonly BitWriter baseWriter = new BitWriter();
@@ -134,10 +144,28 @@ namespace Rts.Session
 
         private Player GetPlayer(int faction) => players[faction] ??= new Player { Faction = faction };
 
-        public void OnConnected(int connection)
+        /// <param name="welcome">False turns the connection away because the host has too many of its kind.</param>
+        public void OnConnected(int connection, bool welcome = true)
         {
-            if (clients.Count + waiting.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }
-            waiting.Add(connection);
+            if (!welcome || clients.Count + waiting.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }
+            waiting[connection] = 0f;
+        }
+
+        /// <summary>Call regularly with the real time that has passed, also while the match is paused.</summary>
+        public void Refresh(float seconds)
+        {
+            foreach (Client client in clients.Values)
+            {
+                client.CommandBudget = Math.Min(CommandBurst, client.CommandBudget + CommandsPerSecond * seconds);
+                client.ChatBudget = Math.Min(ChatBurst, client.ChatBudget + ChatPerSecond * seconds);
+            }
+            if (waiting.Count == 0) { return; }
+            foreach (int connection in waiting.Keys.ToArray())
+            {
+                float silent = waiting[connection] + seconds;
+                waiting[connection] = silent;
+                if (silent > settings.HelloSeconds) { Refuse(connection, RefuseReason.BadHello); }
+            }
         }
 
         public void OnDisconnected(int connection)
@@ -147,7 +175,10 @@ namespace Rts.Session
             clients.Remove(connection);
             if (client.Spectates) { return; }
             Player player = client.Player;
+            // Someone else may have this faction by now
+            if (player.Client != client || players[player.Faction] != player) { return; }
             player.Client = null;
+            player.LeftAt = World.Tick;
             player.Brain = settings.SubstituteBrain?.Invoke(player.Faction);
             World.SetController(player.Faction, player.Brain != null ? FactionController.Ai : FactionController.None);
             playersChanged = true;
@@ -161,6 +192,16 @@ namespace Rts.Session
             writer.Write((uint)reason, 8);
             End(connection, Delivery.Reliable);
             Disconnect?.Invoke(connection);
+        }
+
+        /// <summary>Ends the connection of someone who was already playing.</summary>
+        private void Dismiss(Player player, RefuseReason reason)
+        {
+            if (player.Client == null) { return; }
+            int connection = player.Client.Connection;
+            clients.Remove(connection);
+            player.Client = null;
+            Refuse(connection, reason);
         }
 
         private void Join(int connection, ref BitReader r)
@@ -185,50 +226,52 @@ namespace Rts.Session
             }
 
             string hash = HashToken(token);
-            Player player = null;
+            Player known = null;
             foreach (Player p in players)
             {
-                if (p != null && p.TokenHash == hash) { player = p; break; }
+                if (p != null && p.TokenHash == hash) { known = p; break; }
             }
+            // The same person from a second window or after a dropped line: the new connection wins
+            if (known != null) { Dismiss(known, RefuseReason.Replaced); }
 
-            bool returning = player != null;
-            if (returning)
+            Player player = known;
+            // In an endless world, a defeated player may start over
+            bool fresh = known == null || World.Config.Match.Mode == MatchMode.Endless && !IsAlive(known.Faction);
+            if (fresh)
             {
-                // The same person from a second window or after a dropped line: the new connection wins
-                if (player.Client != null)
-                {
-                    int old = player.Client.Connection;
-                    clients.Remove(old);
-                    player.Client = null;
-                    Disconnect?.Invoke(old);
-                }
-            }
-            else
-            {
-                foreach (Player p in players)
-                {
-                    if (p != null && p.TokenHash.Length > 0 && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Refuse(connection, RefuseReason.NameTaken);
-                        return;
-                    }
-                }
+                if (IsNameTaken(name, known)) { Refuse(connection, RefuseReason.NameTaken); return; }
                 int faction = FreeFaction();
-                if (faction == 0) { Refuse(connection, RefuseReason.ServerFull); return; }
-                player = GetPlayer(faction);
-                player.Name = name;
-                player.TokenHash = hash;
+                if (faction != 0)
+                {
+                    if (known != null) { known.TokenHash = ""; }
+                    player = players[faction] = new Player { Faction = faction, Name = name, TokenHash = hash, JoinedAt = World.Tick };
+                }
+                else if (known == null) { Refuse(connection, RefuseReason.ServerFull); return; }
+                else { fresh = false; }
             }
 
             waiting.Remove(connection);
             player.Brain = null;
-            player.Client = new Client { Connection = connection, Player = player, BaseHashes = new ulong[World.BaseCount] };
+            player.Client = new Client { Connection = connection, Player = player, Since = World.Tick, BaseHashes = new ulong[World.BaseCount] };
             clients.Add(connection, player.Client);
             World.SetController(player.Faction, FactionController.Human);
             playersChanged = true;
             SendWelcome(player.Client);
             SendClans(player.Client);
-            SystemMessage(player.Name + (returning ? " is back" : " joined"));
+            MatchInfo match = World.GetMatch();
+            if (match.IsOver) { player.Client.Important.Add(new SimEvent { Type = SimEventType.MatchEnded, Faction = (ushort)match.Winner, Item = match.WinnerAlliance }); }
+            SystemMessage(player.Name + (fresh ? " joined" : " is back"));
+        }
+
+        private bool IsNameTaken(string name, Player except)
+        {
+            foreach (Player p in players)
+            {
+                // Names of the defeated are free again once they have left
+                if (p != null && p != except && p.TokenHash.Length > 0 && (p.Client != null || IsAlive(p.Faction)) &&
+                    string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) { return true; }
+            }
+            return false;
         }
 
         private int FreeFaction()
@@ -239,7 +282,51 @@ namespace Rts.Session
                 if (World.TryGetFaction(f, out FactionInfo info) && info.State == FactionState.Alive &&
                     info.Controller != FactionController.Ai) { return f; }
             }
-            return settings.AllowLateJoin && World.TryAddFaction(FactionController.Human, out int added) ? added : 0;
+            if (!settings.AllowLateJoin) { return 0; }
+            int added = AddFaction();
+            if (added != 0 || World.GetMatch().IsOver) { return added; }
+
+            Player gone = LongestAway();
+            if (gone == null) { return 0; }
+            SystemMessage(gone.Name + " has not been seen for long and lost their place");
+            World.RemoveFaction(gone.Faction);
+            Vacate(gone.Faction);
+            return AddFaction();
+        }
+
+        private int AddFaction()
+        {
+            if (!World.TryAddFaction(FactionController.Human, out int faction)) { return 0; }
+            Vacate(faction);
+            return faction;
+        }
+
+        /// <summary>Clears everything that belonged to the previous owner of a faction id.</summary>
+        private void Vacate(int faction)
+        {
+            Player old = players[faction];
+            players[faction] = null;
+            if (old != null) { Dismiss(old, RefuseReason.Defeated); }
+            ForgetInClans(faction);
+            playersChanged = true;
+        }
+
+        /// <summary>Whose place a newcomer may take: first visitors who left at once, then whoever is away longest.</summary>
+        private Player LongestAway()
+        {
+            Player best = null;
+            bool bestVisitor = false;
+            foreach (Player p in players)
+            {
+                if (p == null || p.TokenHash.Length == 0 || p.Client != null || !IsAlive(p.Faction)) { continue; }
+                float away = (World.Tick - p.LeftAt) / (float)World.TickRate;
+                bool visitor = p.LeftAt - p.JoinedAt < VisitSeconds * World.TickRate;
+                if (away < (visitor ? VisitorAwaySeconds : settings.KeepAbsentHours * 3600f)) { continue; }
+                if (best != null && (bestVisitor && !visitor || bestVisitor == visitor && p.LeftAt >= best.LeftAt)) { continue; }
+                best = p;
+                bestVisitor = visitor;
+            }
+            return best;
         }
 
         private static string HashToken(string token)
@@ -289,7 +376,7 @@ namespace Rts.Session
 
             if (!clients.TryGetValue(connection, out Client client))
             {
-                if (type == ClientMessage.Hello && waiting.Contains(connection)) { Join(connection, ref r); }
+                if (type == ClientMessage.Hello && waiting.ContainsKey(connection)) { Join(connection, ref r); }
                 else { BadMessages++; }
                 return;
             }
@@ -338,7 +425,7 @@ namespace Rts.Session
                 bool hears = channel == ChatChannel.All || faction == from ||
                              channel == ChatChannel.Team && World.AreAllied(from, faction) ||
                              channel == ChatChannel.Private && faction == to;
-                if (hears) { SendChat(client, channel, from, text); }
+                if (hears) { SendChat(client, channel, from, text, to); }
             }
             ChatReceived?.Invoke(from, channel, text, to);
         }
@@ -348,11 +435,12 @@ namespace Rts.Session
             foreach (Client client in clients.Values) { SendChat(client, ChatChannel.System, 0, text); }
         }
 
-        private void SendChat(Client client, ChatChannel channel, int from, string text)
+        private void SendChat(Client client, ChatChannel channel, int from, string text, int to = 0)
         {
             Begin(ServerMessage.Chat);
             writer.Write((uint)channel, 2);
             writer.WriteVar((uint)from);
+            if (channel == ChatChannel.Private) { writer.WriteVar((uint)Math.Max(0, to)); }
             Wire.WriteString(writer, text);
             End(client.Connection, Delivery.Reliable);
         }
@@ -370,7 +458,6 @@ namespace Rts.Session
             if (playersChanged) { playersChanged = false; SendPlayers(); }
             if (World.Tick % World.TickRate == 0) { SendGoal(); }
 
-            float dt = 1f / World.TickRate;
             int offset = 0;
             dropped.Clear();
             dropped.AddRange(clients.Keys);
@@ -378,9 +465,6 @@ namespace Rts.Session
             {
                 // Sending can end a connection
                 if (!clients.TryGetValue(connection, out Client client)) { continue; }
-                client.CommandBudget = Math.Min(CommandBurst, client.CommandBudget + CommandsPerSecond * dt);
-                client.ChatBudget = Math.Min(ChatBurst, client.ChatBudget + ChatPerSecond * dt);
-
                 // Clients take turns, so the work is spread evenly over the ticks
                 int tick = World.Tick + offset++;
                 SendEvents(client);
@@ -399,6 +483,8 @@ namespace Rts.Session
                 {
                     SimEvent e = original;
                     if (!World.FilterEvent(client.Viewer, ref e)) { continue; }
+                    // The previous owner of this faction id
+                    if (e.Type == SimEventType.FactionEliminated && e.Faction == client.Player.Faction && World.Tick <= client.Since + 1) { continue; }
                     if (!Wire.IsEffect(e.Type)) { client.Important.Add(e); }
                     else if (client.Effects.Count < MaxEffectsPerTick) { client.Effects.Add(e); }
                 }
@@ -607,6 +693,8 @@ namespace Rts.Session
                     w.Write(p.Name);
                     w.Write(p.TokenHash);
                     w.Write(p.Brain != null);
+                    w.Write(p.JoinedAt);
+                    w.Write(p.Client != null ? World.Tick : p.LeftAt);
                 }
                 SaveClans(w);
                 byte[] world = World.Save();
@@ -627,13 +715,18 @@ namespace Rts.Session
             {
                 using (var r = new BinaryReader(new MemoryStream(data)))
                 {
-                    if (r.ReadUInt32() != SaveMagic || r.ReadInt32() != SaveVersion) { return false; }
+                    if (r.ReadUInt32() != SaveMagic) { return false; }
+                    int version = r.ReadInt32();
+                    if (version < 2 || version > SaveVersion) { return false; }
                     int count = r.ReadInt32();
                     if (count < 0 || count > 4096) { return false; }
                     var loaded = new List<(Player Player, bool Ai)>();
                     for (int i = 0; i < count; i++)
                     {
-                        loaded.Add((new Player { Faction = r.ReadInt32(), Name = r.ReadString(), TokenHash = r.ReadString() }, r.ReadBoolean()));
+                        var player = new Player { Faction = r.ReadInt32(), Name = r.ReadString(), TokenHash = r.ReadString() };
+                        bool ai = r.ReadBoolean();
+                        if (version >= 3) { player.JoinedAt = r.ReadInt32(); player.LeftAt = r.ReadInt32(); }
+                        loaded.Add((player, ai));
                     }
                     List<Clan> savedClans = ReadClans(r, out int nextClan);
                     int length = r.ReadInt32();

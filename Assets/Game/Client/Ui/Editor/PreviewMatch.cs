@@ -112,6 +112,7 @@ namespace Rts.Client.Ui.Editor
             {
                 if (Autopilot) { autopilot.Think(World, 1); }
                 Deliver();
+                Server.Refresh(1f / World.TickRate);
                 Server.Step();
                 Deliver();
             }

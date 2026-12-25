@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Threading;
 using kcp2k;
 using Rts.Ai;
@@ -51,6 +52,10 @@ namespace Rts.Net
             public double KilobytesPerSecond;
         }
 
+        /// <summary>A family or a dormitory behind one address is fine, one computer that fills the server is not.</summary>
+        private const int MaxPerAddress = 16;
+        /// <summary>Between the goodbye and the end of a connection. Without it the client never learns the reason.</summary>
+        private const double GoodbyeSeconds = 0.7;
         private const int LocalIds = 1 << 30; // KCP ids are hashes; collisions are checked on connect
 
         private readonly HostOptions options;
@@ -60,7 +65,10 @@ namespace Rts.Net
         private readonly ConcurrentQueue<Action> actions = new ConcurrentQueue<Action>();
         private readonly ConcurrentQueue<LocalLink> joining = new ConcurrentQueue<LocalLink>();
         private readonly Dictionary<int, LocalLink> locals = new Dictionary<int, LocalLink>();
-        private readonly HashSet<int> remotes = new HashSet<int>();
+        private readonly Dictionary<int, IPAddress> remotes = new Dictionary<int, IPAddress>();
+        private readonly List<(int Connection, double At)> leaving = new List<(int, double)>();
+        private readonly Stopwatch uptime = Stopwatch.StartNew();
+        private double refreshed;
         private readonly ServerGame game;
         private readonly KcpServer network;
         private readonly DiscoveryResponder responder;
@@ -101,12 +109,12 @@ namespace Rts.Net
             if (options.Port != 0)
             {
                 KcpLog.Quiet();
-                network = new KcpServer(
-                    (id, _) => { remotes.Add(id); game.OnConnected(id); },
+                network = new GuardedServer(
+                    (id, from) => { bool welcome = IsWelcome(from.Address); remotes[id] = from.Address; game.OnConnected(id, welcome); },
                     (id, data, _) => game.Receive(id, data),
                     id => { if (remotes.Remove(id)) { game.OnDisconnected(id); } },
                     (id, code, reason) => this.log($"connection {id}: {code} {reason}"),
-                    Kcp.Config());
+                    Kcp.Config(), options.Session.MaxConnections + 32);
                 network.Start(options.Port);
                 if (options.Name != null)
                 {
@@ -211,11 +219,21 @@ namespace Rts.Net
             while (joining.TryDequeue(out LocalLink link))
             {
                 int id = nextLocal++;
-                while (remotes.Contains(id)) { id = nextLocal++; }
+                while (remotes.ContainsKey(id)) { id = nextLocal++; }
                 locals.Add(id, link);
                 game.OnConnected(id);
             }
+            double time = uptime.Elapsed.TotalSeconds;
+            game.Refresh((float)(time - refreshed));
+            refreshed = time;
             network?.TickIncoming();
+            for (int i = leaving.Count - 1; i >= 0; i--)
+            {
+                if (time < leaving[i].At) { continue; }
+                int id = leaving[i].Connection;
+                leaving.RemoveAt(i);
+                if (remotes.ContainsKey(id)) { network.Disconnect(id); }
+            }
             if (responder != null) { about.Players = game.ConnectedPlayers; responder.Update(about); }
             gone.Clear();
             foreach (KeyValuePair<int, LocalLink> pair in locals)
@@ -237,15 +255,33 @@ namespace Rts.Net
 
         private void Kick(int connection)
         {
-            // The goodbye message has to leave first
             if (locals.TryGetValue(connection, out LocalLink link)) { link.Closed = true; return; }
-            network?.TickOutgoing();
-            network?.Disconnect(connection);
+            // The goodbye message has to arrive first. A client that reads it hangs up by itself
+            leaving.Add((connection, uptime.Elapsed.TotalSeconds + GoodbyeSeconds));
+        }
+
+        private bool IsWelcome(IPAddress address)
+        {
+            if (address.IsIPv4MappedToIPv6) { address = address.MapToIPv4(); }
+            if (IPAddress.IsLoopback(address)) { return true; }
+            int same = 0;
+            foreach (IPAddress other in remotes.Values) { if (address.Equals(other.IsIPv4MappedToIPv6 ? other.MapToIPv4() : other)) { same++; } }
+            return same < MaxPerAddress;
         }
 
         /// <summary>Writes next to the old file first, so a crash never leaves a broken save.</summary>
         private void Save(bool inBackground)
         {
+            // Nobody wants to continue a match that is decided
+            if (game.World.GetMatch().IsOver)
+            {
+                lock (options)
+                {
+                    try { File.Delete(options.SavePath); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { log("removing the save failed: " + e.Message); }
+                }
+                return;
+            }
             byte[] data = game.Save();
             if (inBackground) { ThreadPool.QueueUserWorkItem(_ => Write(data)); } else { Write(data); }
         }

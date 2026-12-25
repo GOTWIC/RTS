@@ -13,10 +13,11 @@ namespace Rts.Session
         public const int MaxParts = 64;
         public const int PartSize = ProtocolInfo.MaxPacket - Header;
 
-        public static void Send(uint sequence, ArraySegment<byte> data, byte[] scratch, Action<ArraySegment<byte>> send)
+        /// <summary>False if the snapshot is too large to send at all.</summary>
+        public static bool Send(uint sequence, ArraySegment<byte> data, byte[] scratch, Action<ArraySegment<byte>> send)
         {
             int parts = Math.Max(1, (data.Count + PartSize - 1) / PartSize);
-            if (parts > MaxParts) { throw new ArgumentException("snapshot too large", nameof(data)); }
+            if (parts > MaxParts) { return false; }
 
             for (int i = 0; i < parts; i++)
             {
@@ -32,6 +33,7 @@ namespace Rts.Session
                 Buffer.BlockCopy(data.Array, data.Offset + offset, scratch, Header, count);
                 send(new ArraySegment<byte>(scratch, 0, Header + count));
             }
+            return true;
         }
     }
 

@@ -39,7 +39,6 @@ namespace Rts.Client.Ui
         private readonly UiButton channelButton, moreButton, hint;
         private readonly Label channelName, moreText, unreadText;
         private readonly List<Line> lines = new List<Line>();
-        private readonly Queue<int> whispers = new Queue<int>();
         private readonly List<int> others = new List<int>();
         private ChatChannel channel = ChatChannel.All;
         private int recipient, unread, below;
@@ -215,7 +214,6 @@ namespace Rts.Client.Ui
             if (text.Length > 0)
             {
                 hud.Game.SendChat(channel, text, channel == ChatChannel.Private ? recipient : 0);
-                if (channel == ChatChannel.Private) { whispers.Enqueue(recipient); }
             }
             Close();
         }
@@ -244,8 +242,7 @@ namespace Rts.Client.Ui
             line.Channel.Show(tag.Length > 0 && !system);
             line.Channel.EnableInClassList("chat__channel--team", message.Channel == ChatChannel.Team);
             string name = system ? "" : hud.TaggedNameOf(message.From);
-            // The server echoes own private messages without the reader, so remember who that was
-            if (own && message.Channel == ChatChannel.Private && whispers.Count > 0) { name = "You to " + hud.NameOf(whispers.Dequeue()); }
+            if (own && message.Channel == ChatChannel.Private) { name = "You to " + hud.NameOf(message.To); }
             line.From.text = name;
             line.Names.Show(!system);
             line.From.style.color = hud.TextColorOf(message.From);

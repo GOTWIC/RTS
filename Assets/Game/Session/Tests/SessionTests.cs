@@ -64,7 +64,7 @@ namespace Rts.Session.Tests
 
         public void Run(int ticks)
         {
-            for (int i = 0; i < ticks; i++) { Server.Step(); Deliver(); }
+            for (int i = 0; i < ticks; i++) { Server.Refresh(1f / Server.World.TickRate); Server.Step(); Deliver(); }
         }
     }
 
@@ -194,6 +194,131 @@ namespace Rts.Session.Tests
             Assert.AreEqual(1, back.Bases.Count(v => v.IsOwnedBy(back.Faction)));
         }
 
+        private static WorldConfig Endless(int factions)
+        {
+            WorldConfig config = Loopback.Config(factions);
+            config.MaxFactions = 3;
+            config.Match = new MatchRules { Mode = MatchMode.Endless };
+            return config;
+        }
+
+        private static void Defeat(Loopback net, int faction)
+        {
+            net.Server.World.RemoveFaction(faction);
+            net.Run(2);
+        }
+
+        [Test]
+        public void ANewPlayerNeverSharesAFactionWithItsDefeatedOwner()
+        {
+            var net = new Loopback(null, Endless(3));
+            ClientGame a = net.Join("Ann", "token-ann-1", out int annsLine);
+            net.Join("Bob", "token-bob-1", out _);
+            net.Join("Cid", "token-cid-1", out _);
+            net.Run(5);
+            Defeat(net, a.Faction);
+            Assert.AreEqual(FactionState.Eliminated, a.Players[a.Faction].State);
+
+            bool lost = false;
+            ClientGame d = net.Join("Dee", "token-dee-1", out _);
+            d.EventArrived += e => lost |= e.Type == SimEventType.FactionEliminated && e.Faction == d.Faction;
+            net.Run(5);
+            Assert.AreEqual(a.Faction, d.Faction, "the only free id");
+            Assert.AreEqual(RefuseReason.Defeated, a.Refused);
+            CollectionAssert.Contains(net.Disconnected, annsLine);
+            Assert.IsFalse(lost, "the defeat of the previous owner is not news for the new one");
+
+            // The old connection ends later. That must not hand the faction to an AI
+            net.Leave(annsLine);
+            net.Run(5);
+            Assert.IsTrue(net.Server.IsConnected(d.Faction));
+            Assert.AreEqual("Dee", net.Server.NameOf(d.Faction));
+            Assert.AreEqual(FactionController.Human, d.Players[d.Faction].Controller);
+        }
+
+        [Test]
+        public void ADefeatedPlayerStartsOverInAnEndlessWorld()
+        {
+            var net = new Loopback(null, Endless(2));
+            ClientGame a = net.Join("Ann", "token-ann-1", out int line);
+            net.Join("Bob", "token-bob-1", out _);
+            net.Run(5);
+            Defeat(net, a.Faction);
+            net.Leave(line);
+            net.Run(5);
+            ClientGame again = net.Join("Ann", "token-ann-1", out _);
+            net.Run(5);
+            Assert.AreEqual(RefuseReason.None, again.Refused);
+            Assert.AreEqual(1, again.Bases.Count(v => v.IsOwnedBy(again.Faction)));
+            Assert.Greater(UnitsOf(net.Server.World, again.Faction).Length, 0);
+        }
+
+        [Test]
+        public void VisitorsDoNotFillAWorldForGood()
+        {
+            var net = new Loopback(null, Endless(2));
+            ClientGame home = net.Join("Ann", "token-ann-1", out int annsLine);
+            for (int i = 0; i < 2; i++)
+            {
+                net.Join("Visitor" + i, "token-visitor-" + i, out int line);
+                net.Run(2);
+                net.Leave(line);
+            }
+            net.Run(20 * 400);
+            net.Leave(annsLine); // Played for more than five minutes: her place is safe
+            Assert.AreEqual(RefuseReason.None, net.Join("Dee", "token-dee-1", out _).Refused);
+            Assert.AreEqual(RefuseReason.None, net.Join("Eve", "token-eve-1", out _).Refused);
+            net.Run(20 * 130);
+            Assert.AreEqual(RefuseReason.ServerFull, net.Join("Fay", "token-fay-1", out _).Refused);
+            ClientGame back = net.Join("Ann", "token-ann-1", out _);
+            net.Run(5);
+            Assert.AreEqual(home.Faction, back.Faction);
+            Assert.AreEqual(1, back.Bases.Count(v => v.IsOwnedBy(back.Faction)));
+        }
+
+        [Test]
+        public void SilentConnectionsAreClosed()
+        {
+            var net = new Loopback(new ServerGame.Settings { MaxConnections = 2 });
+            net.Server.OnConnected(50);
+            net.Server.OnConnected(51);
+            Assert.AreEqual(RefuseReason.ServerFull, net.Join("Ann", "token-ann-1", out _).Refused);
+            for (int i = 0; i < 11; i++) { net.Server.Refresh(1f); }
+            CollectionAssert.IsSubsetOf(new[] { 50, 51 }, net.Disconnected);
+            Assert.AreEqual(RefuseReason.None, net.Join("Ann", "token-ann-1", out _).Refused);
+        }
+
+        [Test]
+        public void TheOlderOfTwoWindowsLearnsWhyItWasClosed()
+        {
+            var net = new Loopback();
+            ClientGame first = net.Join("Ann", "token-ann-1", out int line);
+            net.Run(3);
+            ClientGame second = net.Join("Ann", "token-ann-1", out _);
+            net.Leave(line);
+            net.Run(3);
+            Assert.AreEqual(RefuseReason.Replaced, first.Refused);
+            Assert.AreEqual(first.Faction, second.Faction);
+            Assert.IsTrue(net.Server.IsConnected(second.Faction));
+        }
+
+        [Test]
+        public void WhoComesBackAfterTheEndLearnsWhoWon()
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out int line);
+            ClientGame b = net.Join("Bob", "token-bob-1", out _);
+            net.Run(5);
+            Assert.IsNull(a.Ended);
+            net.Server.World.RemoveFaction(b.Faction);
+            net.Run(5);
+            Assert.AreEqual(a.Faction, a.Ended.Value.Faction);
+            net.Leave(line);
+            ClientGame back = net.Join("Ann", "token-ann-1", out _);
+            net.Run(2);
+            Assert.AreEqual(a.Faction, back.Ended.Value.Faction);
+        }
+
         [Test]
         public void SavedMatchContinuesWithItsPlayers()
         {
@@ -230,6 +355,7 @@ namespace Rts.Session.Tests
             net.Deliver();
             net.Deliver();
             CollectionAssert.AreEqual(new[] { "hi <b>there</b>", "psst" }, heard.Select(m => m.Text));
+            Assert.AreEqual(b.Faction, heard[1].To);
             for (int i = 0; i < 100; i++) { a.SendChat(ChatChannel.All, "spam"); }
             net.Deliver();
             net.Deliver();
