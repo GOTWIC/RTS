@@ -251,13 +251,18 @@ namespace Rts.Sim
         public Vec2 GetTurretPosition(int baseIndex, int slot) =>
             IsBaseIndex(baseIndex) && slot >= 0 && slot < TurretSlots ? _tPos[baseIndex * TurretSlots + slot] : default;
 
-        /// <summary>False if the slot is empty or the turret is hidden from the viewer.</summary>
+        /// <summary>False if the slot is empty (only <see cref="TurretInfo.BlockedUntil"/> is set then) or the turret is hidden from the viewer.</summary>
         public bool TryGetTurret(int viewer, int baseIndex, int slot, out TurretInfo info)
         {
             info = default;
             if (!IsBaseIndex(baseIndex) || slot < 0 || slot >= TurretSlots) return false;
             int t = baseIndex * TurretSlots + slot;
-            if (_tState[t] == (byte)TurretState.Empty || !CanSee(viewer, _bOwner[baseIndex], _tPos[t])) return false;
+            if (_tState[t] == (byte)TurretState.Empty)
+            {
+                if ((viewer == ServerView || viewer == _bOwner[baseIndex]) && _tick < _tBlockedUntil[t]) info.BlockedUntil = _tBlockedUntil[t];
+                return false;
+            }
+            if (!CanSee(viewer, _bOwner[baseIndex], _tPos[t])) return false;
             info.Id = TurretId(t);
             info.Type = (TurretType)_tType[t];
             info.State = (TurretState)_tState[t];

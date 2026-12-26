@@ -7,7 +7,7 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
-        private const int SaveVersion = 4;
+        private const int SaveVersion = 5;
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -230,6 +230,7 @@ namespace Rts.Sim
             s.Sync(_tFacing, turrets);
             s.Sync(_tHp, turrets);
             s.Sync(_tProgress, turrets);
+            s.Sync(_tBlockedUntil, turrets);
             s.Sync(_tTarget, turrets);
             s.Sync(_tNextFire, turrets);
             for (int t = 0; t < turrets && !s.IsWriting; t++)
@@ -238,6 +239,7 @@ namespace Rts.Sim
                 s.Check(_tGeneration[t] >= 1 && _tGeneration[t] <= EntityId.MaxGeneration);
                 s.Check(IsAmount(_tHp[t]) && IsAmount(_tProgress[t]) && IsDirection(_tFacing[t], _tState[t] == 0));
                 s.Check(_tState[t] == (byte)TurretState.Empty || _tHp[t] > 0f);
+                s.Check(_tBlockedUntil[t] >= 0);
             }
 
             int asteroids = _asteroidPos.Length;

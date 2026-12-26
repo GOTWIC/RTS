@@ -61,6 +61,8 @@ namespace Rts.Sim
         public float MaxHp;
         /// <summary>Construction progress, 0 to 1.</summary>
         public float Progress;
+        /// <summary>An empty slot of an own base after its turret was destroyed: the tick from which it can be used again, otherwise 0.</summary>
+        public int BlockedUntil;
     }
 
     /// <summary>

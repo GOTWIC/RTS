@@ -121,7 +121,7 @@ namespace Rts.Sim
         HomeBase,
         /// <summary>The base was just captured and cannot be hurt yet.</summary>
         Protected,
-        /// <summary>The ship used its ability not long ago.</summary>
+        /// <summary>The ship used its ability, or the last turret in the slot was destroyed, not long ago.</summary>
         NotReady,
         /// <summary>Only another kind of base builds this ship.</summary>
         WrongBase

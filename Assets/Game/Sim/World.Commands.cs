@@ -94,6 +94,7 @@ namespace Rts.Sim
                     if (command.ItemType < 0 || command.ItemType >= _turretStats.Length) return RejectReason.InvalidType;
                     int t = b * TurretSlots + command.Slot;
                     if (_tState[t] != (byte)TurretState.Empty) return RejectReason.SlotOccupied;
+                    if (_tick < _tBlockedUntil[t]) return RejectReason.NotReady;
                     if (!TrySpend(faction, _data.Turrets[command.ItemType].Cost)) return RejectReason.InsufficientResources;
                     PlaceTurret(t, command.ItemType, false);
                     return RejectReason.None;

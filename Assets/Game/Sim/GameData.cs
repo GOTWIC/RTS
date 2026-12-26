@@ -254,6 +254,8 @@ namespace Rts.Sim
         public bool SafeHomeBases = true;
         /// <summary>Seconds after a capture in which no turret of the base can be hurt, however new it is.</summary>
         public float CaptureProtection = 300f;
+        /// <summary>Seconds after a turret was destroyed in which nothing can be built in its slot.</summary>
+        public float TurretRebuildDelay = 60f;
 
         // Shields
         /// <summary>Seconds a shield stays off once it has broken down. It does not recharge during that time.</summary>
@@ -433,7 +435,7 @@ namespace Rts.Sim
                     {
                         Name = "Void fighter", Class = ShipClass.LightCraft, BuiltAt = BaseKind.Void, Cost = new Cost(480, 0),
                         BuildTime = 24f, MaxHp = 300f, Armour = ArmourClass.Light, Speed = 104f, Acceleration = 120f,
-                        TurnRateDegrees = 300f, Radius = 1.75f, Vision = 220f, AcquireRange = 140f, Population = 2, FormationRank = 1,
+                        TurnRateDegrees = 300f, Radius = 1.75f, Vision = 220f, AcquireRange = 140f, Population = 1, FormationRank = 1,
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Instant, DamageType = DamageType.Void, Damage = 16f, Range = 80f, Cooldown = 0.5f,
@@ -444,7 +446,7 @@ namespace Rts.Sim
                     {
                         Name = "Void artillery", Class = ShipClass.Frigate, BuiltAt = BaseKind.Void, Cost = new Cost(1360, 480),
                         BuildTime = 60f, MaxHp = 320f, Armour = ArmourClass.Medium, Speed = 48f, Acceleration = 30f,
-                        TurnRateDegrees = 120f, Radius = 3f, Vision = 300f, AcquireRange = 270f, Population = 5,
+                        TurnRateDegrees = 120f, Radius = 3f, Vision = 300f, AcquireRange = 270f, Population = 3,
                         TargetPriority = 1.3f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -457,7 +459,7 @@ namespace Rts.Sim
                     {
                         Name = "Void destroyer", Class = ShipClass.Destroyer, BuiltAt = BaseKind.Void, Cost = new Cost(2080, 480),
                         BuildTime = 80f, MaxHp = 3000f, Armour = ArmourClass.Heavy, Speed = 60f, Acceleration = 40f,
-                        TurnRateDegrees = 90f, Radius = 4.5f, Vision = 240f, AcquireRange = 160f, Population = 8, FormationRank = 0,
+                        TurnRateDegrees = 90f, Radius = 4.5f, Vision = 240f, AcquireRange = 160f, Population = 2, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Homing, DamageType = DamageType.Void, Damage = 75f, Range = 125f, Cooldown = 0.4f,
@@ -821,6 +823,7 @@ namespace Rts.Sim
             foreach (StructureLevelDef level in Structures[(int)StructureType.Shipyard].Levels) Positive(level.BuildSpeed, "shipyard BuildSpeed");
             NotNegative(CaptureProtection, nameof(CaptureProtection));
             NotNegative(ShieldDownTime, nameof(ShieldDownTime));
+            NotNegative(TurretRebuildDelay, nameof(TurretRebuildDelay));
             NotNegative(ShieldQuietTime, nameof(ShieldQuietTime));
             NotNegative(ShieldRestartShare, nameof(ShieldRestartShare));
             Require(ShieldRestartShare <= 1f, "ShieldRestartShare is above 1");

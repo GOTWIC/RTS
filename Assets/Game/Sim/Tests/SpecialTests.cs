@@ -117,6 +117,15 @@ namespace Rts.Sim.Tests
             Assert.Less(world.Unit(ships[9]).Position.Z, escorts.Z);
         }
 
+        [TestCase(UnitType.VoidFighter, UnitType.Fighter)]
+        [TestCase(UnitType.VoidArtillery, UnitType.Artillery)]
+        [TestCase(UnitType.VoidDestroyer, UnitType.Frigate)]
+        public void VoidShipsNeedNoMoreRoomThanOrdinaryOnes(UnitType ship, UnitType ordinary)
+        {
+            GameData data = GameData.CreateDefault();
+            Assert.AreEqual(data.Units[(int)ordinary].Population, data.Units[(int)ship].Population);
+        }
+
         [Test]
         public void MapsHaveSpecialBases([Values(12, 40, 150)] int bases)
         {

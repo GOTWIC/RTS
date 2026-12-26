@@ -3,7 +3,7 @@ namespace Rts.Session
     public static class ProtocolInfo
     {
         /// <summary>Raise this whenever a message format changes. Server and client have to match.</summary>
-        public const int Version = 10;
+        public const int Version = 11;
 
         /// <summary>Largest unreliable packet. Below the limit of the KCP transport and of common networks.</summary>
         public const int MaxPacket = 1100;

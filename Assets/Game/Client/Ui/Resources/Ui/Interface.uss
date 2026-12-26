@@ -327,6 +327,7 @@
 .slot--empty .slot__icon { width: 13px; height: 13px; color: var(--text-faint); }
 .slot--empty:hover .slot__icon { color: var(--text); }
 .slot--building .slot__icon { color: var(--text-dim); }
+.slot__wait { position: absolute; left: 0; top: 0; right: 0; bottom: 0; font-size: 15px; color: var(--text-dim); -unity-text-align: middle-center; }
 .slot__cancel { position: absolute; right: -6px; top: -6px; width: 19px; height: 19px; border-radius: 10px; background-color: rgb(24, 32, 41); border-color: var(--line-bright); }
 .slot__cancel .icon { width: 9px; height: 9px; }
 .slot__picture { position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; border-radius: 18px; }

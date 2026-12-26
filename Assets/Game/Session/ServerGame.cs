@@ -615,7 +615,7 @@ namespace Rts.Session
             Array.Clear(baseView.Turrets, 0, baseView.Turrets.Length);
             for (int slot = 0; slot < World.TurretSlots; slot++)
             {
-                if (World.TryGetTurret(faction, index, slot, out TurretInfo turret)) { baseView.Turrets[slot] = turret; }
+                World.TryGetTurret(faction, index, slot, out baseView.Turrets[slot]);
             }
             World.GetProductionQueue(faction, index, baseView.Queue);
         }

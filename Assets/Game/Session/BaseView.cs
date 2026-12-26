@@ -52,7 +52,7 @@ namespace Rts.Session
                 {
                     ref TurretInfo t = ref Turrets[i];
                     w.Write((uint)t.State, 2);
-                    if (t.State == TurretState.Empty) { continue; }
+                    if (t.State == TurretState.Empty) { WriteTime(w, t.BlockedUntil); continue; }
                     w.Write(t.Id.Value, 32);
                     w.Write((uint)t.Type, 6);
                     WirePosition(w, q, t.Position);
@@ -128,7 +128,7 @@ namespace Rts.Session
                     for (int i = 0; i < view.Turrets.Length; i++)
                     {
                         var state = (TurretState)r.Read(2);
-                        if (state == TurretState.Empty) { continue; }
+                        if (state == TurretState.Empty) { view.Turrets[i] = new TurretInfo { BlockedUntil = ReadTime(ref r) }; continue; }
                         var t = new TurretInfo
                         {
                             State = state,

@@ -178,6 +178,32 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void ASlotStaysEmptyForAMinuteAfterItsTurretWasDestroyed()
+        {
+            World world = Shielded(1, out EntityId turret);
+            world.SetResources(2, 5000f, 5000f);
+            EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 1, 25, new Vec2(0f, 270f), 8f);
+            world.Accept(1, Command.HoldPosition(guns, guns.Length));
+            world.RunUntil(() => !world.TryGetTurret(World.ServerView, turret, out _), 120f, "the turret to fall");
+            int fell = world.Tick;
+            foreach (EntityId gun in guns) world.KillUnit(gun);
+            world.Reject(2, Command.BuildTurret(2, 0, TurretType.Flak), RejectReason.NotReady);
+            Assert.AreEqual(5000f, world.Faction(2).Metal, 100f, "it was paid for");
+            world.TryGetTurret(2, 2, 0, out TurretInfo own);
+            world.TryGetTurret(1, 2, 0, out TurretInfo foreign);
+            Assert.AreEqual(fell + 60 * world.TickRate, own.BlockedUntil, 1);
+            Assert.AreEqual(0, foreign.BlockedUntil);
+            // Only that slot
+            world.Accept(2, Command.BuildTurret(2, 1, TurretType.Flak));
+            world.Accept(2, Command.CancelTurret(2, 1));
+            world.Accept(2, Command.BuildTurret(2, 1, TurretType.Flak));
+            world.Run(58f);
+            world.Reject(2, Command.BuildTurret(2, 0, TurretType.Flak), RejectReason.NotReady);
+            world.Run(3f);
+            world.Accept(2, Command.BuildTurret(2, 0, TurretType.Flak));
+        }
+
+        [Test]
         public void AShieldWorksWhileItIsUpgraded()
         {
             World world = Shielded(1, out _, data =>

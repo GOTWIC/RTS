@@ -14,6 +14,8 @@ namespace Rts.Client.Ui
         {
             private readonly PictureView picture = new PictureView("slot__picture", "slot__icon");
             private readonly UiButton cancel;
+            private readonly Label wait = Ui.Text("", "number slot__wait");
+            private int waiting;
             private float ring = -1f;
             private Color ringColor;
             private TurretState state = (TurretState)99;
@@ -23,7 +25,8 @@ namespace Rts.Client.Ui
             {
                 cancel = UiButton.WithIcon(Icon.Close, "slot__cancel", cancelClicked);
                 cancel.Tip("Cancel");
-                this.With(picture, cancel);
+                wait.Show(false);
+                this.With(picture, wait, cancel);
                 generateVisualContent += Draw;
             }
 
@@ -40,10 +43,17 @@ namespace Rts.Client.Ui
                     MarkDirtyRepaint();
                 }
                 bool stands = turret.State != TurretState.Empty;
-                picture.Set(stands ? hud.Pictures.Turret(turret.Type, owner) : null, stands ? Icons.Of(turret.Type) : own ? Icon.Plus : Icon.None);
+                int seconds = stands || !own ? 0 : hud.SecondsUntil(turret.BlockedUntil);
+                if (seconds != waiting)
+                {
+                    waiting = seconds;
+                    wait.Show(seconds > 0);
+                    hud.Text.Clear().Add(seconds).To(wait);
+                }
+                picture.Set(stands ? hud.Pictures.Turret(turret.Type, owner) : null, stands ? Icons.Of(turret.Type) : own && seconds == 0 ? Icon.Plus : Icon.None);
                 float share = turret.State == TurretState.Building ? turret.Progress :
-                    turret.State == TurretState.Active && turret.MaxHp > 0f ? turret.Hp / turret.MaxHp : 0f;
-                Color color = turret.State == TurretState.Building ? new Color(0.56f, 0.77f, 0.88f) :
+                    turret.State == TurretState.Active && turret.MaxHp > 0f ? turret.Hp / turret.MaxHp : seconds > 0 ? 1f - seconds / Mathf.Max(1f, hud.Data.TurretRebuildDelay) : 0f;
+                Color color = !stands ? new Color(0.62f, 0.68f, 0.74f) : turret.State == TurretState.Building ? new Color(0.56f, 0.77f, 0.88f) :
                     share > 0.6f ? new Color(0.49f, 0.76f, 0.61f) : share > 0.3f ? new Color(0.90f, 0.68f, 0.32f) : new Color(0.89f, 0.44f, 0.38f);
                 if (Mathf.Abs(share - ring) < 0.004f && color == ringColor) { return; }
                 ring = share;
@@ -59,7 +69,7 @@ namespace Rts.Client.Ui
                 p.lineWidth = 2.5f;
                 p.lineCap = LineCap.Butt;
                 p.strokeColor = new Color(0.75f, 0.85f, 0.95f, state == TurretState.Empty ? 0.16f : 0.14f);
-                if (state == TurretState.Empty)
+                if (state == TurretState.Empty && waiting == 0)
                 {
                     p.lineWidth = 1.25f;
                     for (int i = 0; i < 12; i++) { p.BeginPath(); p.Arc(c, r, i * 30f + 4f, i * 30f + 22f); p.Stroke(); }
@@ -432,6 +442,7 @@ namespace Rts.Client.Ui
             if (state == TurretState.Building && click.Right) { Cancel(slot); return; }
             if (state != TurretState.Empty || click.Right) { picker.Close(); return; }
             if (picker.IsShown() && picker.Slot == slot) { picker.Close(); return; }
+            if (hud.SecondsUntil(own.Turrets[slot].BlockedUntil) > 0) { picker.Close(); hud.Refuse("Turret destroyed, wait"); return; }
             picker.Open(own.Info.Index, slot, slots[slot]);
         }
 
@@ -465,7 +476,9 @@ namespace Rts.Client.Ui
             if (turret.State == TurretState.Empty)
             {
                 bool own = hud.OwnsSelectedBase(out _);
-                t.Title = !view.Info.IsVisible ? "Unknown" : own ? "Build turret" : "Empty";
+                int seconds = hud.SecondsUntil(turret.BlockedUntil);
+                t.Title = !view.Info.IsVisible ? "Unknown" : own ? seconds > 0 ? "Turret destroyed" : "Build turret" : "Empty";
+                if (own && seconds > 0) { t.Body = hud.Text.Clear().Add("Free in ").AddClock(seconds).ToString(); }
                 return;
             }
             TurretDef def = hud.Data.Turrets[(int)turret.Type];

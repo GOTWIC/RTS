@@ -1065,7 +1065,7 @@ namespace Rts.Ai
                 var have = new int[world.Data.Turrets.Length];
                 for (int slot = 0; slot < World.TurretSlots; slot++)
                 {
-                    if (!world.TryGetTurret(faction, b, slot, out TurretInfo turret)) { free = free < 0 ? slot : free; continue; }
+                    if (!world.TryGetTurret(faction, b, slot, out TurretInfo turret)) { if (free < 0 && turret.BlockedUntil == 0) { free = slot; } continue; }
                     standing++;
                     have[(int)turret.Type]++;
                     building |= turret.State == TurretState.Building;

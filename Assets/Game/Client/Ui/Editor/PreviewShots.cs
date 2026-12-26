@@ -276,12 +276,14 @@ namespace Rts.Client.Ui.Editor
             match.Autopilot = false;
             ClearQueue(b);
             match.World.SetResources(1, 3400, 1650);
-            for (int s = 0; s < 6; s++) { match.World.RemoveTurret(b, s); }
+            for (int s = 0; s < 6; s++) { match.World.RemoveTurret(b, s, true); }
             match.World.AddTurret(b, 0, TurretType.Laser);
             match.World.AddTurret(b, 1, TurretType.Flak);
             match.World.AddTurret(b, 3, TurretType.Missile);
             match.Selection.SelectBase(b);
             match.Send(Command.BuildTurret(b, 2, TurretType.Missile));
+            match.World.AddTurret(b, 4, TurretType.Flak);
+            match.World.RemoveTurret(b, 4);
             if (match.Game.Bases[b].Info.Tier < 3) { match.Send(Command.UpgradeBase(b)); }
             match.Send(Command.UpgradeStructure(b, StructureType.Refinery));
             match.Send(Command.UpgradeStructure(b, StructureType.Radar));

@@ -100,6 +100,7 @@ namespace Rts.Sim
         private Vec2[] _tFacing;
         private float[] _tHp;
         private float[] _tProgress; // Seconds built
+        private int[] _tBlockedUntil; // Tick from which something can be built in an empty slot, 0 for always
         private EntityId[] _tTarget;
         private int[] _tNextFire;
 

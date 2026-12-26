@@ -166,6 +166,8 @@ All numbers are in `GameData`.
   Domination or Conquest, which are decided by the bases in between.
 - **Protection.** For `CaptureProtection` seconds after a capture no turret of the base can be hurt. Turrets built in
   that time share what is left of it; they don't extend it.
+- **Turret slots.** After a turret was destroyed its slot stays empty for `TurretRebuildDelay` (`NotReady`), also for
+  who takes the base. Cancelled construction leaves it free, and turrets that come for free ignore it.
 - **Structures.** Every base has a refinery, reactor, storage, shield generator and shipyard at level 1 or higher, and
   can build a radar. Each is upgraded on its own; the tier of the station limits the level. All numbers are in
   `GameData.Structures`.

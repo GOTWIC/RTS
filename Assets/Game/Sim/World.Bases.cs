@@ -54,6 +54,7 @@ namespace Rts.Sim
             _tFacing = new Vec2[turrets];
             _tHp = new float[turrets];
             _tProgress = new float[turrets];
+            _tBlockedUntil = new int[turrets];
             _tTarget = new EntityId[turrets];
             _tNextFire = new int[turrets];
             _dyingTurrets = new int[turrets];
@@ -140,6 +141,7 @@ namespace Rts.Sim
             _tState[t] = (byte)(finished ? TurretState.Active : TurretState.Building);
             _tHp[t] = finished ? maxHp : maxHp * NewTurretHpShare;
             _tProgress[t] = 0f;
+            _tBlockedUntil[t] = 0;
             _tFacing[t] = _turretDirections[t % TurretSlots];
             _tTarget[t] = EntityId.None;
             _tNextFire[t] = _tick;
@@ -168,6 +170,7 @@ namespace Rts.Sim
             _fStats[owner].TurretsLost++;
             _fStats[killer].TurretsDestroyed++;
             ClearTurret(t);
+            _tBlockedUntil[t] = _tick + (int)MathF.Round(_data.TurretRebuildDelay * _config.TickRate);
             if (!wasActive || _bActiveTurrets[b] > 0) return;
             Emit(new SimEvent
             {
@@ -558,12 +561,14 @@ namespace Rts.Sim
         }
 
         /// <summary>Server only: removes a turret as if it had been shot down.</summary>
-        public bool RemoveTurret(int baseIndex, int slot)
+        /// <param name="usable">Something new can be built there at once.</param>
+        public bool RemoveTurret(int baseIndex, int slot, bool usable = false)
         {
             if (!IsBaseIndex(baseIndex) || slot < 0 || slot >= TurretSlots) return false;
             int t = baseIndex * TurretSlots + slot;
             if (_tState[t] == (byte)TurretState.Empty) return false;
             DestroyTurret(t, Neutral);
+            if (usable) _tBlockedUntil[t] = 0;
             return true;
         }
 
