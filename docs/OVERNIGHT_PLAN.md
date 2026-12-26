@@ -147,6 +147,7 @@ Trust and performance
 - [x] Marker of an order half as large
 - [x] New ships fly to the nearest group near their hangar and join it, its control groups too
 - [x] A group keeps its formation and everyone their place in it, until it is spread, split or gets others
+- [x] Population cap 2,000, large ships need a little less of it, void shots cost half
 - [x] One minute before a new turret can stand where one was destroyed
 - [x] Minimap with squares for bases and dots for ships, in the colours of the bases
 - [x] Bases 50% further apart, homes at least three bases apart, and at least eight bases per player, so more players get a larger map

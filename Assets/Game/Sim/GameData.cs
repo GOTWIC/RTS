@@ -270,7 +270,7 @@ namespace Rts.Sim
         public TurretType[] StartTurrets = { TurretType.Laser, TurretType.Flak };
         public UnitType[] StartUnits = { UnitType.Scout, UnitType.Fighter, UnitType.Fighter, UnitType.Fighter };
         /// <summary>Hard limit per faction, whatever its bases allow.</summary>
-        public int MaxPopulation = 800;
+        public int MaxPopulation = 2000;
 
         // Wormholes
         public float WormholeTime = 20f;
@@ -385,7 +385,7 @@ namespace Rts.Sim
                     {
                         Name = "Dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4200, 1700),
                         BuildTime = 180f, MaxHp = 20000f, Armour = ArmourClass.Heavy, Speed = 14f, Acceleration = 4f,
-                        TurnRateDegrees = 14f, Radius = 12f, HalfLength = 22f, Vision = 260f, AcquireRange = 200f, Population = 20,
+                        TurnRateDegrees = 14f, Radius = 12f, HalfLength = 22f, Vision = 260f, AcquireRange = 200f, Population = 16,
                         TargetPriority = 0.9f, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
@@ -401,7 +401,7 @@ namespace Rts.Sim
                     {
                         Name = "Super dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4500, 2000),
                         BuildTime = 240f, MaxHp = 16000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
-                        TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 370f, AcquireRange = 340f, Population = 24,
+                        TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 370f, AcquireRange = 340f, Population = 20,
                         TargetPriority = 1.1f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -413,14 +413,14 @@ namespace Rts.Sim
                     {
                         Name = "Carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3400, 1300),
                         BuildTime = 160f, MaxHp = 22000f, Armour = ArmourClass.Heavy, Speed = 15f, Acceleration = 4f,
-                        TurnRateDegrees = 13f, Radius = 13f, HalfLength = 25f, Vision = 320f, AcquireRange = 280f, Population = 20, FormationRank = 3,
+                        TurnRateDegrees = 13f, Radius = 13f, HalfLength = 25f, Vision = 320f, AcquireRange = 280f, Population = 16, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.Interceptor, Capacity = 12, BuildTime = 30f, LaunchTime = 0.4f, Range = 260f }
                     },
                     new UnitDef
                     {
                         Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
                         BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
-                        TurnRateDegrees = 12f, Radius = 13f, HalfLength = 24.2f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
+                        TurnRateDegrees = 12f, Radius = 13f, HalfLength = 24.2f, Vision = 300f, AcquireRange = 280f, Population = 18, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f, SideLaunch = true }
                     },
                     // Void bases. The three warships cost eight times as much as their ordinary counterparts and are twice as fast
@@ -428,7 +428,7 @@ namespace Rts.Sim
                     {
                         Name = "Wormhole ship", Class = ShipClass.Corvette, BuiltAt = BaseKind.Void, Cost = new Cost(3600, 1600),
                         BuildTime = 150f, MaxHp = 1200f, Armour = ArmourClass.Medium, Speed = 45f, Acceleration = 25f,
-                        TurnRateDegrees = 90f, Radius = 3.6f, Vision = 220f, Population = 8, TargetPriority = 1.3f, FormationRank = 3,
+                        TurnRateDegrees = 90f, Radius = 3.6f, Vision = 220f, Population = 6, TargetPriority = 1.3f, FormationRank = 3,
                         OpensWormholes = true
                     },
                     new UnitDef
@@ -439,7 +439,7 @@ namespace Rts.Sim
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Instant, DamageType = DamageType.Void, Damage = 16f, Range = 80f, Cooldown = 0.5f,
-                            FireArcDegrees = 90f, IgnoresShields = true, DisableSeconds = 1.5f, VoidCost = 0.5f
+                            FireArcDegrees = 90f, IgnoresShields = true, DisableSeconds = 1.5f, VoidCost = 0.25f
                         }
                     },
                     new UnitDef
@@ -452,7 +452,7 @@ namespace Rts.Sim
                         {
                             Kind = ProjectileKind.Homing, DamageType = DamageType.Void, Damage = 170f, Range = 270f, MinRange = 60f,
                             Cooldown = 3f, ProjectileSpeed = 260f, SplashRadius = 14f, FireArcDegrees = 40f, IgnoresShields = true,
-                            DisableSeconds = 4f, VoidCost = 6f
+                            DisableSeconds = 4f, VoidCost = 3f
                         }
                     },
                     new UnitDef
@@ -463,7 +463,7 @@ namespace Rts.Sim
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Homing, DamageType = DamageType.Void, Damage = 75f, Range = 125f, Cooldown = 0.4f,
-                            ProjectileSpeed = 260f, FireArcDegrees = 300f, IgnoresShields = true, DisableSeconds = 2.5f, VoidCost = 1f
+                            ProjectileSpeed = 260f, FireArcDegrees = 300f, IgnoresShields = true, DisableSeconds = 2.5f, VoidCost = 0.5f
                         }
                     },
                     // Support bases
@@ -484,7 +484,7 @@ namespace Rts.Sim
                     {
                         Name = "Shield ship", Class = ShipClass.HeavyCraft, BuiltAt = BaseKind.Support, Cost = new Cost(340, 220),
                         BuildTime = 32f, MaxHp = 420f, Armour = ArmourClass.Medium, Speed = 34f, Acceleration = 25f,
-                        TurnRateDegrees = 120f, Radius = 2.6f, Vision = 180f, Population = 4, TargetPriority = 1.4f, FormationRank = 2,
+                        TurnRateDegrees = 120f, Radius = 2.6f, Vision = 180f, Population = 3, TargetPriority = 1.4f, FormationRank = 2,
                         Shield = new ShipShieldDef { Radius = 48f, Reduction = 0.4f, Hp = 900f, Recharge = 15f }
                     },
                     new UnitDef

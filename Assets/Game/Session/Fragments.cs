@@ -10,7 +10,7 @@ namespace Rts.Session
     public static class Fragments
     {
         public const int Header = 7;
-        public const int MaxParts = 64;
+        public const int MaxParts = 200;
         public const int PartSize = ProtocolInfo.MaxPacket - Header;
 
         /// <summary>False if the snapshot is too large to send at all.</summary>
@@ -40,7 +40,8 @@ namespace Rts.Session
     public sealed class FragmentAssembler
     {
         private readonly byte[] buffer = new byte[Fragments.MaxParts * Fragments.PartSize];
-        private ulong received;
+        private readonly bool[] received = new bool[Fragments.MaxParts];
+        private int missing;
         private uint sequence;
         private int parts;
         private int length;
@@ -67,19 +68,19 @@ namespace Rts.Session
                 started = true;
                 sequence = seq;
                 parts = count;
-                received = 0;
+                Array.Clear(received, 0, received.Length);
+                missing = count;
                 length = 0;
             }
             if (count != parts) { return false; }
 
-            ulong bit = 1UL << index;
-            if ((received & bit) != 0) { return false; }
-            received |= bit;
+            if (received[index]) { return false; }
+            received[index] = true;
+            missing--;
             Buffer.BlockCopy(a, o + Fragments.Header, buffer, index * Fragments.PartSize, size);
             if (index == count - 1) { length = index * Fragments.PartSize + size; }
 
-            ulong all = count == 64 ? ulong.MaxValue : (1UL << count) - 1;
-            if (received != all) { return false; }
+            if (missing > 0) { return false; }
             data = new ArraySegment<byte>(buffer, 0, length);
             return true;
         }

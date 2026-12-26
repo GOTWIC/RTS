@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Rts.Protocol;
+using Rts.Sim;
 
 namespace Rts.Session.Tests
 {
@@ -38,6 +40,39 @@ namespace Rts.Session.Tests
                 Assert.AreEqual(i == packets.Count - 1, done);
                 if (done) { CollectionAssert.AreEqual(data, result.ToArray()); }
             }
+        }
+
+        [Test]
+        public void TheLargestSnapshotCanBeSent()
+        {
+            var random = new Random(5);
+            var visible = new List<EntityState>();
+            for (int i = 0; i < SnapshotFormat.MaxEntities; i++)
+            {
+                visible.Add(new EntityState
+                {
+                    Id = (uint)(i * 7 + 1) | (uint)random.Next(1, 16000) << 16, Kind = (byte)random.Next(20), Owner = (ushort)random.Next(1, 200),
+                    X = (ushort)random.Next(65536), Z = (ushort)random.Next(65536), Heading = (byte)random.Next(256)
+                });
+            }
+            ArraySegment<byte> data = new SnapshotEncoder().Encode(1, visible);
+            Assert.LessOrEqual(data.Count, Fragments.MaxParts * Fragments.PartSize);
+        }
+
+        [Test]
+        public void AWholeFleetFitsInOneOrder()
+        {
+            int most = new WorldConfig().MaxUnitsPerCommand;
+            Assert.GreaterOrEqual(most, GameData.CreateDefault().MaxPopulation);
+            var ids = new EntityId[most];
+            for (int i = 0; i < most; i++) { ids[i] = new EntityId(1u << 30 | 1u << 16 | (uint)i); }
+            var writer = new BitWriter();
+            Wire.WriteCommand(writer, Command.Move(ids, most, new Vec2(5f, 6f)));
+            ArraySegment<byte> data = writer.Finish();
+            Assert.Less(data.Count, 16 * 1024);
+            var reader = new BitReader(data);
+            Assert.IsTrue(Wire.TryReadCommand(ref reader, most, out Command read));
+            Assert.AreEqual(most, read.UnitCount);
         }
 
         [Test]

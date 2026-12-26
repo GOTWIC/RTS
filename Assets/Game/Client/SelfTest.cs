@@ -74,7 +74,8 @@ namespace Rts.Client
             report.WriteLine($"battle: {app.Match.Units.Units.Count} ships, {frames / total:0} frames per second, slowest frame {slowest * 1000f:0.0} ms, server {app.Host.Current.MeanTickMs:0.00} ms per tick, worst {app.Host.Current.WorstTickMs:0.0}");
             Check(frames / total > 30f, "smooth enough");
 
-            yield return HugeBattle(app);
+            yield return HugeBattle(app, 1000, "huge");
+            yield return HugeBattle(app, GameData.CreateDefault().MaxPopulation, "full");
 
             app.StartMatch(new MatchOptions { PlayerName = "Tester", Opponents = 3, Bases = 24, Difficulty = 1, Seed = 5 });
             yield return Until(() => app.Match != null && !app.Match.Game.IsSpectating && app.Match.Game.IsReady && Own(app.Match) > 3 && app.Match.Game.Bases.Any(b => b.IsOwnedBy(app.Match.Game.Faction)), 20f, "an own match starts");
@@ -132,26 +133,25 @@ namespace Rts.Client
             yield return End();
         }
 
-        // More ships in one place than a match normally sees
-        private IEnumerator HugeBattle(GameApp app)
+        // More ships in one place than a match normally sees, then two of the largest fleets there can be
+        private IEnumerator HugeBattle(GameApp app, int fleet, string name)
         {
-            const int Side = 1000;
             app.StartMatch(new MatchOptions { Spectate = true, Opponents = 2, Bases = 12, Difficulty = 2, Seed = 3 });
-            yield return Until(() => app.Match != null && app.Match.Units.Units.Count > 0, 20f, "the huge battle starts");
+            yield return Until(() => app.Match != null && app.Match.Units.Units.Count > 0, 20f, name + " battle starts");
             if (app.Match == null) { yield break; }
             app.Host.Post(game =>
             {
                 UnitType[] kinds = { UnitType.Fighter, UnitType.Frigate, UnitType.Fighter, UnitType.Artillery, UnitType.Frigate, UnitType.Support };
                 for (int side = 0; side < 2; side++)
                 {
-                    for (int i = 0; i < Side; i++)
+                    for (int i = 0; i < fleet; i++)
                     {
                         float x = (i % 40 - 19.5f) * 13f, z = 45f + i / 40 * 13f;
                         game.World.SpawnUnit(kinds[(i / 40 + i) % kinds.Length], side + 1, new Vec2(x, side == 0 ? z : -z));
                     }
                 }
             });
-            foreach ((float distance, string name) in new[] { (170f, "huge_close"), (420f, "huge_far") })
+            foreach ((float distance, string view) in new[] { (170f, name + "_close"), (420f, name + "_far") })
             {
                 float total = 0f, slowest = 0f;
                 int frames = 0, most = 0;
@@ -163,10 +163,10 @@ namespace Rts.Client
                     if (t > 2f) { total += Time.unscaledDeltaTime; frames++; slowest = Mathf.Max(slowest, Time.unscaledDeltaTime); }
                     yield return null;
                 }
-                yield return Picture(name);
+                yield return Picture(view);
                 var server = app.Host.Current;
-                report.WriteLine($"{name}: up to {most} ships, {frames / total:0} frames per second, slowest frame {slowest * 1000f:0.0} ms, {app.Match.Effects.Particles.Count} particles, server {server.MeanTickMs:0.00} ms per tick, worst {server.WorstTickMs:0.0}, {server.KilobytesPerSecond:0} KB/s");
-                Check(frames / total > 30f, name + " is smooth enough");
+                report.WriteLine($"{view}: up to {most} ships, {frames / total:0} frames per second, slowest frame {slowest * 1000f:0.0} ms, {app.Match.Effects.Particles.Count} particles, server {server.MeanTickMs:0.00} ms per tick, worst {server.WorstTickMs:0.0}, {server.KilobytesPerSecond:0} KB/s");
+                Check(frames / total > 30f, view + " is smooth enough");
             }
         }
 

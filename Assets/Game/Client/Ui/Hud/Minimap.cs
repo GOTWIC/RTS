@@ -53,7 +53,7 @@ namespace Rts.Client.Ui
         private struct Ping { public Vector3 At; public float Start; public Color Color; }
 
         private const float PingSeconds = 2.4f;
-        private const int FogSize = 256, MaxDots = 4000;
+        private const int FogSize = 256, DotsPerMesh = 4000;
 
         private readonly HudState hud;
         private readonly VisualElement area, fogLayer, baseLayer, unitLayer, viewLayer, pingLayer;
@@ -237,12 +237,15 @@ namespace Rts.Client.Ui
 
         private const int DotCorners = 8;
 
-        // One round dot per ship in a single mesh, in the colours of the bases
+        // One round dot per ship in as few meshes as possible, in the colours of the bases
         private void DrawUnits(MeshGenerationContext context)
         {
             IReadOnlyList<UnitView> units = hud.Context.Units.Units;
-            int count = Mathf.Min(units.Count, MaxDots);
-            if (count == 0) { return; }
+            for (int first = 0; first < units.Count; first += DotsPerMesh) { DrawUnits(context, units, first, Mathf.Min(units.Count - first, DotsPerMesh)); }
+        }
+
+        private void DrawUnits(MeshGenerationContext context, IReadOnlyList<UnitView> units, int first, int count)
+        {
             context.AllocateTempMesh(count * DotCorners, count * (DotCorners - 2) * 3, out NativeSlice<Vertex> vertices, out NativeSlice<ushort> indices);
             Rect r = context.visualElement.contentRect;
             float half = Half;
@@ -250,7 +253,7 @@ namespace Rts.Client.Ui
             Color32 color = default;
             for (int i = 0; i < count; i++)
             {
-                UnitView unit = units[i];
+                UnitView unit = units[first + i];
                 if (unit.Owner != lastOwner) { lastOwner = unit.Owner; color = HudState.Readable(BaseColors.Of(hud.Game, unit.Owner, hud.ColorOf(unit.Owner))); }
                 Vector2 at = MapSpace.ToMap(unit.Position.x, unit.Position.z, half, r);
                 bool selected = hud.Selection.Contains(unit.Id);

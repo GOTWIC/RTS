@@ -316,7 +316,8 @@ namespace Rts.Sim.Tests
             world.Run(2f);
             Assert.IsTrue(world.Unit(prey).IsDisabled);
             Assert.AreEqual(world.Unit(shooter).MaxHp, world.Unit(shooter).Hp, "a disabled ship fired");
-            Assert.Less(world.Faction(1).Void, 19f + world.Faction(1).VoidPerSecond * 2f);
+            float used = 20f + world.Faction(1).VoidPerSecond * 2f - world.Faction(1).Void, shot = config.Data.Units[(int)UnitType.VoidFighter].Weapon.VoidCost;
+            Assert.AreEqual(4f * shot, used, 1.1f * shot, "four shots, one more or less");
             Vec2 at = world.Unit(prey).Position;
             world.Run(3f);
             Assert.AreEqual(at, world.Unit(prey).Position, "a disabled ship moved");

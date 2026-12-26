@@ -66,10 +66,10 @@ namespace Rts.Sim
         /// <summary>Controller per faction, index 0 = faction 1. Missing entries count as Human.</summary>
         public FactionController[] Controllers = Array.Empty<FactionController>();
 
-        public int MaxUnits = 16384;
-        public int MaxProjectiles = 8192;
+        public int MaxUnits = 32768;
+        public int MaxProjectiles = 16384;
         /// <summary>Longest unit list accepted in one command.</summary>
-        public int MaxUnitsPerCommand = 1024;
+        public int MaxUnitsPerCommand = 2048;
         /// <summary>Orders that can wait behind the current one (shift-queue).</summary>
         public int MaxQueuedOrders = 8;
 

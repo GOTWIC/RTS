@@ -246,7 +246,7 @@ namespace Rts.Sim.Tests
             world.Reject(1, Command.Move(own, 0, Vec2.Zero), RejectReason.InvalidUnitList);
             world.Reject(1, Command.Move(own, 2, Vec2.Zero), RejectReason.InvalidUnitList);
             world.Reject(1, Command.Move(own, -1, Vec2.Zero), RejectReason.InvalidUnitList);
-            world.Reject(1, Command.Move(new EntityId[2000], 2000, Vec2.Zero), RejectReason.TooManyUnits);
+            world.Reject(1, Command.Move(new EntityId[world.Config.MaxUnitsPerCommand + 1], world.Config.MaxUnitsPerCommand + 1, Vec2.Zero), RejectReason.TooManyUnits);
             world.Reject(1, Command.Move(own, 1, nan), RejectReason.InvalidPosition);
             world.Reject(1, Command.Move(foreign, 1, Vec2.Zero), RejectReason.NoValidUnits);
             world.Reject(1, Command.Capture(own, 1, 1), RejectReason.InvalidTarget); // Unexplored
