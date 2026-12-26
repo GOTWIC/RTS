@@ -290,7 +290,7 @@ namespace Rts.Client
                     foreach (Vector3 core in station.Core) { effects.Core(place + core, info.Kind == BaseKind.Void ? WormholeView.Violet : new Color(0.35f, 0.8f, 1f), time, info.Kind == BaseKind.Void ? 4f : 1f); }
                 }
                 for (int s = 0; s < Rts.Sim.World.StructureCount; s++) { DrawStructure(info, (StructureType)s, place, team, damage, dt); }
-                if (visible) { DrawPad(b, info, ring ?? station, place, team, dt); }
+                if (visible) { DrawPad(b, info, ring != null && ring.Weld.Length > 0 ? ring : station, place, team, dt); }
 
                 float thick = Mathf.Max(0.18f, pixel * 0.9f);
                 Markers.Ring(place, outer, thick, new Color(team.r, team.g, team.b, hovered ? 0.95f : 0.6f));
@@ -376,9 +376,9 @@ namespace Rts.Client
         private float RingScale(BaseKind kind, Model ring) => ring == models.Ring.For(0) || ring == models.Ring.For(1) ? Data.RingOf(kind) / Data.TurretRingRadius : 1f;
 
         // Large hulls are flat for their length
-        private float PadHeight(int type) => Mathf.Min(Data.Units[type].Radius * 0.8f, 2.5f + Data.Units[type].Radius * 0.25f) + 1.6f;
+        public static float PadHeight(UnitDef def) => Mathf.Min(def.Radius * 0.8f, 2.5f + def.Radius * 0.25f) + 1.6f;
 
-        private void DrawPad(int b, in BaseInfo info, Model ring, Vector3 station, Color team, float dt)
+        private void DrawPad(int b, in BaseInfo info, Model hangar, Vector3 station, Color team, float dt)
         {
             if (!info.IsBuilding || time < padBusyUntil[b]) { padProgress[b] = 0f; return; }
             // The server tells it in steps
@@ -390,14 +390,14 @@ namespace Rts.Client
             int type = (int)info.Building;
             Model model = models.Unit(type, info.Owner);
             if (model == null || type >= Data.Units.Length) { return; }
-            Vector3 ground = station + BaseLayout.Pad(Data, info.Kind), place = ground + Vector3.up * PadHeight(type);
+            Vector3 ground = station + BaseLayout.Pad(Data, info.Kind), place = ground + Vector3.up * PadHeight(Data.Units[type]);
             float built = Mathf.Clamp(progress, 0.005f, 0.999f);
             drawer.Add(model, place, BaseLayout.ExitFacing, 1f, team, new Vector3(0f, built, 0f), 0f, time);
             Markers.Arc(ground + Vector3.up * 0.3f, Mathf.Max(7.5f, Data.Units[type].Radius * 2.2f), 0.14f, new Color(0.45f, 0.8f, 1f, 0.8f), built);
             if (dt <= 0f || pixel > 0.45f) { return; }
             float size = Data.Units[type].Radius;
             effects.Weld(place - Vector3.up * Mathf.Min(size * 0.5f, 3f), size * 0.9f, Mathf.Min(size, 6f) * (0.3f + built), dt * Mathf.Max(2.5f, size * 0.7f));
-            if (ring != null) { foreach (Vector3 arm in ring.Weld) { effects.Torch(station + arm, dt * 0.6f); } }
+            if (hangar != null) { foreach (Vector3 arm in hangar.Weld) { effects.Torch(station + arm, dt * 0.6f); } }
         }
 
         private void DrawShield(in BaseInfo info, Vector3 place, bool attention, int tick)
@@ -506,7 +506,7 @@ namespace Rts.Client
                     var way = new Vector3(unit.Position.x - station.x, 0f, unit.Position.z - station.z);
                     float reach = Data.RadiusOf(view.Info.Kind) + def.Radius + 24f;
                     if (way.sqrMagnitude > reach * reach || Vector3.Dot(way.normalized, BaseLayout.Exit) < 0.9f) { continue; }
-                    launch.Pad = station + BaseLayout.Pad(Data, view.Info.Kind) + Vector3.up * PadHeight(unit.Type);
+                    launch.Pad = station + BaseLayout.Pad(Data, view.Info.Kind) + Vector3.up * PadHeight(Data.Units[unit.Type]);
                     // The way out of a hangar in the middle is long
                     launch.Leave = Mathf.Clamp((launch.Pad - unit.Position).magnitude / 24f, 1.9f, Longest);
                     padBusyUntil[view.Info.Index] = time + Finish + 0.7f;

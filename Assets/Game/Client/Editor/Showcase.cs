@@ -127,6 +127,12 @@ namespace Rts.Client.Editor
             var shieldColor = new Color(0.3f, 0.65f, 1f);
             Vector3 size = BaseLayout.Bubble(data, Sim.BaseKind.Standard);
             void Struck(uint key, Vector3 half, Vector3 from, float strength, float age) => bubbles.Hit(key, ShieldBubbles.Contact(Vector3.zero, half, from, Vector3.zero), strength, 100 - age);
+            // Every ship of the capital base in its hangar, which has to be large enough for it
+            foreach (Sim.UnitType large in new[] { Sim.UnitType.Dreadnought, Sim.UnitType.SuperDreadnought, Sim.UnitType.Carrier, Sim.UnitType.HeavyCarrier })
+            {
+                Shot("slip_" + large, Vector3.zero, 95, 52, () => Base(Sim.BaseKind.Capital, 3, 3, large));
+            }
+
             Shot("fx_shield_rest", Vector3.zero, 190, 50, () => { Base(Sim.BaseKind.Standard, 2, 3); bubbles.Draw(1, stage, size, shieldColor, 0.3f, 1, 100, everywhere); });
             Struck(2, size, new Vector3(-90, 30, -90), 1.2f, 0.12f);
             Struck(2, size, new Vector3(20, 25, -120), 0.5f, 0.05f);
@@ -163,7 +169,7 @@ namespace Rts.Client.Editor
                 }
             });
 
-            void Base(Sim.BaseKind kind, int tier, int level)
+            void Base(Sim.BaseKind kind, int tier, int level, Sim.UnitType? inHangar = null)
             {
                 var blue = new Color(0.1f, 0.45f, 1f);
                 float ringRadius = data.RingOf(kind);
@@ -181,8 +187,8 @@ namespace Rts.Client.Editor
                     float a = slot * Mathf.PI / 3;
                     Add(set.Turret((Sim.TurretType)(slot % 3), 1), new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * ringRadius, Quaternion.identity, 1, blue, new Vector3(0, 1, 0), slot * 60, 0);
                 }
-                int ship = kind == Sim.BaseKind.Capital ? (int)Sim.UnitType.Dreadnought : kind == Sim.BaseKind.Void ? (int)Sim.UnitType.VoidDestroyer : (int)Sim.UnitType.Frigate;
-                Add(set.Unit(ship, 1), BaseLayout.Pad(data, kind) + Vector3.up * (kind == Sim.BaseKind.Capital ? 7f : 4f), BaseLayout.ExitFacing, 1, blue, new Vector3(0, kind == Sim.BaseKind.Standard ? 0.5f : 1f, 0), 0, 0);
+                int ship = inHangar != null ? (int)inHangar : kind == Sim.BaseKind.Capital ? (int)Sim.UnitType.Dreadnought : kind == Sim.BaseKind.Void ? (int)Sim.UnitType.VoidDestroyer : (int)Sim.UnitType.Frigate;
+                Add(set.Unit(ship, 1), BaseLayout.Pad(data, kind) + Vector3.up * MatchView.PadHeight(data.Units[ship]), BaseLayout.ExitFacing, 1, blue, new Vector3(0, kind == Sim.BaseKind.Standard ? 0.5f : 1f, 0), 0, 0);
             }
 
             // All levels of a structure next to each other

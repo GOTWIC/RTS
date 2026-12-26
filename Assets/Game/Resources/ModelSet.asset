@@ -1481,7 +1481,51 @@ MonoBehaviour:
       Core: []
   SpecialStations:
   - Designs: []
-  - Designs: []
+  - Designs:
+    - Name: Station_Capital
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 8a3b9ef12ac83db47975b2bfd43b4e49, type: 2}
+        - {fileID: 4300000, guid: c9046879c00edb7439727af5ee9405f5, type: 2}
+        - {fileID: 4300000, guid: ed88a90cf34507640ba7fa0fa2dba2b0, type: 2}
+        - {fileID: 4300000, guid: 0919a3ff6753dbc44950d9434929e093, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 411f614963d8e8446a770a2eeb862ef7, type: 2}
+      Radius: 65.91026
+      Muzzles:
+      - {x: 0, y: 0, z: 49.5}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld:
+      - {x: -4.7341175, y: 12.174999, z: -12.560417}
+      - {x: -12.274333, y: 12.174999, z: -0.059575662}
+      - {x: -26.929962, y: 12.174999, z: 24.64999}
+      - {x: 16.6197, y: 12.174999, z: -8.026013}
+      - {x: 9.929389, y: 12.174999, z: 4.5124216}
+      - {x: -4.4260306, y: 12.174999, z: 28.63578}
+      Core: []
   - Designs:
     - Name: Station_Void
       Parts:
@@ -1512,7 +1556,7 @@ MonoBehaviour:
         - {fileID: 4300000, guid: c19d7d70eb2443c4cbea641ba70d2a38, type: 2}
         Materials:
         - {fileID: 2100000, guid: 7f0c615600daabc469042629fcdb4626, type: 2}
-      Radius: 33.132984
+      Radius: 82.83246
       Muzzles:
       - {x: 0, y: 0, z: 49.5}
       Grips: []
@@ -1520,9 +1564,9 @@ MonoBehaviour:
       Bays: []
       Smoke: []
       Weld:
-      - {x: -7.872039, y: 1.52, z: 16.874773}
-      - {x: -10.67796, y: 1.52, z: 15.254771}
-      - {x: -8.169999, y: 1.48, z: 14.150856}
+      - {x: -19.680098, y: 3.8, z: 42.18693}
+      - {x: -26.6949, y: 3.8, z: 38.13693}
+      - {x: -20.424997, y: 3.7, z: 35.37714}
       Core: []
   - Designs:
     - Name: Station_Support
@@ -1554,7 +1598,7 @@ MonoBehaviour:
         - {fileID: 4300000, guid: e0f1a06190c7d9344a69fe56e3edaf73, type: 2}
         Materials:
         - {fileID: 2100000, guid: a4d5394fc8dbe5a4d9b66b8a46ac6cfe, type: 2}
-      Radius: 33.829613
+      Radius: 84.574036
       Muzzles:
       - {x: 0, y: 0, z: 49.5}
       Grips: []
@@ -1562,13 +1606,51 @@ MonoBehaviour:
       Bays: []
       Smoke: []
       Weld:
-      - {x: -7.9586415, y: 1.52, z: 16.824772}
-      - {x: -10.591358, y: 1.52, z: 15.304771}
-      - {x: -8.169999, y: 1.48, z: 14.150856}
+      - {x: -19.896605, y: 3.8, z: 42.061928}
+      - {x: -26.478395, y: 3.8, z: 38.26193}
+      - {x: -20.424997, y: 3.7, z: 35.37714}
       Core: []
   SpecialRings:
   - Designs: []
-  - Designs: []
+  - Designs:
+    - Name: Station_CapitalRing
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: aa9a70df3890daf4fbe1fa8d0cbb6852, type: 2}
+        - {fileID: 4300000, guid: bad3bca6b44e50147ad7984688d86dd8, type: 2}
+        - {fileID: 4300000, guid: 2f65624b6f4f05c458606151747bb94c, type: 2}
+        - {fileID: 4300000, guid: 662d54bbbee1fa7428dfc9a9c8049732, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: bd7475d1849119846980fce5f223ee08, type: 2}
+      Radius: 145.74199
+      Muzzles:
+      - {x: 0, y: 0, z: 49.5}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
   - Designs: []
   - Designs: []
   Structures:

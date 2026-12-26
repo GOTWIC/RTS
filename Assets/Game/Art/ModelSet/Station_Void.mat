@@ -49,8 +49,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BuildMax: 7.633588
-    - _BuildMin: -6.3
+    - _BuildMax: 19.08397
+    - _BuildMin: -15.75
     - _BumpScale: 1
     - _Cull: 2
     - _DamageScale: 0.25

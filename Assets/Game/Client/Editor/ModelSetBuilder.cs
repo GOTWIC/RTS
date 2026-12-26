@@ -123,8 +123,8 @@ namespace Rts.Client.Editor
             set.Missiles = One(Missile);
             set.Structures = Structures.Select(Levels).ToArray();
             set.Ring = Deck("Station_Ring", RingScale);
-            set.SpecialStations = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name, 1f)).ToArray();
-            set.SpecialRings = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name + "Ring", 1f)).ToArray();
+            set.SpecialStations = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name, RingScale)).ToArray();
+            set.SpecialRings = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name + "Ring", RingScale)).ToArray();
             set.Asteroids = AsteroidBuilder.Build(Output);
 
             if (created) { AssetDatabase.CreateAsset(set, AssetPath); }
