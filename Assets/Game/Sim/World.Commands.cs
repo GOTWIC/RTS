@@ -376,19 +376,13 @@ namespace Rts.Sim
         /// </summary>
         private void OrderFormation(OrderType type, int count, Vec2 destination, bool queued)
         {
-            float slowest = float.MaxValue;
             Vec2 center = default;
-            for (int k = 0; k < count; k++)
-            {
-                int i = _commandUnits[k];
-                slowest = MathF.Min(slowest, _unitStats[_uType[i]].Speed);
-                center += LastWaypoint(i, queued);
-            }
+            for (int k = 0; k < count; k++) center += LastWaypoint(_commandUnits[k], queued);
             center *= 1f / count;
             destination = ClampToMap(destination, 0f);
             Vec2 forward = (destination - center).NormalizedOr(_uFacing[_commandUnits[0]]);
 
-            // Capital ships would stretch the diamond of the others, so they make one of their own behind it.
+            // Extra large ships fly alone: they are never part of a diamond.
             int small = 0;
             for (int k = 0; k < count; k++)
             {
@@ -397,23 +391,42 @@ namespace Rts.Sim
                 _commandUnits[k] = _commandUnits[small];
                 _commandUnits[small++] = i;
             }
-            float gap = 0f;
-            if (small > 0 && small < count) gap = (DiamondDepth(0, small) + DiamondDepth(small, count - small)) * 0.5f;
+            float slowest = float.MaxValue, room = 0f;
+            for (int k = 0; k < small; k++) slowest = MathF.Min(slowest, _unitStats[_uType[_commandUnits[k]]].Speed);
+            for (int k = small; k < count; k++)
+            {
+                int kind = _uType[_commandUnits[k]];
+                room = MathF.Max(room, (_unitRadius[kind] + _unitBeyond[kind]) * 2.2f);
+            }
+
+            // The others escort at most one of them, which goes behind their diamond and sets the pace.
+            int large = count - small, escorted = small > 0 && large > 0 ? small + large / 2 : -1;
+            float gap = escorted < 0 ? 0f : (DiamondDepth(0, small) + room) * 0.5f;
+            if (large > 0) PlaceAlone(type, small, large, small > 0 ? large / 2 : (large - 1) * 0.5f, destination - forward * (gap * 0.5f), forward, room, queued);
+            if (escorted >= 0) slowest = MathF.Min(slowest, _unitStats[_uType[_commandUnits[escorted]]].Speed);
             if (small > 0) PlaceDiamond(type, 0, small, center, destination + forward * (gap * 0.5f), forward, slowest, queued);
-            if (small < count) PlaceDiamond(type, small, count - small, center, destination - forward * (gap * 0.5f), forward, slowest, queued);
+        }
+
+        // Side by side with room to turn, each at its own speed; number middle goes to the destination. Afterwards they are sorted from left to right.
+        private void PlaceAlone(OrderType type, int from, int count, float middle, Vec2 destination, Vec2 forward, float room, bool queued)
+        {
+            Vec2 right = new Vec2(forward.Z, -forward.X);
+            for (int k = from; k < from + count; k++) _commandKeys[k] = Vec2.Dot(LastWaypoint(_commandUnits[k], queued), right);
+            Array.Sort(_commandKeys, _commandUnits, from, count);
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[from + k];
+                Vec2 slot = FreePoint(destination + right * ((k - middle) * room), _unitRadius[_uType[i]]);
+                Give(i, new Order { Type = type, Position = slot, SpeedCap = _unitStats[_uType[i]].Speed, Origin = LastWaypoint(i, queued) }, queued);
+            }
         }
 
         // Room between two ships in a formation of these.
         private float SpacingOf(int from, int count)
         {
             float largest = 0f;
-            for (int k = from; k < from + count; k++)
-            {
-                // Rows are 0.7 of this apart, and one hull must fit behind another
-                int type = _uType[_commandUnits[k]];
-                largest = MathF.Max(largest, MathF.Max(_unitRadius[type] * FormationSpacing, (_unitRadius[type] + _unitBeyond[type]) * 1.42f));
-            }
-            return largest * 2f;
+            for (int k = from; k < from + count; k++) largest = MathF.Max(largest, _unitStats[_uType[_commandUnits[k]]].Radius);
+            return largest * 2f * FormationSpacing;
         }
 
         // From the first row to the last, with half a gap at both ends.

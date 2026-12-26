@@ -79,12 +79,16 @@ namespace Rts.Sim.Tests
             Assert.Greater(Vec2.Distance(world.Unit(ahead).Position, world.Unit(behind).Position), 44f);
             Assert.AreEqual(27f, Vec2.Distance(world.Unit(left).Position, world.Unit(right).Position), 0.5f);
 
-            // A fleet of them has room for every hull where it arrives
+            // Several of them fly alone: side by side, none waits for another
             var fleet = new EntityId[5];
             for (int k = 0; k < fleet.Length; k++) fleet[k] = world.Spawn((UnitType)((int)UnitType.Dreadnought + k % 4), 1, -300f + k * 60f, -300f);
             world.Accept(1, Command.Move(fleet, fleet.Length, new Vec2(-200f, 200f)));
-            world.Run(80f);
+            world.Run(30f);
+            Assert.Greater(world.Unit(fleet[2]).Position.Z, world.Unit(fleet[1]).Position.Z + 60f, "a carrier waited for a slower ship");
+            world.Run(50f);
             for (int a = 0; a < fleet.Length; a++)
+            {
+                Assert.AreEqual(200f, world.Unit(fleet[a]).Position.Z, 30f);
                 for (int b = a + 1; b < fleet.Length; b++)
                 {
                     UnitInfo one = world.Unit(fleet[a]), other = world.Unit(fleet[b]);
@@ -92,6 +96,25 @@ namespace Rts.Sim.Tests
                     float along = Math.Max(Math.Abs(Vec2.Dot(between, one.Facing)), Math.Abs(Vec2.Dot(between, other.Facing))) / between.Length;
                     Assert.Greater(between.Length, 24f + 20f * along * along);
                 }
+            }
+        }
+
+        [Test]
+        public void EscortsTakeOneCapitalShip()
+        {
+            World world = TestWorld.Create(1);
+            var ships = new EntityId[11];
+            for (int k = 0; k < 9; k++) ships[k] = world.Spawn(UnitType.Frigate, 1, -40f + k * 10f, -200f);
+            ships[9] = world.Spawn(UnitType.Carrier, 1, -60f, -260f);
+            ships[10] = world.Spawn(UnitType.Carrier, 1, 60f, -260f);
+            world.Accept(1, Command.Move(ships, ships.Length, new Vec2(0f, 200f)));
+            world.Run(60f);
+            Vec2 escorts = Vec2.Zero;
+            for (int k = 0; k < 9; k++) escorts += world.Unit(ships[k]).Position * (1f / 9f);
+            float one = Math.Abs(world.Unit(ships[9]).Position.X - escorts.X), other = Math.Abs(world.Unit(ships[10]).Position.X - escorts.X);
+            Assert.Less(Math.Min(one, other), 12f);
+            Assert.Greater(Math.Max(one, other), 40f);
+            Assert.Less(world.Unit(ships[9]).Position.Z, escorts.Z);
         }
 
         [Test]

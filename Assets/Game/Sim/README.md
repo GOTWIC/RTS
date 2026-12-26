@@ -174,6 +174,7 @@ All numbers are in `GameData`.
   comes back with `ShieldRestartShare`.
 - **Fire arcs.** A weapon fires at anything within `FireArcDegrees` around the bow and only turns for targets outside.
 - **Formation.** Groups fly in a diamond, front ranks first, each ship at the pace that brings all of them in together.
+  Extra large ships fly alone, side by side and each at its own speed; a group of smaller ships escorts at most one of them.
 - **Turrets under construction** can be shot, and do not protect the base until finished.
 - **Counters.** Frigates beat fighters, fighters beat artillery, artillery beats frigates and turrets.
 - **Vision matters for shooting.** A side only targets what it (or an ally) sees. Artillery outranges its own sight,

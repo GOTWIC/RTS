@@ -1482,7 +1482,48 @@ MonoBehaviour:
   SpecialStations:
   - Designs: []
   - Designs: []
-  - Designs: []
+  - Designs:
+    - Name: Station_Void
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 1b11d1fe175d2a245a6bb6e6b5e6528e, type: 2}
+        - {fileID: 4300000, guid: 16c379735940ce74499e1db4dcaabb74, type: 2}
+        - {fileID: 4300000, guid: 7f1a4976c3aba19418ac37bcbbaf5662, type: 2}
+        - {fileID: 4300000, guid: c19d7d70eb2443c4cbea641ba70d2a38, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7f0c615600daabc469042629fcdb4626, type: 2}
+      Radius: 33.132984
+      Muzzles:
+      - {x: 0, y: 0, z: 49.5}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld:
+      - {x: -7.872039, y: 1.52, z: 16.874773}
+      - {x: -10.67796, y: 1.52, z: 15.254771}
+      - {x: -8.169999, y: 1.48, z: 14.150856}
+      Core: []
   - Designs:
     - Name: Station_Support
       Parts:
