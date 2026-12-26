@@ -17,8 +17,11 @@ namespace Rts.EditorTools
             EditorApplication.Exit(0);
         }
 
+        // RTS_BUILD names another folder, for when the usual one is in use by a running game
+        private static string Folder => System.Environment.GetEnvironmentVariable("RTS_BUILD") is string name && name.Length > 0 ? name : "Windows";
+
         [MenuItem("RTS/Build/Windows Player")]
-        public static void BuildWindows() => Build("Builds/Windows/RTS.exe", BuildOptions.None);
+        public static void BuildWindows() => Build($"Builds/{Folder}/RTS.exe", BuildOptions.None);
 
         [MenuItem("RTS/Build/Windows Player (Development)")]
         public static void BuildWindowsDevelopment() => Build("Builds/WindowsDev/RTS.exe", BuildOptions.Development);
