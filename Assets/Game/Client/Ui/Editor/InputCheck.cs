@@ -213,8 +213,9 @@ namespace Rts.Client.Ui.Editor
             Do("select a base", () => match.Selection.SelectBase(home), () => Shown("production"));
             Tap("Q trains a scout", Key.Q, () => match.Game.Bases[home].Info.QueueLength == 1, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
             Tap("shift+W fills the queue", Key.W, () => match.Game.Bases[home].Info.QueueLength >= 4, () => $"{match.Game.Bases[home].Info.QueueLength} in the queue, first {match.Game.Bases[home].Queue[0]} at {match.Game.Bases[home].Info.ProductionProgress}, population {match.Game.Economy.Population}+{match.Game.Economy.PopulationQueued}/{match.Game.Economy.PopulationCap}, metal {match.Game.Economy.Metal}, frame {Time.deltaTime}", Key.LeftShift);
+            Do("a queue of slow ships", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); for (int i = 0; i < 5; i++) { match.Send(Command.Train(home, UnitType.Conqueror)); } Settle(); }, () => match.Game.Bases[home].Info.QueueLength == 5, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
             Click("right-click cancels", () => Find("queue__slot", 4), () => match.Game.Bases[home].Info.QueueLength == 4, () => match.Game.Bases[home].Info.QueueLength + " in the queue", MouseButton.Right);
-            Do("remove a turret", () => { for (int s = 0; s < 6; s++) { match.World.RemoveTurret(home, s); } Settle(); });
+            Do("remove a turret", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); for (int s = 0; s < 6; s++) { match.World.RemoveTurret(home, s); } Settle(); });
             Click("empty slot opens the choice", () => Find("slot--empty"), () => Shown("picker"));
             Click("choose a turret", () => Find("picker__option", 1), () => match.Game.Bases[home].Turrets[0].State == TurretState.Building, () => match.Game.Bases[home].Turrets[0].State.ToString());
             Click("rally button", () => hud.Root.Root.Q("rally"), () => match.PendingOrder == OrderMode.Rally, () => match.PendingOrder.ToString());
