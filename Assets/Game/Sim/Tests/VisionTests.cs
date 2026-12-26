@@ -113,9 +113,11 @@ namespace Rts.Sim.Tests
             World world = TestWorld.Create();
             world.Spawn(UnitType.Artillery, 1, 0f, 0f);
             EntityId target = world.Spawn(UnitType.Conqueror, 2, 0f, 245f);
+            // Without the jammer it would see as far as it shoots
+            world.Spawn(UnitType.Jammer, 2, 10f, 250f);
             world.Run(6f);
             Assert.AreEqual(450f, world.Unit(target).Hp, "it shot into the fog");
-            EntityId spotter = world.Spawn(UnitType.Support, 1, -100f, 200f);
+            EntityId spotter = world.Spawn(UnitType.Support, 1, -50f, 200f);
             world.Accept(1, Command.HoldPosition(new[] { spotter }, 1));
             world.Run(8f);
             Assert.Less(world.Unit(target).Hp, 450f);

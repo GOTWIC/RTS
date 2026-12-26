@@ -140,10 +140,11 @@ namespace Rts.Sim
                     return;
                 }
                 target = EntityId.None;
-                if (IsVisible(faction, _bPos[b]))
+                int t = ResolveTurret(_uTarget[i]);
+                if (t < 0 || t / TurretSlots != b) t = NearestTurret(b, _uPos[i]);
+                // The nearest turret comes into sight before the middle of the base does
+                if (IsVisible(faction, _bPos[b]) || t >= 0 && IsVisible(faction, _tPos[t]))
                 {
-                    int t = ResolveTurret(_uTarget[i]);
-                    if (t < 0 || t / TurretSlots != b) t = NearestTurret(b, _uPos[i]);
                     if (t < 0)
                     {
                         FinishOrder(i);

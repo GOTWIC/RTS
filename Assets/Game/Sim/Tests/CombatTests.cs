@@ -335,6 +335,29 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void ArtilleryStopsAsSoonAsATurretIsInRange([Values(UnitType.Artillery, UnitType.SuperDreadnought)] UnitType type)
+        {
+            World world = TestWorld.WithNeutralMiddle();
+            world.AddTurret(2, 3, TurretType.Flak);
+            Vec2 turret = world.Turret(2, 3).Position;
+            float range = world.Data.Units[(int)type].Weapon.Range;
+            // The base was seen once, but nobody watches it for the gun any more
+            EntityId scout = world.Spawn(UnitType.Scout, 1, 0f, -360f), gun = world.Spawn(type, 1, 0f, -470f);
+            world.Run(0.5f);
+            world.Accept(1, Command.Move(new[] { scout }, 1, new Vec2(0f, -640f)));
+            world.Run(8f);
+            Assert.IsFalse(world.IsVisible(1, turret));
+            world.Accept(1, Command.Attack(new[] { gun }, 1, EntityId.ForBase(2)));
+            bool fired = false;
+            for (int k = 0; k < 60 && !fired; k++)
+            {
+                fired = world.Record(0.5f).Exists(e => e.Type == SimEventType.ShotFired && e.Source == gun);
+                Assert.Greater(Vec2.Distance(world.Unit(gun).Position, turret), range * 0.9f, "it flew closer than it has to");
+            }
+            Assert.IsTrue(fired);
+        }
+
+        [Test]
         public void AttackingABaseDestroysAllItsTurrets()
         {
             World world = TestWorld.WithNeutralMiddle();

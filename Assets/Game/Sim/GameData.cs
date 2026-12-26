@@ -332,7 +332,7 @@ namespace Rts.Sim
                     {
                         Name = "Artillery", Class = ShipClass.Frigate, Cost = new Cost(170, 60), BuildTime = 18f, MaxHp = 150f,
                         Armour = ArmourClass.Medium, Speed = 24f, Acceleration = 15f, TurnRateDegrees = 120f,
-                        Radius = 3f, Vision = 170f, AcquireRange = 260f, Population = 3, TargetPriority = 1.3f,
+                        Radius = 3f, Vision = 290f, AcquireRange = 260f, Population = 3, TargetPriority = 1.3f,
                         FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -399,7 +399,7 @@ namespace Rts.Sim
                     {
                         Name = "Super dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4500, 2000),
                         BuildTime = 240f, MaxHp = 16000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
-                        TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 260f, AcquireRange = 340f, Population = 24,
+                        TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 370f, AcquireRange = 340f, Population = 24,
                         TargetPriority = 1.1f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -444,7 +444,7 @@ namespace Rts.Sim
                     {
                         Name = "Void artillery", Class = ShipClass.Frigate, BuiltAt = BaseKind.Void, Cost = new Cost(1360, 480),
                         BuildTime = 60f, MaxHp = 320f, Armour = ArmourClass.Medium, Speed = 48f, Acceleration = 30f,
-                        TurnRateDegrees = 120f, Radius = 3f, Vision = 180f, AcquireRange = 270f, Population = 5,
+                        TurnRateDegrees = 120f, Radius = 3f, Vision = 300f, AcquireRange = 270f, Population = 5,
                         TargetPriority = 1.3f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -723,6 +723,7 @@ namespace Rts.Sim
                 Positive(unit.Radius, "unit Radius");
                 NotNegative(unit.Vision, "unit Vision");
                 NotNegative(unit.AcquireRange, "unit AcquireRange");
+                Require(unit.Weapon == null || unit.Vision >= unit.Weapon.Range, unit.Name + " has to see as far as it shoots, or it flies closer than it needs to");
                 NotNegative(unit.BuildTime, "unit BuildTime");
                 NotNegative(unit.RepairPerSecond, "unit RepairPerSecond");
                 NotNegative(unit.RepairRange, "unit RepairRange");
