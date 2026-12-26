@@ -83,6 +83,42 @@ namespace Rts.Client.Ui.Tests
         }
     }
 
+    public sealed class SmoothShareTests
+    {
+        [Test]
+        public void StepsOfTheServerBecomeOneMovement()
+        {
+            var share = new SmoothShare();
+            const float Frame = 1f / 60f, Speed = 1f / 12f;
+            float last = 0f, told = 0f;
+            for (int frame = 0; frame < 600; frame++)
+            {
+                float real = frame * Frame * Speed;
+                // Five times a second, as for bases
+                if (frame % 12 == 0) { told = real; }
+                float shown = share.Step(1, told, Frame);
+                if (frame > 60)
+                {
+                    float moved = shown - last;
+                    Assert.That(moved, Is.InRange(Frame * Speed * 0.6f, Frame * Speed * 1.5f), "it stops or jumps");
+                    Assert.AreEqual(real, shown, 0.02f);
+                }
+                last = shown;
+            }
+        }
+
+        [Test]
+        public void ItStopsWithTheServerAndStartsAfreshForSomethingElse()
+        {
+            var share = new SmoothShare();
+            for (int frame = 0; frame < 120; frame++) { share.Step(1, frame / 12 * 0.05f, 1f / 60f); }
+            for (int frame = 0; frame < 120; frame++) { share.Step(1, 0.45f, 1f / 60f); }
+            Assert.AreEqual(0.45f, share.Shown, 0.001f);
+            Assert.AreEqual(0.1f, share.Step(2, 0.1f, 1f / 60f));
+            Assert.AreEqual(0f, share.Step(2, 0f, 1f / 60f));
+        }
+    }
+
     public sealed class AlertQueueTests
     {
         private AlertQueue queue;

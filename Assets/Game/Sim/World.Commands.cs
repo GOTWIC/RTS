@@ -75,15 +75,8 @@ namespace Rts.Sim
 
             switch (command.Type)
             {
-                case CommandType.TrainUnit: return Train(faction, b, command.ItemType);
-                case CommandType.CancelTraining:
-                {
-                    if (command.Slot < 0 || command.Slot >= ProductionSlots) return RejectReason.InvalidSlot;
-                    if (command.Slot >= _bQueueCount[b]) return RejectReason.SlotEmpty;
-                    Refund(faction, _data.Units[_bQueue[b * ProductionSlots + command.Slot]].Cost);
-                    RemoveFromQueue(b, command.Slot);
-                    return RejectReason.None;
-                }
+                case CommandType.TrainUnit: return Train(faction, b, command.ItemType, command.Slot);
+                case CommandType.CancelTraining: return CancelTraining(faction, b, command.ItemType, command.Slot);
                 case CommandType.SetRally:
                     if (!command.Position.IsFinite) return RejectReason.InvalidPosition;
                     _bHasRally[b] = 1;
@@ -142,6 +135,7 @@ namespace Rts.Sim
                     if (_sUpgrade[s] < 0f) return RejectReason.NotUpgrading;
                     Refund(faction, LevelOf(b, (StructureType)command.ItemType).UpgradeCost);
                     _sUpgrade[s] = -1f;
+                    if (command.ItemType == (int)StructureType.Shield && _bShieldDownUntil[b] != 0) _bShield[b] = 0f;
                     return RejectReason.None;
                 }
                 default: // CancelUpgrade
@@ -152,17 +146,47 @@ namespace Rts.Sim
             }
         }
 
-        private RejectReason Train(int faction, int b, int type)
+        private int QueuePlace(int b, int type)
+        {
+            for (int k = 0; k < _bQueueCount[b]; k++) if (_bQueue[b * QueueTypes + k] == type) return k;
+            return -1;
+        }
+
+        // Ships are paid for while they are built, so any number of them can wait.
+        private RejectReason Train(int faction, int b, int type, int amount)
         {
             if (type < 0 || type >= _unitStats.Length || _unitStats[type].IsCraft) return RejectReason.InvalidType;
             if (!_data.CanBuild((BaseKind)_bKind[b], (UnitType)type)) return RejectReason.WrongBase;
-            if (_bQueueCount[b] >= ProductionSlots) return RejectReason.QueueFull;
-            ref readonly FactionTotals totals = ref _fTotals[faction];
-            if (totals.Population + totals.PopulationQueued + _unitStats[type].Population > totals.PopulationCap)
-                return RejectReason.PopulationCap;
-            if (!TrySpend(faction, _data.Units[type].Cost)) return RejectReason.InsufficientResources;
-            _bQueue[b * ProductionSlots + _bQueueCount[b]++] = (byte)type;
-            RecomputeTotals(faction);
+            if (amount < 1) return RejectReason.InvalidSlot;
+            int place = QueuePlace(b, type);
+            if (place < 0)
+            {
+                if (_bQueueCount[b] >= QueueTypes) return RejectReason.QueueFull;
+                place = _bQueueCount[b]++;
+                _bQueue[b * QueueTypes + place] = (byte)type;
+            }
+            int slot = b * QueueTypes + place;
+            if (_bQueueAmount[slot] >= MaxQueued) return RejectReason.QueueFull;
+            _bQueueAmount[slot] = amount >= MaxQueued ? MaxQueued : Math.Min(MaxQueued, _bQueueAmount[slot] + amount);
+            if (_bBuilding[b] == 0) StartProduction(b);
+            return RejectReason.None;
+        }
+
+        // The one on the pad goes last, and what was paid for it comes back.
+        private RejectReason CancelTraining(int faction, int b, int type, int amount)
+        {
+            if (type < 0 || type >= _unitStats.Length) return RejectReason.InvalidType;
+            if (amount < 1) return RejectReason.InvalidSlot;
+            int place = QueuePlace(b, type);
+            if (place < 0) return RejectReason.SlotEmpty;
+            int waiting = _bQueueAmount[b * QueueTypes + place];
+            if (place == 0 && _bBuilding[b] != 0 && amount >= waiting)
+            {
+                Refund(faction, _data.Units[type].Cost, _bProduction[b] / _data.Units[type].BuildTime);
+                _bBuilding[b] = 0;
+                _bProduction[b] = 0f;
+            }
+            RemoveFromQueue(b, place, Math.Min(amount, waiting));
             return RejectReason.None;
         }
 
@@ -176,6 +200,12 @@ namespace Rts.Sim
             bool needsPosition = command.Type == CommandType.Move || command.Type == CommandType.AttackMove ||
                                  command.Type == CommandType.Patrol || command.Type == CommandType.OpenWormhole;
             if (needsPosition && !command.Position.IsFinite) return RejectReason.InvalidPosition;
+            bool spread = command.PathCount > 0 && (command.Type == CommandType.Move || command.Type == CommandType.AttackMove || command.Type == CommandType.Patrol);
+            if (spread)
+            {
+                if (command.Path == null || command.PathCount < 2 || command.PathCount > MaxPathPoints || command.PathCount > command.Path.Length) return RejectReason.InvalidPosition;
+                for (int k = 0; k < command.PathCount; k++) if (!command.Path[k].IsFinite) return RejectReason.InvalidPosition;
+            }
 
             int count = 0;
             if (_commandStampValue == int.MaxValue)
@@ -197,7 +227,7 @@ namespace Rts.Sim
             // Moving to the end of a wormhole means going through it.
             bool enters = false;
             Vec2 entrance = default;
-            if (command.Type == CommandType.Move || command.Type == CommandType.AttackMove)
+            if (!spread && (command.Type == CommandType.Move || command.Type == CommandType.AttackMove))
             {
                 int w = WormholeAt(command.Position, _data.WormholeRadius, out bool isNear);
                 if (w >= 0) entrance = isNear ? _wNear[w] : _wFar[w];
@@ -251,6 +281,12 @@ namespace Rts.Sim
                 Give(i, new Order { Type = OrderType.Enter, Position = entrance, SpeedCap = _unitStats[_uType[i]].Speed }, command.Queued);
             }
             if (enters) return RejectReason.None;
+            if (spread)
+            {
+                OrderAlong(command.Type == CommandType.Move ? OrderType.Move : command.Type == CommandType.Patrol ? OrderType.Patrol : OrderType.AttackMove,
+                    count, command.Path.AsSpan(0, command.PathCount), command.Queued);
+                return RejectReason.None;
+            }
 
             switch (command.Type)
             {
@@ -404,7 +440,9 @@ namespace Rts.Sim
             float gap = escorted < 0 ? 0f : (DiamondDepth(0, small) + room) * 0.5f;
             if (large > 0) PlaceAlone(type, small, large, small > 0 ? large / 2 : (large - 1) * 0.5f, destination - forward * (gap * 0.5f), forward, room, queued);
             if (escorted >= 0) slowest = MathF.Min(slowest, _unitStats[_uType[_commandUnits[escorted]]].Speed);
-            if (small > 0) PlaceDiamond(type, 0, small, center, destination + forward * (gap * 0.5f), forward, slowest, queued);
+            if (small == 0) return;
+            destination += forward * (gap * 0.5f);
+            if (!MoveFormation(type, small, destination, slowest, SpacingOf(0, small), queued)) PlaceDiamond(type, 0, small, center, destination, forward, slowest, queued);
         }
 
         // Side by side with room to turn, each at its own speed; number middle goes to the destination. Afterwards they are sorted from left to right.
@@ -466,6 +504,7 @@ namespace Rts.Sim
             }
             depth /= count; // The middle of the ships, not of the full diamond, goes to the destination
             float travel = MathF.Max(1f, (destination - center).Length);
+            int formation = NewFormation(count).Id;
             for (int row = 0, first = from; first < from + count; row++)
             {
                 int inRow = Math.Min(DiamondRow(row, side, count), from + count - first);
@@ -475,8 +514,10 @@ namespace Rts.Sim
                 for (int column = 0; column < inRow; column++)
                 {
                     int i = _commandUnits[first + column];
-                    Vec2 slot = destination + right * ((column - (inRow - 1) * 0.5f) * across) - forward * (row * along - depth);
-                    slot = FreePoint(slot, _unitRadius[_uType[i]]);
+                    var place = new Vec2((column - (inRow - 1) * 0.5f) * across, depth - row * along);
+                    _uFormation[i] = formation;
+                    _uSlot[i] = place;
+                    Vec2 slot = FreePoint(destination + right * place.X + forward * place.Z, _unitRadius[_uType[i]]);
                     Vec2 origin = LastWaypoint(i, queued);
                     float pace = SimMath.Clamp(Vec2.Distance(slot, origin) / travel, 0.6f, 1.6f);
                     Give(i, new Order

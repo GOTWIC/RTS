@@ -21,6 +21,8 @@ namespace Rts.Client.Ui
         private CommandCard commands;
         private GroupTabs groups;
         private UnitCard unitCard;
+        private BaseNames baseNames;
+        private AfterCamera late;
         private FleetView fleet;
         private BasePanel basePanel;
         private VisualElement selection;
@@ -126,7 +128,12 @@ namespace Rts.Client.Ui
             clans = new ClanWindow(hud, () => clans.Close());
             result = new ResultScreen(hud, () => result.Close());
 
+            baseNames = new BaseNames(hud);
+            late = late != null ? late : gameObject.AddComponent<AfterCamera>();
+            late.Act = () => { if (ui != null) { baseNames.Refresh(); } };
+
             root.With(
+                baseNames,
                 top,
                 Ui.Box("side side--left").With(steps),
                 Ui.Box("side side--right").With(players, alerts),
@@ -150,6 +157,7 @@ namespace Rts.Client.Ui
             if (hud.Context.Camera != null) { hud.Context.Camera.PointerOverUi = over; }
 
             minimap.Refresh();
+            baseNames.Refresh();
             hud.Pictures.Refresh();
             commands.RefreshModes();
             ShowMode();
@@ -177,6 +185,8 @@ namespace Rts.Client.Ui
             bool one = s.BaseIndex < 0 && s.Units.Count == 1, many = s.Units.Count > 1, station = s.BaseIndex >= 0 && s.BaseIndex < hud.Bases.Length;
             selection.style.visibility = one || many || station ? Visibility.Visible : Visibility.Hidden;
             if (!station) { selection.RemoveFromClassList("selection--compact"); selection.RemoveFromClassList("selection--base"); }
+            selection.EnableInClassList("selection--ship", one);
+            selection.EnableInClassList("selection--fleet", many);
             unitCard.Show(one);
             fleet.Show(many);
             basePanel.Show(station);

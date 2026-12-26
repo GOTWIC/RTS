@@ -246,8 +246,7 @@ namespace Rts.Sim
                 }
                 if (_bKind[b] == (byte)BaseKind.Void) totals.VoidBases++;
                 totals.PopulationCap += tier.Population;
-                for (int k = 0; k < _bQueueCount[b]; k++)
-                    totals.PopulationQueued += _unitStats[_bQueue[b * ProductionSlots + k]].Population;
+                if (_bBuilding[b] != 0) totals.PopulationQueued += _unitStats[_bQueue[b * QueueTypes]].Population;
             }
             totals.PopulationCap = Math.Min(totals.PopulationCap, _data.MaxPopulation);
         }
@@ -284,12 +283,25 @@ namespace Rts.Sim
             return true;
         }
 
-        private void Refund(int faction, Cost cost)
+        private void Refund(int faction, Cost cost, float share = 1f)
         {
-            _fMetal[faction] += cost.Metal;
-            _fEnergy[faction] += cost.Energy;
-            _fStats[faction].MetalSpent -= cost.Metal;
-            _fStats[faction].EnergySpent -= cost.Energy;
+            _fMetal[faction] += cost.Metal * share;
+            _fEnergy[faction] += cost.Energy * share;
+            _fStats[faction].MetalSpent -= cost.Metal * share;
+            _fStats[faction].EnergySpent -= cost.Energy * share;
+        }
+
+        /// <summary>Pays for as much of a share of the price as there is money for. Returns the share that was paid.</summary>
+        private float Pay(int faction, Cost cost, float share)
+        {
+            double metal = cost.Metal * share, energy = cost.Energy * share, part = 1.0;
+            if (metal > _fMetal[faction]) part = _fMetal[faction] / metal;
+            if (energy > _fEnergy[faction]) part = Math.Min(part, _fEnergy[faction] / energy);
+            _fMetal[faction] = Math.Max(0.0, _fMetal[faction] - metal * part);
+            _fEnergy[faction] = Math.Max(0.0, _fEnergy[faction] - energy * part);
+            _fStats[faction].MetalSpent += (float)(metal * part);
+            _fStats[faction].EnergySpent += (float)(energy * part);
+            return (float)(share * part);
         }
 
         // ------------------------------------------------------------------ Victory

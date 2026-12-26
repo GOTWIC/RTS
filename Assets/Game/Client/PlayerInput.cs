@@ -27,6 +27,23 @@ namespace Rts.Client
         private int lastGroup = -1;
         private uint lastClicked;
 
+        // An order that is given when the button comes up: at a point, or along the path drawn meanwhile
+        private const float PathPixels = 14f;
+        private ButtonControl orderButton;
+        private OrderMode orderMode;
+        private Vector2 orderStart;
+        private uint orderUnit;
+        private int orderBase, points;
+        private float pathStep;
+        private bool drawing;
+        private readonly Vec2[] path = new Vec2[World.MaxPathPoints];
+
+        /// <summary>The path being drawn. Empty unless there is one.</summary>
+        public ReadOnlySpan<Vec2> Path => drawing ? path.AsSpan(0, points) : default;
+        /// <summary>How many ships will spread along it.</summary>
+        public int PathShips { get; private set; }
+        public Color PathColor => orderMode == OrderMode.AttackMove ? AttackColor : orderMode == OrderMode.Patrol ? PatrolColor : MoveColor;
+
         /// <summary>The rectangle being dragged, in screen pixels.</summary>
         public Rect? DragBox { get; private set; }
         /// <summary>Under the pointer: a unit id, or 0.</summary>
@@ -61,7 +78,10 @@ namespace Rts.Client
 
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
             {
-                if (match.PendingOrder != OrderMode.Default)
+                OrderMode mode = match.PendingOrder;
+                if (orderButton != null) { orderButton = null; drawing = false; }
+                else if (mode == OrderMode.Move || mode == OrderMode.AttackMove || mode == OrderMode.Patrol) { BeginOrder(mouse.leftButton, mode, pointer); }
+                else if (mode != OrderMode.Default)
                 {
                     TargetedOrder(pointer, shift);
                     if (!shift) { match.PendingOrder = OrderMode.Default; }
@@ -83,8 +103,69 @@ namespace Rts.Client
             if (mouse.rightButton.wasPressedThisFrame && !pointerOverUi)
             {
                 if (match.PendingOrder != OrderMode.Default) { match.PendingOrder = OrderMode.Default; }
-                else { SmartOrder(pointer, shift); }
+                else if (Selection.BaseIndex >= 0) { SmartOrder(pointer, shift); }
+                else { BeginOrder(mouse.rightButton, OrderMode.Default, pointer); }
             }
+            if (orderButton != null) { ContinueOrder(pointer, shift); }
+        }
+
+        private void BeginOrder(ButtonControl button, OrderMode mode, Vector2 pointer)
+        {
+            points = 0;
+            drawing = false;
+            if (OwnSelected() == 0 || !match.Camera.TryGetGroundPoint(pointer, out Vector3 ground)) { return; }
+            orderButton = button;
+            orderMode = mode;
+            orderStart = pointer;
+            orderUnit = HoveredUnit;
+            orderBase = HoveredBase;
+            path[points++] = new Vec2(ground.x, ground.z);
+            pathStep = 2f;
+        }
+
+        private void ContinueOrder(Vector2 pointer, bool shift)
+        {
+            // Esc took the order back
+            if (match.PendingOrder != orderMode) { orderButton = null; drawing = false; return; }
+            drawing |= (pointer - orderStart).magnitude > PathPixels;
+            if (drawing && match.Camera.TryGetGroundPoint(pointer, out Vector3 ground)) { Draw(new Vec2(ground.x, ground.z)); }
+            PathShips = OwnSelected();
+            if (orderButton.isPressed) { return; }
+
+            orderButton = null;
+            if (!drawing || points < 2)
+            {
+                // What was under the pointer when the button went down: ships fly on meanwhile
+                HoveredUnit = orderUnit;
+                HoveredBase = orderBase;
+                if (orderMode == OrderMode.Default) { SmartOrder(orderStart, shift); } else { TargetedOrder(orderStart, shift); }
+            }
+            else if (PathShips > 0)
+            {
+                CommandType type = orderMode == OrderMode.AttackMove ? CommandType.AttackMove : orderMode == OrderMode.Patrol ? CommandType.Patrol : CommandType.Move;
+                match.Send(Command.Along(type, ids, PathShips, path, points, shift));
+                Vec2 end = path[points - 1];
+                Confirm(new Vector3(end.X, 0f, end.Z), PathColor, orderMode == OrderMode.AttackMove ? "OrderAttack" : "OrderMove");
+            }
+            drawing = false;
+            if (!shift) { match.PendingOrder = OrderMode.Default; }
+        }
+
+        // The last point always follows the pointer; the others stay where they were set.
+        private void Draw(Vec2 at)
+        {
+            if (points < 2) { path[points++] = at; return; }
+            path[points - 1] = at;
+            if (Vec2.Distance(at, path[points - 2]) < pathStep) { return; }
+            if (points == path.Length)
+            {
+                // Too long for this many points: keep every other one
+                int kept = 0;
+                for (int i = 0; i < points; i += 2) { path[kept++] = path[i]; }
+                points = kept;
+                pathStep *= 2f;
+            }
+            path[points++] = at;
         }
 
         // Keys -----------------------------------------------------------------------------------
@@ -341,7 +422,7 @@ namespace Rts.Client
                     break;
                 case OrderMode.Wormhole:
                     match.Send(Command.OpenWormhole(ids, count, place));
-                    Confirm(ground, WormholeColor, "OrderMove", 40f);
+                    Confirm(ground, WormholeColor, "OrderMove", 20f);
                     break;
                 case OrderMode.Capture:
                     int target = HoveredBase >= 0 ? HoveredBase : BaseAt(ground);
@@ -351,11 +432,11 @@ namespace Rts.Client
             }
         }
 
-        private void Confirm(Vector3 place, Color color, string sound, float size = 9f)
+        private void Confirm(Vector3 place, Color color, string sound, float size = 4.5f)
         {
             // Readable at every zoom
             float pixels = 2f * Vector3.Distance(camera.transform.position, place) * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
-            match.Markers.AddPing(place, color, Mathf.Max(size, pixels * 34f));
+            match.Markers.AddPing(place, color, Mathf.Max(size, pixels * 17f));
             match.PlayUi(sound);
         }
     }

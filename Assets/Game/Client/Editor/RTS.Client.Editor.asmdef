@@ -3,6 +3,7 @@
     "rootNamespace": "Rts.Client.Editor",
     "references": [
         "RTS.Client",
+        "Unity.InputSystem",
         "RTS.Sim",
         "RTS.Session",
         "RTS.Net",

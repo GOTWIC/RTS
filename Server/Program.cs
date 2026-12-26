@@ -15,7 +15,7 @@ internal static class Program
   --name Name          what players see when they search the local network, off to stay hidden
   --save world.save    file to keep the world in (loaded if it exists)
   --seed 1             map seed for a new world
-  --bases 150          bases on the map
+  --bases 224          bases on the map; more players get more of them unless this is set
   --ai 12              computer players
   --humans 0           start bases reserved for people; later ones get a neutral base
   --slots 64           most players at the same time
@@ -47,7 +47,9 @@ internal static class Program
         string Text(string name, string fallback) => options.TryGetValue(name, out string v) ? v : fallback;
         int Number(string name, int fallback) => int.Parse(Text(name, fallback.ToString()), CultureInfo.InvariantCulture);
 
-        int bases = Number("bases", 150), ai = Number("ai", 12), humans = Number("humans", 0), slots = Number("slots", 64), bots = Number("bots", 0);
+        int ai = Number("ai", 12), humans = Number("humans", 0), slots = Number("slots", 64), bots = Number("bots", 0);
+        // A running map cannot grow, so there is room from the start for a quarter of those who may join
+        int bases = Number("bases", MapGenerator.BasesFor(150, humans + ai + slots / 4));
         string mode = Text("mode", "endless");
         ushort port = (ushort)Number("port", 7777);
         var host = new HostOptions

@@ -113,7 +113,10 @@ namespace Rts.Sim
         /// <summary>One bit per structure that is being upgraded.</summary>
         public byte StructuresUpgrading;
         public StructureProgress StructureProgress;
+        /// <summary>Ships that wait or are being built.</summary>
         public int QueueLength;
+        /// <summary>How many different ones.</summary>
+        public int QueueTypes;
 
         public const int LevelBits = 3;
 
@@ -162,6 +165,19 @@ namespace Rts.Sim
         public Vec2 Far;
     }
 
+    /// <summary>Ships of one type that a base is going to build.</summary>
+    public readonly struct QueueEntry
+    {
+        public readonly UnitType Type;
+        public readonly int Count;
+
+        public QueueEntry(UnitType type, int count)
+        {
+            Type = type;
+            Count = count;
+        }
+    }
+
     public struct FactionStats
     {
         public int UnitsBuilt;
@@ -177,8 +193,8 @@ namespace Rts.Sim
         public float DamageRepaired;
         public float MetalEarned;
         public float EnergyEarned;
-        public int MetalSpent;
-        public int EnergySpent;
+        public float MetalSpent;
+        public float EnergySpent;
     }
 
     /// <summary>Full state of a faction. Not filtered: send it only to that faction.</summary>

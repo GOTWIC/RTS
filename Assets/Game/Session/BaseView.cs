@@ -7,13 +7,19 @@ namespace Rts.Session
     /// <summary>All a player knows about one base, including its turrets and (for the owner) its queue.</summary>
     public sealed class BaseView
     {
-        public const int QueueSlots = 5;
-
         public BaseInfo Info;
         public readonly TurretInfo[] Turrets = new TurretInfo[World.TurretSlots];
-        public readonly UnitType[] Queue = new UnitType[QueueSlots];
+        /// <summary>What it builds next, <see cref="BaseInfo.QueueTypes"/> entries.</summary>
+        public readonly QueueEntry[] Queue = new QueueEntry[World.QueueTypes];
 
         public bool IsOwnedBy(int faction) => Info.IsExplored && faction != 0 && Info.Owner == faction;
+
+        /// <summary>Ships of a type that wait or are being built here.</summary>
+        public int Queued(UnitType type)
+        {
+            for (int i = 0; i < Info.QueueTypes; i++) { if (Queue[i].Type == type) { return Queue[i].Count; } }
+            return 0;
+        }
 
         public void Write(BitWriter w, in Quantizer q)
         {
@@ -69,9 +75,12 @@ namespace Rts.Session
             {
                 if (Info.IsUpgradingStructure((StructureType)i)) { w.Write(Quantizer.Fraction(Info.StructureProgress[(StructureType)i]), 8); }
             }
-            int queued = Math.Min(Info.QueueLength, QueueSlots);
-            w.Write((uint)queued, 3);
-            for (int i = 0; i < queued; i++) { w.Write((uint)Queue[i], 6); }
+            w.WriteVar((uint)Info.QueueTypes);
+            for (int i = 0; i < Info.QueueTypes; i++)
+            {
+                w.Write((uint)Queue[i].Type, 6);
+                w.WriteVar((uint)Queue[i].Count);
+            }
         }
 
         private static void WriteTime(BitWriter w, int tick)
@@ -150,9 +159,14 @@ namespace Rts.Session
                     {
                         if (info.IsUpgradingStructure((StructureType)i)) { info.StructureProgress[(StructureType)i] = Quantizer.Fraction((byte)r.Read(8)); }
                     }
-                    info.QueueLength = (int)r.Read(3);
-                    if (info.QueueLength > QueueSlots) { return false; }
-                    for (int i = 0; i < info.QueueLength; i++) { view.Queue[i] = (UnitType)r.Read(6); }
+                    uint types = r.ReadVar();
+                    if (types > World.QueueTypes) { return false; }
+                    info.QueueTypes = (int)types;
+                    for (int i = 0; i < info.QueueTypes; i++)
+                    {
+                        view.Queue[i] = new QueueEntry((UnitType)r.Read(6), (int)Math.Min(r.ReadVar(), World.MaxQueued));
+                        info.QueueLength += view.Queue[i].Count;
+                    }
                 }
             }
             view.Info = info;

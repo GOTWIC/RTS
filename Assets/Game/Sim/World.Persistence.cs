@@ -7,7 +7,7 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
-        private const int SaveVersion = 3;
+        private const int SaveVersion = 4;
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -186,8 +186,10 @@ namespace Rts.Sim
             s.Sync(_bCapturer, count);
             s.Sync(_bCapture, count);
             s.Sync(_bContested, count);
-            s.Sync(_bQueue, count * ProductionSlots);
+            s.Sync(_bQueue, count * QueueTypes);
+            s.Sync(_bQueueAmount, count * QueueTypes);
             s.Sync(_bQueueCount, count);
+            s.Sync(_bBuilding, count);
             s.Sync(_bProduction, count);
             s.Sync(_bHome, count);
             s.Sync(_bProtectedUntil, count);
@@ -212,11 +214,14 @@ namespace Rts.Sim
                 s.Check(_bKind[b] < BaseKindCount);
                 s.Check(_bOwner[b] <= _factionCapacity && _bCapturer[b] <= _factionCapacity);
                 s.Check(_bOwner[b] == Neutral || IsAliveFaction(_bOwner[b]));
-                s.Check(_bTier[b] >= 0 && _bTier[b] < _data.BaseTiers.Length && _bQueueCount[b] >= 0 && _bQueueCount[b] <= ProductionSlots);
+                s.Check(_bTier[b] >= 0 && _bTier[b] < _data.BaseTiers.Length && _bQueueCount[b] >= 0 && _bQueueCount[b] <= QueueTypes);
+                s.Check(_bBuilding[b] == 0 || _bBuilding[b] == 1 && _bQueueCount[b] > 0);
+                for (int k = 0; k < _bQueueCount[b]; k++)
+                    s.Check(_bQueueAmount[b * QueueTypes + k] >= 1 && _bQueueAmount[b * QueueTypes + k] <= MaxQueued);
                 s.Check(SimMath.IsFinite(_bUpgrade[b]) && (_bUpgrade[b] < 0f || _bTier[b] < _data.BaseTiers.Length - 1));
-                s.Check(SimMath.IsFinite(_bProduction[b]) && _bCapture[b] >= 0f && _bCapture[b] <= 1f);
+                s.Check(SimMath.IsFinite(_bProduction[b]) && _bProduction[b] >= 0f && _bCapture[b] >= 0f && _bCapture[b] <= 1f);
             }
-            for (int k = 0; k < count * ProductionSlots; k++) s.Check(_bQueue[k] < _data.Units.Length);
+            for (int k = 0; k < count * QueueTypes; k++) s.Check(_bQueue[k] < _data.Units.Length);
 
             int turrets = count * TurretSlots;
             s.Sync(_tState, turrets);
@@ -263,6 +268,7 @@ namespace Rts.Sim
             s.Sync(_uNextFire, high);
             s.Sync(_uTarget, high);
             s.Sync(_uOrder, high);
+            SyncFormations(s, high);
             s.Sync(_uQueueCount, high);
             s.Sync(_uGuard, high);
             s.Sync(_uEngage, high);

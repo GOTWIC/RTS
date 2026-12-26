@@ -7,6 +7,8 @@ using Rts.Sim;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using EntityId = Rts.Sim.EntityId;
 
 namespace Rts.Client.Editor
@@ -72,9 +74,31 @@ namespace Rts.Client.Editor
         private static MatchView Match => app.Match;
         private static double Elapsed => EditorApplication.timeSinceStartup - stepStart;
 
+        private static Mouse mouse;
+        private static int path;
+        private static EntityId[] squad;
+        private static double wait;
+
+        private static void Pointer(Vec2 place, bool right)
+        {
+            Vector2 at = Match.Camera.GetComponent<Camera>().WorldToScreenPoint(new Vector3(place.X, 0f, place.Z));
+            var state = new MouseState { position = at };
+            InputSystem.QueueStateEvent(mouse, right ? state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Right) : state);
+        }
+
+        private static bool Rest() => squad.All(s => Match.Units.TryGet(s.Value, out UnitView u) && UnitBits.OrderOf(u.Flags) == OrderType.Idle);
+
+        // Largest gap from each ship to its nearest neighbour, against the smallest
+        private static (float Least, float Most) Gaps()
+        {
+            Vector3[] at = squad.Select(s => { Match.Units.TryGet(s.Value, out UnitView u); return u.Position; }).ToArray();
+            float[] near = at.Select(a => at.Where(b => b != a).Min(b => Vector3.Distance(a, b))).ToArray();
+            return (near.Min(), near.Max());
+        }
+
         private static void Plan()
         {
-            EntityId[] squad = null;
+            squad = null;
             Vector3 start = default;
 
             Do("menu", 12, () => Elapsed > 4 && Shot("play_menu"));
@@ -185,6 +209,82 @@ namespace Rts.Client.Editor
                 if (shots == 20 && home.Info.IsBuilding && home.Info.ProductionProgress > 0.3f) { shots = 21; Shot("play_pad_1"); }
                 if (shots == 21 && home.Info.IsBuilding && home.Info.ProductionProgress > 0.75f) { shots = 22; Shot("play_pad_2"); }
                 return shots == 22 && Elapsed > 14.5 && Shot("play_structures");
+            });
+            // A real mouse: a right drag draws a path, a right click makes a diamond that then turns as one
+            Do("a drawn path spreads the ships", 40, () =>
+            {
+                Vector3 home = HomeBase();
+                Vec2 middle = new Vec2(home.x * 0.8f, home.z * 0.8f) + new Vec2(home.x > 0 ? -60f : 60f, 0f);
+                Look(new Vector3(middle.X, 0, middle.Z), 210);
+                if (path == 0)
+                {
+                    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    mouse = InputSystem.AddDevice<Mouse>("Test Mouse");
+                    mouse.MakeCurrent();
+                    int me = Match.Game.Faction;
+                    app.Host.Post(game => { squad = new EntityId[15]; for (int i = 0; i < 15; i++) { squad[i] = game.World.SpawnUnit(i % 5 == 4 ? UnitType.Frigate : UnitType.Fighter, me, middle + new Vec2(-70f + i % 5 * 8f, -30f + i / 5 * 8f)); } });
+                    path = 1;
+                    wait = Elapsed + 1.5;
+                }
+                if (Elapsed < wait) { return false; }
+                if (path == 1) { Match.Selection.Set(squad.Select(s => s.Value)); }
+                if (path <= 24)
+                {
+                    float t = (path - 1) / 23f;
+                    Pointer(middle + new Vec2(-75f + 150f * t, 45f * Mathf.Sin(t * Mathf.PI)), true);
+                    if (path == 24) { Shot("play_path_1"); }
+                    path++;
+                    wait = Elapsed + 0.03;
+                    return false;
+                }
+                if (path == 25) { Pointer(middle + new Vec2(75f, 0f), false); path = 26; wait = Elapsed + 1; return false; }
+                if (!Rest()) { return false; }
+                (float least, float most) = Gaps();
+                Debug.Log($"CI: gaps along the path {least:0.0} to {most:0.0}");
+                return least > 9f && most < 16f && Shot("play_path_2");
+            });
+            Do("a diamond turns as one", 40, () =>
+            {
+                Vector3 home = HomeBase();
+                Vec2 middle = new Vec2(home.x * 0.8f, home.z * 0.8f) + new Vec2(home.x > 0 ? -60f : 60f, 0f);
+                Look(new Vector3(middle.X, 0, middle.Z), 210);
+                if (Elapsed < wait) { return false; }
+                switch (path)
+                {
+                    case 26: Pointer(middle + new Vec2(-40f, 10f), true); path++; wait = Elapsed + 0.2; return false;
+                    case 27: Pointer(middle + new Vec2(-40f, 10f), false); path++; wait = Elapsed + 1.5; return false;
+                    case 28: if (!Rest()) { return false; } Shot("play_diamond_1"); path++; wait = Elapsed + 0.2; return false;
+                    case 29: Pointer(middle + new Vec2(60f, 30f), true); path++; wait = Elapsed + 0.1; return false;
+                    case 30: Pointer(middle + new Vec2(60f, 30f), false); path++; wait = Elapsed + 0.9; return false;
+                    case 31: Shot("play_diamond_2"); path++; wait = Elapsed + 0.8; return false;
+                    case 32: Shot("play_diamond_3"); path++; wait = Elapsed + 0.5; return false;
+                    default:
+                        if (!Rest()) { return false; }
+                        InputSystem.RemoveDevice(mouse);
+                        return Shot("play_diamond_4");
+                }
+            });
+            // Lasers have to stay on ships that fly past: pictures a few frames apart
+            Do("lasers follow moving ships", 20, () =>
+            {
+                Vector3 home = HomeBase();
+                BaseView target = Match.Game.Bases.Where(b => !b.IsOwnedBy(Match.Game.Faction)).OrderBy(b => (b.Info.Position - new Vec2(home.x, home.z)).Length).First();
+                Vec2 at = target.Info.Position;
+                if (shots < 25)
+                {
+                    shots = 25;
+                    int me = Match.Game.Faction;
+                    app.Host.Post(game =>
+                    {
+                        var ships = new EntityId[6];
+                        for (int i = 0; i < ships.Length; i++) { ships[i] = game.World.SpawnUnit(UnitType.Conqueror, me, at + new Vec2(-90f - i * 14f, 85f + i % 2 * 12f)); }
+                        game.World.Submit(me, Command.Move(ships, ships.Length, at + new Vec2(160f, 90f)));
+                    });
+                }
+                Look(new Vector3(at.X, 0, at.Z + 60), 110);
+                if (shots < 29 && Elapsed > 2.5f + (shots - 25) * 0.12f) { shots++; Shot("play_laser_" + (shots - 25)); }
+                return shots == 29;
             });
             Do("siege of a neutral base", 30, () =>
             {

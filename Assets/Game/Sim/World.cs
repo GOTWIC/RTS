@@ -19,7 +19,11 @@ namespace Rts.Sim
         public const int Neutral = 0;
         public const int ServerView = -1;
         public const int TurretSlots = 6;
-        public const int ProductionSlots = 5;
+        /// <summary>Different ship types that one base can have waiting.</summary>
+        public const int QueueTypes = 16;
+        /// <summary>Ships of one type that one base can have waiting.</summary>
+        public const int MaxQueued = 999;
+        public const int MaxPathPoints = 64;
         public const int StructureCount = 6;
         public const int BaseKindCount = 4;
         /// <summary>Limited by the bits in <see cref="BaseInfo.Levels"/>.</summary>
@@ -72,9 +76,11 @@ namespace Rts.Sim
         private ushort[] _bCapturer;
         private float[] _bCapture; // 0 to 1
         private byte[] _bContested;
-        private byte[] _bQueue; // ProductionSlots per base
-        private int[] _bQueueCount;
-        private float[] _bProduction; // Seconds done on the first entry
+        private byte[] _bQueue; // Types in the order they are built, QueueTypes per base
+        private int[] _bQueueAmount; // How many of each
+        private int[] _bQueueCount; // Types in use
+        private byte[] _bBuilding; // A ship of the first type is on the pad and has its population reserved
+        private float[] _bProduction; // Seconds done on it; that share of its price is paid
         private int[] _bActiveTurrets;
         private byte[] _bHome; // The base its owner started on
         private int[] _bProtectedUntil; // Tick
@@ -235,6 +241,7 @@ namespace Rts.Sim
             int perCommand = Math.Min(config.MaxUnitsPerCommand, units);
             _commandUnits = new int[perCommand];
             _commandKeys = new float[perCommand];
+            AllocateFormations(units, perCommand);
 
             BuildTables();
             _grid = new SpatialGrid(_half, UnitGridCell, units);
@@ -346,6 +353,7 @@ namespace Rts.Sim
             _uNextFire[i] = _tick;
             _uTarget[i] = EntityId.None;
             _uOrder[i] = default;
+            _uFormation[i] = 0;
             _uQueueCount[i] = 0;
             _uGuard[i] = _uPos[i];
             _uEngage[i] = EngageFree;

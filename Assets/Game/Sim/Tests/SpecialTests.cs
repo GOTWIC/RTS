@@ -39,7 +39,7 @@ namespace Rts.Sim.Tests
                     RejectReason expected = def.IsCraft ? RejectReason.InvalidType
                         : def.BuiltAt == BaseKind.Standard || (int)def.BuiltAt == b ? RejectReason.None : RejectReason.WrongBase;
                     world.Reject(1, Command.Train(b, (UnitType)t), expected);
-                    if (expected == RejectReason.None) world.Accept(1, Command.CancelTraining(b, 0));
+                    if (expected == RejectReason.None) world.Accept(1, Command.CancelTraining(b, (UnitType)t));
                 }
             }
         }

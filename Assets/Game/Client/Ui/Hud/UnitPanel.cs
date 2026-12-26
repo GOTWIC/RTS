@@ -124,12 +124,11 @@ namespace Rts.Client.Ui
 
             this.With(portrait,
                 Ui.Box("unitcard__main").With(
-                    Ui.Box("unitcard__head").With(mark, title, role),
+                    Ui.Box("unitcard__head").With(mark, title, role, Ui.Box("grow"), order),
                     Ui.Box("unitcard__hull").With(bar, health),
                     extraRow,
-                    order),
-                Ui.Box("divider"),
-                Ui.Box("unitcard__facts").With(damage, range, speed, armour, vision, population));
+                    Ui.Box("grow"),
+                    Ui.Box("unitcard__facts").With(damage, range, speed, armour, vision, population)));
         }
 
         private UnitDef Unit => hud.Data.Units[shownType];
@@ -325,7 +324,7 @@ namespace Rts.Client.Ui
         private readonly Tile[] tiles;
         private readonly Label total, population;
         private readonly List<uint> picked = new List<uint>();
-        private int shownTotal = -1, shownPopulation = -1;
+        private int shownTotal = -1, shownPopulation = -1, version = -1;
 
         public FleetView(HudState hud)
         {
@@ -353,7 +352,8 @@ namespace Rts.Client.Ui
             {
                 if (hud.Context.Units.TryGet(id, out UnitView unit) && unit.Type == type != remove) { picked.Add(id); }
             }
-            hud.Selection.Set(picked);
+            // The last of them may be gone
+            if (picked.Count > 0) { hud.Selection.Set(picked); }
         }
 
         public void Refresh()
@@ -370,12 +370,22 @@ namespace Rts.Client.Ui
                 used += def.Population;
             }
 
+            // A type that was lost keeps its place: the others must not slide away under the pointer
+            bool fresh = version != hud.Selection.Version;
+            version = hud.Selection.Version;
             TextBuffer text = hud.Text;
             for (int i = 0; i < tiles.Length; i++)
             {
                 Tile tile = tiles[i];
                 int n = tile.Hulls.Count;
-                if (n != tile.Shown) { tile.Shown = n; tile.Show(n > 0); text.Clear().Add(n).To(tile.Count); }
+                if (n > 0 || fresh) { tile.Show(n > 0); }
+                if (n != tile.Shown)
+                {
+                    tile.Shown = n;
+                    tile.EnableInClassList("tile--lost", n == 0);
+                    text.Clear().Add(n).To(tile.Count);
+                    if (n == 0) { tile.Chart.Set(tile.Hulls); }
+                }
                 if (n == 0) { continue; }
                 tile.Picture.Set(hud.Pictures.Unit((UnitType)i, hud.Faction), Icons.Of((UnitType)i));
                 tile.Hulls.Sort(Descending);

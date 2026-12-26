@@ -83,7 +83,6 @@ namespace Rts.Sim.Tests
             world.Accept(1, Command.SetRally(0, rally));
             world.Accept(1, Command.Train(0, UnitType.Fighter));
             float buildTime = world.Data.Units[(int)UnitType.Fighter].BuildTime;
-            Assert.AreEqual(world.Data.StartResources.Metal - 60, world.Faction(1).Metal, 0.01f);
             world.Run(buildTime / 2f);
             Assert.AreEqual(0.5f, world.Base(0).ProductionProgress, 0.02f);
             Assert.AreEqual(0, world.Faction(1).UnitCount);
@@ -97,27 +96,72 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
-        public void QueueHasFiveSlotsAndCancelRefunds()
+        public void AnyNumberOfShipsCanWaitAndOnlyTheOneOnThePadCosts()
         {
             World world = TestWorld.Create();
             world.SetResources(1, 1000f, 500f);
-            for (int k = 0; k < World.ProductionSlots; k++) world.Accept(1, Command.Train(0, k == 1 ? UnitType.Frigate : UnitType.Scout));
+            world.Accept(1, Command.Train(0, UnitType.Fighter, 20));
+            world.Accept(1, Command.Train(0, UnitType.Frigate, 3));
+            world.Accept(1, Command.Train(0, UnitType.Fighter, 5));
+            Assert.AreEqual(28, world.Base(0).QueueLength);
+            Assert.AreEqual(1000f, world.Faction(1).Metal, 0.01f, "nothing is built yet");
+            Assert.AreEqual(world.Data.Units[(int)UnitType.Fighter].Population, world.Faction(1).PopulationQueued, "only the ship on the pad needs room");
+            var queue = new QueueEntry[World.QueueTypes];
+            Assert.AreEqual(2, world.GetProductionQueue(1, 0, queue));
+            Assert.AreEqual(UnitType.Fighter, queue[0].Type);
+            Assert.AreEqual(25, queue[0].Count);
+            Assert.AreEqual(3, queue[1].Count);
+
+            world.Accept(1, Command.CancelTraining(0, UnitType.Frigate));
+            Assert.AreEqual(27, world.Base(0).QueueLength);
+            world.Accept(1, Command.CancelTraining(0, UnitType.Frigate, 100));
+            world.Reject(1, Command.CancelTraining(0, UnitType.Frigate), RejectReason.SlotEmpty);
+            Assert.AreEqual(25, world.Base(0).QueueLength);
+            world.Accept(1, Command.Train(0, UnitType.Scout, int.MaxValue));
+            Assert.AreEqual(25 + World.MaxQueued, world.Base(0).QueueLength);
             world.Reject(1, Command.Train(0, UnitType.Scout), RejectReason.QueueFull);
-            Assert.AreEqual(1000f - 4 * 40 - 140, world.Faction(1).Metal, 0.01f);
-            Assert.AreEqual(6, world.Faction(1).PopulationQueued);
+            world.Reject(1, Command.Train(0, UnitType.Scout, 0), RejectReason.InvalidSlot);
+            world.Reject(1, Command.CancelTraining(0, UnitType.Scout, -1), RejectReason.InvalidSlot);
+        }
 
-            world.Accept(1, Command.CancelTraining(0, 1));
-            Assert.AreEqual(1000f - 4 * 40, world.Faction(1).Metal, 0.01f);
-            Assert.AreEqual(500f, world.Faction(1).Energy, 0.01f);
-            Assert.AreEqual(4, world.Faction(1).PopulationQueued);
-            var queue = new UnitType[World.ProductionSlots];
-            Assert.AreEqual(4, world.GetProductionQueue(1, 0, queue));
-            for (int k = 0; k < 4; k++) Assert.AreEqual(UnitType.Scout, queue[k]);
+        [Test]
+        public void AShipIsPaidForWhileItGrows()
+        {
+            World world = TestWorld.Create();
+            UnitDef frigate = world.Data.Units[(int)UnitType.Frigate];
+            world.SetResources(1, 5000f, 5000f); // More than fits, so nothing is earned
+            world.Accept(1, Command.Train(0, UnitType.Frigate, 2));
+            world.Run(frigate.BuildTime / 2f);
+            Assert.AreEqual(5000f - frigate.Cost.Metal / 2f, world.Faction(1).Metal, 2f);
+            Assert.AreEqual(5000f - frigate.Cost.Energy / 2f, world.Faction(1).Energy, 1f);
+            world.Accept(1, Command.CancelTraining(0, UnitType.Frigate));
+            Assert.Greater(world.Base(0).ProductionProgress, 0.4f, "the one on the pad goes last");
+            world.Accept(1, Command.CancelTraining(0, UnitType.Frigate));
+            Assert.AreEqual(5000f, world.Faction(1).Metal, 0.05f);
+            Assert.AreEqual(5000f, world.Faction(1).Energy, 0.05f);
+            Assert.AreEqual(0f, world.Faction(1).Stats.MetalSpent, 0.05f);
+            Assert.AreEqual(0, world.Faction(1).PopulationQueued);
 
-            for (int k = 0; k < 4; k++) world.Accept(1, Command.CancelTraining(0, 0));
-            Assert.AreEqual(1000f, world.Faction(1).Metal, 0.01f);
-            Assert.AreEqual(0, world.Faction(1).Stats.MetalSpent);
-            world.Reject(1, Command.CancelTraining(0, 0), RejectReason.SlotEmpty);
+            world.Accept(1, Command.Train(0, UnitType.Frigate));
+            world.Run(frigate.BuildTime + 0.2f);
+            Assert.AreEqual(1, world.Faction(1).UnitCount);
+            Assert.AreEqual(5000f - frigate.Cost.Metal, world.Faction(1).Metal, 0.1f);
+        }
+
+        [Test]
+        public void WithoutMoneyShipsGrowAsFastAsTheIncomeAllows()
+        {
+            World world = TestWorld.Create(2, new BaseSpawn(Vec2.Zero));
+            world.SetBaseOwner(2, 1);
+            world.SetResources(1, 0f, 5000f);
+            world.Accept(1, Command.Train(0, UnitType.Frigate, 5));
+            world.Accept(1, Command.Train(2, UnitType.Frigate, 5));
+            float income = world.Faction(1).MetalPerSecond;
+            world.Run(4f);
+            float metal = world.Data.Units[(int)UnitType.Frigate].Cost.Metal, first = world.Base(0).ProductionProgress, second = world.Base(2).ProductionProgress;
+            Assert.AreEqual(income * 4f, (first + second) * metal + world.Faction(1).Metal, income * 0.2f);
+            Assert.Greater(first, 0.02f, "one base got nothing");
+            Assert.Greater(second, 0.02f, "one base got nothing");
         }
 
         [Test]
@@ -127,24 +171,30 @@ namespace Rts.Sim.Tests
             world.Accept(1, Command.Train(0, UnitType.Fighter));
             world.Accept(1, Command.Train(0, UnitType.Scout));
             world.Run(4.5f);
-            world.Accept(1, Command.CancelTraining(0, 0));
+            world.Accept(1, Command.CancelTraining(0, UnitType.Fighter));
             Assert.AreEqual(0f, world.Base(0).ProductionProgress);
             world.Run(4f);
             Assert.AreEqual(0, world.Faction(1).UnitCount);
-            world.Run(1.2f);
+            world.Run(1.3f);
             Assert.AreEqual(1, world.Faction(1).UnitCount);
         }
 
         [Test]
-        public void PopulationCapCountsLivingAndQueuedUnits()
+        public void ShipsWaitForRoom()
         {
             World world = TestWorld.Create();
             world.SetResources(1, 5000f, 5000f);
             int cap = world.Faction(1).PopulationCap;
-            for (int k = 0; k < cap - 1; k++) world.Spawn(UnitType.Scout, 1, k * 8f - 100f, 0f);
-            world.Reject(1, Command.Train(0, UnitType.Frigate), RejectReason.PopulationCap);
-            world.Accept(1, Command.Train(0, UnitType.Scout));
-            world.Reject(1, Command.Train(0, UnitType.Scout), RejectReason.PopulationCap);
+            var ids = new EntityId[cap - 1];
+            for (int k = 0; k < cap - 1; k++) ids[k] = world.Spawn(UnitType.Scout, 1, k * 8f - 100f, 0f);
+            world.Accept(1, Command.Train(0, UnitType.Frigate));
+            world.Run(3f);
+            Assert.IsFalse(world.Base(0).IsBuilding);
+            Assert.AreEqual(1, world.Base(0).QueueLength);
+            Assert.AreEqual(5000f, world.Faction(1).Metal, 0.01f);
+            world.KillUnit(ids[0]);
+            world.Run(0.2f);
+            Assert.IsTrue(world.Base(0).IsBuilding);
         }
 
         [Test]

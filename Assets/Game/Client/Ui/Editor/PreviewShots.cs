@@ -123,6 +123,9 @@ namespace Rts.Client.Ui.Editor
             void Shot(string name, Action prepare, int wait = 14, Action then = null) =>
                 shots.Add(new Shot { Name = name, Prepare = prepare, Wait = wait, Then = then });
 
+            // Whose base is it?
+            for (int i = 0; i < 6; i++) { int whose = i; Shot("style-" + new[] { "own-home", "own", "ally-home", "ally", "enemy-home", "enemy" }[i], () => Style(whose / 2, whose % 2 == 0), 30); }
+
             // Before a match
             Shot("menu-home", () => InMenu());
             Shot("menu-solo", () => InMenu(MainMenu.Page.Solo));
@@ -257,7 +260,7 @@ namespace Rts.Client.Ui.Editor
         private static void ClearQueue(int b)
         {
             BaseView view = match.Game.Bases[b];
-            for (int i = 0; i < view.Info.QueueLength; i++) { match.Send(Command.CancelTraining(b, 0)); }
+            for (int i = 0; i < view.Info.QueueTypes; i++) { match.Send(Command.CancelTraining(b, view.Queue[i].Type, World.MaxQueued)); }
             if (view.Info.IsUpgrading) { match.Send(Command.CancelUpgrade(b)); }
             for (int s = 0; s < World.StructureCount; s++) { if (view.Info.IsUpgradingStructure((StructureType)s)) { match.Send(Command.CancelStructure(b, (StructureType)s)); } }
             for (int s = 0; s < 6; s++) { if (view.Turrets[s].State == TurretState.Building) { match.Send(Command.CancelTurret(b, s)); } }
@@ -282,7 +285,7 @@ namespace Rts.Client.Ui.Editor
             if (match.Game.Bases[b].Info.Tier < 3) { match.Send(Command.UpgradeBase(b)); }
             match.Send(Command.UpgradeStructure(b, StructureType.Refinery));
             match.Send(Command.UpgradeStructure(b, StructureType.Radar));
-            foreach (UnitType t in new[] { UnitType.Frigate, UnitType.Artillery, UnitType.Conqueror, UnitType.Fighter }) { match.Send(Command.Train(b, t)); }
+            foreach (UnitType t in new[] { UnitType.Frigate, UnitType.Artillery, UnitType.Conqueror, UnitType.Fighter }) { match.Send(Command.Train(b, t, 3 + (int)t * 7 % 24)); }
             match.Send(Command.SetRally(b, home + new Vec2(70, 40)));
             match.Tick(90);
         }
@@ -356,5 +359,26 @@ namespace Rts.Client.Ui.Editor
         }
 
         private static PreviewMatch spectator;
+
+        /// <param name="whose">0 the player, 1 an ally, 2 an enemy.</param>
+        private static void Style(int whose, bool home)
+        {
+            InMatch();
+            if (match.Game.MyClan == null) { Clans(true); }
+            int faction = whose == 0 ? 1 : 0;
+            for (int f = 2; f <= 8 && faction == 0; f++) { if (match.Game.AreAllied(f, 1) == (whose == 1)) { faction = f; } }
+            int found = -1;
+            for (int i = 0; i < match.Game.Bases.Length && found < 0; i++)
+            {
+                match.World.TryGetBase(World.ServerView, i, out BaseInfo info);
+                if (info.Kind == BaseKind.Standard && (home ? info.IsHome && info.Owner == faction : info.Owner == 0)) { found = i; }
+            }
+            if (found < 0) { throw new InvalidOperationException("no base for faction " + faction); }
+            if (!home) { match.World.SetBaseOwner(found, faction); }
+            match.Autopilot = false;
+            match.Spawn(UnitType.Scout, 1, 1, match.Game.Bases[found].Info.Position + new Vec2(0f, 150f));
+            Settle();
+            LookAt(found, 300f);
+        }
     }
 }

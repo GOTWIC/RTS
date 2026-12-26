@@ -15,13 +15,15 @@ namespace Rts.Client.Ui
             private readonly Label key;
             private readonly PictureView picture;
             private readonly Label metal, energy;
-            private int state = -1;
+            private readonly Label number;
+            private int state = -1, shownNumber;
 
             public OrderButton(Icon icon, string hotkey, Cost? cost = null, bool pictured = false) : base("order")
             {
                 key = Ui.Text(hotkey, "order__key");
                 if (pictured) { picture = new PictureView("order__picture", "order__icon"); this.With(picture, Ui.Box("order__shade")); } else { Add(new IconView(icon, "order__icon")); }
                 Add(key);
+                if (pictured) { Add(number = Ui.Text("", "order__number number")); }
                 if (cost == null) { return; }
                 metal = Ui.Text(cost.Value.Metal.ToString(), "order__metal number");
                 energy = Ui.Text(cost.Value.Energy.ToString(), "order__energy number");
@@ -40,6 +42,16 @@ namespace Rts.Client.Ui
             }
 
             public void Show(RenderTexture shown, Icon otherwise) => picture.Set(shown, otherwise);
+
+            /// <summary>How many of them are on order.</summary>
+            public void Number(HudState hud, int value)
+            {
+                if (value == shownNumber) { return; }
+                shownNumber = value;
+                hud.Text.Clear();
+                if (value > 0) { hud.Text.Add(value); }
+                hud.Text.To(number);
+            }
 
             /// <summary>Marks which half of the price is the problem.</summary>
             public void Afford(bool metalOk, bool energyOk, bool blocked)
@@ -95,7 +107,11 @@ namespace Rts.Client.Ui
                 int place = places[(int)unit.BuiltAt]++;
                 Key key = trainKeys[i] = place < row.Length ? row[place] : Key.None;
                 train[i] = new OrderButton(Icons.Of(type), key != Key.None ? KeyName(key) : "", unit.Cost, true);
-                train[i].Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.Train(view, type, c.Shift ? BaseView.QueueSlots : 1); } };
+                train[i].Clicked += c =>
+                {
+                    if (!hud.OwnsSelectedBase(out BaseView view)) { return; }
+                    if (c.Right) { hud.CancelTraining(view, type, c.Amount); } else { hud.Train(view, type, c.Amount); }
+                };
                 train[i].Tip(t =>
                 {
                     t.Title = unit.Name;
@@ -174,9 +190,8 @@ namespace Rts.Client.Ui
                 bool here = hud.Data.CanBuild(view.Info.Kind, (UnitType)i);
                 train[i].Show(here);
                 if (!here) { continue; }
-                Cost cost = hud.Data.Units[i].Cost;
                 train[i].Show(hud.Pictures.Unit((UnitType)i, hud.Faction), Icons.Of((UnitType)i));
-                train[i].Afford(e.Metal >= cost.Metal, e.Energy >= cost.Energy, hud.WhyNotTrain(view, (UnitType)i) != null);
+                train[i].Number(hud, view.Queued((UnitType)i));
             }
             clearRally.Blocked = !view.Info.HasRally;
 
@@ -241,12 +256,12 @@ namespace Rts.Client.Ui
         /// <summary>Train and upgrade keys. Only while an own base is selected.</summary>
         public void HandleKeys(Keyboard keys)
         {
-            if (!hud.OwnsSelectedBase(out _) || keys.ctrlKey.isPressed || keys.altKey.isPressed) { return; }
+            if (!hud.OwnsSelectedBase(out _) || keys.altKey.isPressed) { return; }
             for (int i = 0; i < train.Length; i++)
             {
-                if (train[i] != null && trainKeys[i] != Key.None && train[i].IsShown() && keys[trainKeys[i]].wasPressedThisFrame) { train[i].Press(keys.shiftKey.isPressed); }
+                if (train[i] != null && trainKeys[i] != Key.None && train[i].IsShown() && keys[trainKeys[i]].wasPressedThisFrame) { train[i].Press(keys.shiftKey.isPressed, keys.ctrlKey.isPressed); }
             }
-            if (keys.uKey.wasPressedThisFrame) { upgrade.Press(); }
+            if (keys.uKey.wasPressedThisFrame && !keys.ctrlKey.isPressed) { upgrade.Press(); }
         }
     }
 

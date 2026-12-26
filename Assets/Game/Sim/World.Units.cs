@@ -69,6 +69,7 @@ namespace Rts.Sim
         private void DoMove(int i, in UnitRuntime stats)
         {
             Engage(i, stats, false);
+            if (FollowFormation(i, stats)) return;
             if (GoTo(i, stats, _uOrder[i].Position, _uOrder[i].SpeedCap)) FinishOrder(i);
         }
 
@@ -103,6 +104,7 @@ namespace Rts.Sim
             }
             if (_uEngage[i] == EngageActive) _uEngage[i] = EngageFree;
 
+            if (FollowFormation(i, stats)) return;
             ref Order order = ref _uOrder[i];
             if (!GoTo(i, stats, order.Position, order.SpeedCap)) return;
             if (order.Type == OrderType.AttackMove || _uQueueCount[i] > 0)

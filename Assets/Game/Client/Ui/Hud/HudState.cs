@@ -112,6 +112,9 @@ namespace Rts.Client.Ui
 
         public Color ColorOf(int faction) => faction == 0 ? NeutralColor : Context.ColorOf(faction);
 
+        /// <summary>Bases show whose they are and whether they are a home base.</summary>
+        public Color ColorOf(in BaseInfo info) => BaseColors.Of(Game, info, ColorOf(info.Owner));
+
         /// <summary>The player's colour, light enough to read as text on a dark panel.</summary>
         public Color TextColorOf(int faction) => Readable(ColorOf(faction));
 
@@ -143,10 +146,21 @@ namespace Rts.Client.Ui
         public string WhyNotTrain(BaseView view, UnitType type)
         {
             UnitDef unit = Data.Units[(int)type];
-            if (view.Info.QueueLength >= BaseView.QueueSlots) { return "Queue full"; }
             FactionInfo e = Game.Economy;
             if (e.Population + e.PopulationQueued + unit.Population > e.PopulationCap) { return "Population full"; }
-            return WhyNotAfford(unit.Cost);
+            return null;
+        }
+
+        /// <summary>What the ship on the pad waits for, null while it grows.</summary>
+        public string WhyWaiting(BaseView view)
+        {
+            if (view.Info.QueueLength == 0) { return null; }
+            if (!view.Info.IsBuilding) { return "Population full"; }
+            Cost cost = Data.Units[(int)view.Info.Building].Cost;
+            // Everything that comes in is spent at once, so there is never quite nothing
+            FactionInfo e = Game.Economy;
+            if (cost.Metal > 0 && e.Metal < 1f + e.MetalPerSecond * 0.2f) { return "Metal missing"; }
+            return cost.Energy > 0 && e.Energy < 1f + e.EnergyPerSecond * 0.2f ? "Energy missing" : null;
         }
 
         public string WhyNotUpgrade(BaseView view)
@@ -179,10 +193,13 @@ namespace Rts.Client.Ui
 
         public void Train(BaseView view, UnitType type, int count)
         {
-            string problem = WhyNotTrain(view, type);
-            if (problem != null) { Refuse(problem); return; }
-            count = Mathf.Min(count, BaseView.QueueSlots - view.Info.QueueLength);
-            for (int i = 0; i < count; i++) { Context.Send(Command.Train(view.Info.Index, type)); }
+            if (view.Queued(type) >= World.MaxQueued) { Refuse("Queue full"); return; }
+            Context.Send(Command.Train(view.Info.Index, type, count));
+        }
+
+        public void CancelTraining(BaseView view, UnitType type, int count)
+        {
+            if (view.Queued(type) > 0) { Context.Send(Command.CancelTraining(view.Info.Index, type, count)); }
         }
 
         public void ToggleUpgrade(BaseView view)

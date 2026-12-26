@@ -258,7 +258,7 @@ namespace Rts.Client.Ui
             options.Spectate = kind == Kind.Watch;
             seed = new UiInput("", 19, "Random", "input--seed");
             port = new UiInput(MainMenu.DefaultPort.ToString(CultureInfo.InvariantCulture), 5, "Port", "input--number");
-            bases = new UiSlider(20f, 200f, 5f, options.Bases, v => Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture), v => { options.Bases = Mathf.RoundToInt(v); Describe(); });
+            bases = new UiSlider(20f, 260f, 5f, options.Bases, v => Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture), v => { options.Bases = Mathf.RoundToInt(v); Describe(); });
             problem.Show(false);
         }
 
@@ -287,8 +287,8 @@ namespace Rts.Client.Ui
         {
             modeNote.text = Words.About(options.Mode);
             int players = options.Opponents + (kind == Kind.Watch ? 0 : 1);
-            // Everyone needs somewhere to start and something to conquer
-            int least = Mathf.CeilToInt(players * 2.5f / 5f) * 5;
+            // More players need a larger map
+            int least = Mathf.CeilToInt(MapGenerator.BasesFor(20, players) / 5f) * 5;
             if (options.Bases < least) { options.Bases = least; bases.SetWithoutNotify(least); }
         }
 

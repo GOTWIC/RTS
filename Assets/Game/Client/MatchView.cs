@@ -32,7 +32,9 @@ namespace Rts.Client
         private Mesh overlayMesh;
         private Material overlay;
         private EntityId[] ids = new EntityId[64];
-        private float[] turretYaw = Array.Empty<float>(), turretAim = Array.Empty<float>();
+        private float[] turretYaw = Array.Empty<float>(), turretAim = Array.Empty<float>(), turretFired = Array.Empty<float>();
+        private Vec2[] places = new Vec2[64];
+        private SmoothShare[] captures = Array.Empty<SmoothShare>();
         private readonly Dictionary<uint, int> turretSlots = new Dictionary<uint, int>();
         private readonly HashSet<uint> living = new HashSet<uint>();
         // The building pad that new ships left from; their own place when they came from elsewhere
@@ -89,8 +91,9 @@ namespace Rts.Client
             effects.Hum += (name, place, loudness) => { if (!Paused && FogAt(place) == FogState.Visible) { sound.Hum(name, place, loudness); } };
             effects.TurretFired += (id, goal) =>
             {
-                if (turretSlots.TryGetValue(id.Value, out int slot)) { turretAim[slot] = YawTo(TurretPlace(slot), goal); }
+                if (turretSlots.TryGetValue(id.Value, out int slot)) { turretAim[slot] = YawTo(TurretPlace(slot), goal); turretFired[slot] = time; }
             };
+            effects.TurretAt = id => turretSlots.TryGetValue(id.Value, out int slot) ? TurretPlace(slot) : (Vector3?)null;
             effects.ShieldHit += OnShieldHit;
             input = new PlayerInput(this, cam);
 
@@ -117,13 +120,16 @@ namespace Rts.Client
             effects.TicksPerSecond = Game.TickRate;
             turretYaw = new float[Game.Bases.Length * 6];
             turretAim = new float[turretYaw.Length];
+            turretFired = new float[turretYaw.Length];
+            captures = new SmoothShare[Game.Bases.Length];
+            for (int i = 0; i < captures.Length; i++) { captures[i] = new SmoothShare(); }
             padProgress = new float[Game.Bases.Length];
             padBusyUntil = new float[Game.Bases.Length];
             shields?.Dispose();
             shields = new ShieldBubbles();
             wormholes?.Dispose();
             wormholes = new WormholeView(Data.WormholeRadius);
-            for (int i = 0; i < turretYaw.Length; i++) { turretYaw[i] = turretAim[i] = i % 6 * 60f; }
+            for (int i = 0; i < turretYaw.Length; i++) { turretYaw[i] = turretAim[i] = i % 6 * 60f; turretFired[i] = -1f; }
             Shader.SetGlobalFloat("_RtsMapHalf", Game.MapHalfSize);
             overlay = new Material(GameAssets.Shader("RTS/MapOverlay")) { renderQueue = 2950 };
             overlayMesh = MakePlane(Game.MapHalfSize * 1.6f);
@@ -237,6 +243,7 @@ namespace Rts.Client
             planets.Draw(time);
             DrawUnits();
             DrawRanges();
+            DrawPath();
             wormholes.Draw(Game.Wormholes, effects, Markers, (float)Units.RenderTick, Game.TickRate, Data.WormholeTime, pixel, dt, World);
             effects.Update(dt, drawer, World);
             drawer.Draw(World);
@@ -278,7 +285,7 @@ namespace Rts.Client
                     continue;
                 }
 
-                Color team = ColorOf(info.Owner);
+                Color team = BaseColors.Of(Game, info, ColorOf(info.Owner));
                 bool visible = info.IsVisible;
                 float damage = visible && info.IsConquerable ? 0.55f : 0f;
                 var whole = new Vector3(0f, 1f, damage);
@@ -290,11 +297,10 @@ namespace Rts.Client
                     foreach (Vector3 core in station.Core) { effects.Core(place + core, info.Kind == BaseKind.Void ? WormholeView.Violet : new Color(0.35f, 0.8f, 1f), time, info.Kind == BaseKind.Void ? 4f : 1f); }
                 }
                 for (int s = 0; s < Rts.Sim.World.StructureCount; s++) { DrawStructure(info, (StructureType)s, place, team, damage, dt); }
-                if (visible) { DrawPad(b, info, ring != null && ring.Weld.Length > 0 ? ring : station, place, team, dt); }
+                if (visible) { DrawPad(b, info, ring != null && ring.Weld.Length > 0 ? ring : station, place, ColorOf(info.Owner), dt); }
 
                 float thick = Mathf.Max(0.18f, pixel * 0.9f);
-                Markers.Ring(place, outer, thick, new Color(team.r, team.g, team.b, hovered ? 0.95f : 0.6f));
-                if (info.IsHome) { Markers.Ring(place, outer + 2.5f + thick * 2f, thick * 0.7f, new Color(team.r, team.g, team.b, 0.45f)); }
+                BaseColors.Rings(Markers, info, place, outer, thick, team, hovered ? 0.95f : 0.6f);
                 if (info.Kind != BaseKind.Standard) { Markers.Ring(place, outer + 2.5f + thick * 2f, thick * 1.4f, WithAlpha(BaseLayout.ColorOf(info.Kind), 0.8f), 48); }
                 Markers.Disc(place, outer * 1.5f, new Color(team.r, team.g, team.b, info.Owner == 0 ? 0.02f : 0.05f + 0.12f * Mathf.InverseLerp(0.35f, 1.2f, pixel)));
                 if (selected) { Markers.Selection(place, outer + 5f, 0.25f, new Color(0.9f, 0.96f, 1f, 0.9f)); }
@@ -308,10 +314,11 @@ namespace Rts.Client
                 {
                     for (int slot = 0; slot < view.Turrets.Length; slot++) { DrawTurret(b * 6 + slot, view.Turrets[slot], info, team, selected || hovered, dt); }
                     DrawShield(info, place, selected || hovered, tick);
+                    float taken = captures[b].Step(info.CapturingFaction, info.CaptureProgress, dt);
                     if (info.CapturingFaction != 0 && info.CaptureProgress > 0f)
                     {
                         Color taker = ColorOf(info.CapturingFaction);
-                        Markers.Arc(place, outer + 9f, 0.55f, new Color(taker.r, taker.g, taker.b, 0.95f), info.CaptureProgress);
+                        Markers.Arc(place, outer + 9f, 0.55f, new Color(taker.r, taker.g, taker.b, 0.95f), taken);
                     }
                     else if (info.IsConquerable)
                     {
@@ -467,8 +474,10 @@ namespace Rts.Client
         {
             if (turret.State == TurretState.Empty) { return; }
             turretSlots[turret.Id.Value] = index;
-            if (turret.State == TurretState.Active) { turretAim[index] = Mathf.Atan2(turret.Facing.X, turret.Facing.Z) * Mathf.Rad2Deg; }
-            turretYaw[index] = Mathf.LerpAngle(turretYaw[index], turretAim[index], 1f - Mathf.Exp(-9f * dt));
+            // While it fires it follows its target. What the server says about it comes in steps
+            bool firing = time - turretFired[index] < 0.35f;
+            if (turret.State == TurretState.Active && !firing) { turretAim[index] = Mathf.Atan2(turret.Facing.X, turret.Facing.Z) * Mathf.Rad2Deg; }
+            turretYaw[index] = Mathf.LerpAngle(turretYaw[index], turretAim[index], 1f - Mathf.Exp((firing ? -20f : -9f) * dt));
 
             Model model = models.Turret(turret.Type, info.Owner);
             if (model == null) { return; }
@@ -648,6 +657,23 @@ namespace Rts.Client
             WeaponDef weapon = Data.Turrets[(int)turret.Type].Weapon;
             // Turret heads turn freely, so all of it counts
             Markers.Sector(TurretPlace(slot), weapon.Range, weapon.MinRange, 0f, 360f, Mathf.Max(0.15f, pixel), RangeColor(Game.Bases[slot / 6].Info.Owner));
+        }
+
+        // The line that is being drawn, and the places where the ships will stand
+        private void DrawPath()
+        {
+            ReadOnlySpan<Vec2> path = input.Path;
+            if (path.Length < 2) { return; }
+            float width = Mathf.Max(0.3f, pixel * 1.6f);
+            Color color = input.PathColor;
+            for (int i = 1; i < path.Length; i++)
+            {
+                Markers.Line(new Vector3(path[i - 1].X, 0f, path[i - 1].Z), new Vector3(path[i].X, 0f, path[i].Z), width, WithAlpha(color, 0.55f));
+            }
+            if (places.Length < input.PathShips) { places = new Vec2[input.PathShips * 2]; }
+            Span<Vec2> used = places.AsSpan(0, input.PathShips);
+            Spread.Along(path, used);
+            foreach (Vec2 place in used) { Markers.Ring(new Vector3(place.X, 0f, place.Z), Mathf.Max(2f, pixel * 6f), width, WithAlpha(color, 0.95f)); }
         }
 
         private Color RangeColor(int owner) => Game.AreAllied(owner, Game.Faction) ? new Color(0.4f, 0.85f, 1f, 0.7f) : new Color(1f, 0.42f, 0.3f, 0.75f);

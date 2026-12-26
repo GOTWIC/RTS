@@ -119,7 +119,7 @@ namespace Rts.Session.Tests
             net.Deliver();
             net.Run(6);
             Assert.AreEqual(1, home.Info.QueueLength);
-            Assert.AreEqual(UnitType.Scout, home.Queue[0]);
+            Assert.AreEqual(UnitType.Scout, home.Queue[0].Type);
             net.Run(200);
             net.Server.World.TryGetUnit(a.Faction, own[0], out UnitInfo after);
             Assert.Greater((after.Position - before.Position).Length, 60f);

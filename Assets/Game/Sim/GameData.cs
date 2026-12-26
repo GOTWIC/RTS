@@ -535,10 +535,10 @@ namespace Rts.Sim
                         Name = "Refinery", Levels = new[]
                         {
                             new StructureLevelDef { MetalPerSecond = 9f, UpgradeCost = new Cost(150, 60), UpgradeTime = 20f },
-                            new StructureLevelDef { MetalPerSecond = 12f, UpgradeCost = new Cost(320, 140), UpgradeTime = 35f },
-                            new StructureLevelDef { MetalPerSecond = 16f, UpgradeCost = new Cost(700, 320), UpgradeTime = 60f },
-                            new StructureLevelDef { MetalPerSecond = 21f, UpgradeCost = new Cost(1400, 700), UpgradeTime = 100f },
-                            new StructureLevelDef { MetalPerSecond = 28f }
+                            new StructureLevelDef { MetalPerSecond = 15f, UpgradeCost = new Cost(320, 140), UpgradeTime = 35f },
+                            new StructureLevelDef { MetalPerSecond = 25f, UpgradeCost = new Cost(700, 320), UpgradeTime = 60f },
+                            new StructureLevelDef { MetalPerSecond = 40f, UpgradeCost = new Cost(1400, 700), UpgradeTime = 100f },
+                            new StructureLevelDef { MetalPerSecond = 64f }
                         }
                     },
                     new StructureDef
@@ -546,10 +546,10 @@ namespace Rts.Sim
                         Name = "Reactor", Levels = new[]
                         {
                             new StructureLevelDef { EnergyPerSecond = 2.9f, VoidPerSecond = 1.5f, UpgradeCost = new Cost(150, 40), UpgradeTime = 20f },
-                            new StructureLevelDef { EnergyPerSecond = 4f, VoidPerSecond = 2f, UpgradeCost = new Cost(320, 100), UpgradeTime = 35f },
-                            new StructureLevelDef { EnergyPerSecond = 5.6f, VoidPerSecond = 2.8f, UpgradeCost = new Cost(700, 240), UpgradeTime = 60f },
-                            new StructureLevelDef { EnergyPerSecond = 7.8f, VoidPerSecond = 3.8f, UpgradeCost = new Cost(1400, 550), UpgradeTime = 100f },
-                            new StructureLevelDef { EnergyPerSecond = 11f, VoidPerSecond = 5f }
+                            new StructureLevelDef { EnergyPerSecond = 5f, VoidPerSecond = 2.6f, UpgradeCost = new Cost(320, 100), UpgradeTime = 35f },
+                            new StructureLevelDef { EnergyPerSecond = 8.5f, VoidPerSecond = 4.4f, UpgradeCost = new Cost(700, 240), UpgradeTime = 60f },
+                            new StructureLevelDef { EnergyPerSecond = 14f, VoidPerSecond = 7f, UpgradeCost = new Cost(1400, 550), UpgradeTime = 100f },
+                            new StructureLevelDef { EnergyPerSecond = 22f, VoidPerSecond = 11f }
                         }
                     },
                     new StructureDef
@@ -557,10 +557,10 @@ namespace Rts.Sim
                         Name = "Storage", Levels = new[]
                         {
                             new StructureLevelDef { MetalStorage = 1000, EnergyStorage = 500, VoidStorage = 300, UpgradeCost = new Cost(120, 40), UpgradeTime = 15f },
-                            new StructureLevelDef { MetalStorage = 1500, EnergyStorage = 750, VoidStorage = 450, UpgradeCost = new Cost(250, 90), UpgradeTime = 25f },
-                            new StructureLevelDef { MetalStorage = 2200, EnergyStorage = 1100, VoidStorage = 650, UpgradeCost = new Cost(500, 200), UpgradeTime = 45f },
-                            new StructureLevelDef { MetalStorage = 3300, EnergyStorage = 1700, VoidStorage = 1000, UpgradeCost = new Cost(1000, 450), UpgradeTime = 75f },
-                            new StructureLevelDef { MetalStorage = 5000, EnergyStorage = 2600, VoidStorage = 1500 }
+                            new StructureLevelDef { MetalStorage = 6000, EnergyStorage = 3000, VoidStorage = 1800, UpgradeCost = new Cost(250, 90), UpgradeTime = 25f },
+                            new StructureLevelDef { MetalStorage = 12000, EnergyStorage = 6000, VoidStorage = 3600, UpgradeCost = new Cost(500, 200), UpgradeTime = 45f },
+                            new StructureLevelDef { MetalStorage = 22500, EnergyStorage = 11400, VoidStorage = 6600, UpgradeCost = new Cost(1000, 450), UpgradeTime = 75f },
+                            new StructureLevelDef { MetalStorage = 42000, EnergyStorage = 21000, VoidStorage = 12000 }
                         }
                     },
                     // Dear and slow on purpose: a full shield makes turrets untouchable for as long as it lasts
@@ -568,11 +568,11 @@ namespace Rts.Sim
                     {
                         Name = "Shield generator", Levels = new[]
                         {
-                            new StructureLevelDef { ShieldReduction = 0.2f, ShieldHp = 500f, ShieldRecharge = 5f, UpgradeCost = new Cost(700, 450), UpgradeTime = 120f },
-                            new StructureLevelDef { ShieldReduction = 0.4f, ShieldHp = 1100f, ShieldRecharge = 10f, UpgradeCost = new Cost(1500, 1000), UpgradeTime = 240f },
-                            new StructureLevelDef { ShieldReduction = 0.6f, ShieldHp = 2000f, ShieldRecharge = 18f, UpgradeCost = new Cost(3000, 2000), UpgradeTime = 480f },
-                            new StructureLevelDef { ShieldReduction = 0.8f, ShieldHp = 3400f, ShieldRecharge = 30f, UpgradeCost = new Cost(6000, 4000), UpgradeTime = 900f },
-                            new StructureLevelDef { ShieldReduction = 1f, ShieldHp = 5500f, ShieldRecharge = 50f }
+                            new StructureLevelDef { ShieldReduction = 0.2f, ShieldHp = 1500f, ShieldRecharge = 5f, UpgradeCost = new Cost(700, 450), UpgradeTime = 120f },
+                            new StructureLevelDef { ShieldReduction = 0.4f, ShieldHp = 4200f, ShieldRecharge = 12f, UpgradeCost = new Cost(1500, 1000), UpgradeTime = 240f },
+                            new StructureLevelDef { ShieldReduction = 0.6f, ShieldHp = 9000f, ShieldRecharge = 24f, UpgradeCost = new Cost(3000, 2000), UpgradeTime = 480f },
+                            new StructureLevelDef { ShieldReduction = 0.8f, ShieldHp = 16500f, ShieldRecharge = 42f, UpgradeCost = new Cost(6000, 4000), UpgradeTime = 900f },
+                            new StructureLevelDef { ShieldReduction = 1f, ShieldHp = 27000f, ShieldRecharge = 70f }
                         }
                     },
                     new StructureDef
@@ -580,10 +580,10 @@ namespace Rts.Sim
                         Name = "Shipyard", Levels = new[]
                         {
                             new StructureLevelDef { BuildSpeed = 1f, UpgradeCost = new Cost(160, 60), UpgradeTime = 20f },
-                            new StructureLevelDef { BuildSpeed = 1.2f, UpgradeCost = new Cost(350, 150), UpgradeTime = 35f },
-                            new StructureLevelDef { BuildSpeed = 1.4f, UpgradeCost = new Cost(750, 350), UpgradeTime = 60f },
-                            new StructureLevelDef { BuildSpeed = 1.7f, UpgradeCost = new Cost(1500, 750), UpgradeTime = 100f },
-                            new StructureLevelDef { BuildSpeed = 2f }
+                            new StructureLevelDef { BuildSpeed = 1.5f, UpgradeCost = new Cost(350, 150), UpgradeTime = 35f },
+                            new StructureLevelDef { BuildSpeed = 2.2f, UpgradeCost = new Cost(750, 350), UpgradeTime = 60f },
+                            new StructureLevelDef { BuildSpeed = 3.2f, UpgradeCost = new Cost(1500, 750), UpgradeTime = 100f },
+                            new StructureLevelDef { BuildSpeed = 4.5f }
                         }
                     },
                     new StructureDef
@@ -609,14 +609,14 @@ namespace Rts.Sim
                     },
                     new BaseTierDef
                     {
-                        Population = 80, Vision = 340f, UpgradeCost = new Cost(800, 400), UpgradeTime = 70f,
-                        MaxStructureLevel = 4, NeutralStructureLevel = 3, NeutralShieldLevel = 1,
+                        Population = 110, Vision = 340f, UpgradeCost = new Cost(800, 400), UpgradeTime = 70f,
+                        MaxStructureLevel = 4, NeutralStructureLevel = 2, NeutralShieldLevel = 1,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak, TurretType.Missile }
                     },
                     new BaseTierDef
                     {
-                        Population = 120, Vision = 380f,
-                        MaxStructureLevel = 5, NeutralStructureLevel = 4, NeutralShieldLevel = 2,
+                        Population = 200, Vision = 380f,
+                        MaxStructureLevel = 5, NeutralStructureLevel = 3, NeutralShieldLevel = 2,
                         NeutralGarrison = new[]
                         {
                             TurretType.Laser, TurretType.Missile, TurretType.Flak, TurretType.Laser, TurretType.Missile

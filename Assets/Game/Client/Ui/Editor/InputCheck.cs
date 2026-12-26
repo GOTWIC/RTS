@@ -103,6 +103,30 @@ namespace Rts.Client.Ui.Editor
             return index < found.Count ? found[index] : null;
         }
 
+        // The battle goes on during the check, so a type with few ships may be gone before the click
+        private static VisualElement LargestTile()
+        {
+            VisualElement best = null;
+            int most = 0;
+            foreach (VisualElement e in hud.Root.Root.Query<VisualElement>(className: "tile").ToList())
+            {
+                if (e.resolvedStyle.display != DisplayStyle.None && int.TryParse(e.Q<Label>(className: "tile__count").text, out int n) && n > most) { most = n; best = e; }
+            }
+            return best;
+        }
+
+        private static string Tiles()
+        {
+            string result = "";
+            foreach (VisualElement e in hud.Root.Root.Query<VisualElement>(className: "tile").ToList())
+            {
+                if (e.resolvedStyle.display != DisplayStyle.None) { result += e.Q<Label>(className: "tile__count").text + (e.ClassListContains("tile--lost") ? " lost " : " ") + e.worldBound + "; "; }
+            }
+            Rect panel = Panel.visualTree.worldBound;
+            VisualElement under = Panel.Pick(new Vector2(pointer.x / target.width * panel.width, (1f - pointer.y / target.height) * panel.height));
+            return result + "under the pointer " + (under == null ? "nothing" : string.Join(".", under.GetClasses()));
+        }
+
         private static void PointTo(VisualElement e, Vector2? share = null)
         {
             if (e == null) { throw new Exception("nothing to point at " + (step < steps.Count ? "in step " + steps[step].Name : "")); }
@@ -210,11 +234,12 @@ namespace Rts.Client.Ui.Editor
             Do("tooltip appears", () => PointTo(Find("resource.metal")), () => TipText() == "Metal", TipText, 0.7f);
             Do("tooltip goes away", () => Point(new Vector2(960, 640)), () => !Shown("tooltip"));
 
-            Do("select a base", () => match.Selection.SelectBase(home), () => Shown("production"));
-            Tap("Q trains a scout", Key.Q, () => match.Game.Bases[home].Info.QueueLength == 1, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
-            Tap("shift+W fills the queue", Key.W, () => match.Game.Bases[home].Info.QueueLength >= 4, () => $"{match.Game.Bases[home].Info.QueueLength} in the queue, first {match.Game.Bases[home].Queue[0]} at {match.Game.Bases[home].Info.ProductionProgress}, population {match.Game.Economy.Population}+{match.Game.Economy.PopulationQueued}/{match.Game.Economy.PopulationCap}, metal {match.Game.Economy.Metal}, frame {Time.deltaTime}", Key.LeftShift);
-            Do("a queue of slow ships", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); for (int i = 0; i < 5; i++) { match.Send(Command.Train(home, UnitType.Conqueror)); } Settle(); }, () => match.Game.Bases[home].Info.QueueLength == 5, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
-            Click("right-click cancels", () => Find("queue__slot", 4), () => match.Game.Bases[home].Info.QueueLength == 4, () => match.Game.Bases[home].Info.QueueLength + " in the queue", MouseButton.Right);
+            // Something slow comes first, or a good shipyard is done before anyone counts
+            Do("select a base", () => { match.Selection.SelectBase(home); match.Send(Command.Train(home, UnitType.Conqueror)); }, () => Shown("production"));
+            Tap("Q trains a scout", Key.Q, () => match.Game.Bases[home].Queued(UnitType.Scout) == 1, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
+            Tap("shift+W fills the queue", Key.W, () => match.Game.Bases[home].Queued(UnitType.Fighter) == 5, () => $"{match.Game.Bases[home].Info.QueueLength} in the queue, first {match.Game.Bases[home].Queue[0].Type} at {match.Game.Bases[home].Info.ProductionProgress}, population {match.Game.Economy.Population}+{match.Game.Economy.PopulationQueued}/{match.Game.Economy.PopulationCap}, metal {match.Game.Economy.Metal}, frame {Time.deltaTime}", Key.LeftShift);
+            Do("a queue of slow ships", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); match.Send(Command.Train(home, UnitType.Conqueror, 5)); Settle(); }, () => match.Game.Bases[home].Info.QueueLength == 5, () => match.Game.Bases[home].Info.QueueLength + " in the queue");
+            Click("right-click cancels", () => Find("queue__slot", 0), () => match.Game.Bases[home].Info.QueueLength == 4, () => match.Game.Bases[home].Info.QueueLength + " in the queue", MouseButton.Right);
             Do("remove a turret", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); for (int s = 0; s < 6; s++) { match.World.RemoveTurret(home, s); } Settle(); });
             Click("empty slot opens the choice", () => Find("slot--empty"), () => Shown("picker"));
             Click("choose a turret", () => Find("picker__option", 1), () => match.Game.Bases[home].Turrets[0].State == TurretState.Building, () => match.Game.Bases[home].Turrets[0].State.ToString());
@@ -222,16 +247,16 @@ namespace Rts.Client.Ui.Editor
             Tap("Esc cancels the order first", Key.Escape, () => match.PendingOrder == OrderMode.Default && !hud.PauseScreen.IsOpen);
 
             Do("select a capital base", () => { Special(BaseKind.Capital); match.Autopilot = false; ClearQueue(match.Selection.BaseIndex); match.Trim(1, 20); match.World.SetResources(1, 9000, 4000); Settle(); });
-            Tap("A builds a dreadnought", Key.A, () => match.Game.Bases[match.Selection.BaseIndex].Info.QueueLength == 1 && match.Game.Bases[match.Selection.BaseIndex].Queue[0] == UnitType.Dreadnought,
+            Tap("A builds a dreadnought", Key.A, () => match.Game.Bases[match.Selection.BaseIndex].Info.QueueLength == 1 && match.Game.Bases[match.Selection.BaseIndex].Queue[0].Type == UnitType.Dreadnought,
                 () => match.Game.Bases[match.Selection.BaseIndex].Info.QueueLength + " in the queue");
             Do("select a wormhole ship", () => { match.Selection.Set(One(UnitType.Wormhole)); match.Autopilot = false; match.World.SetVoid(1, 600); Settle(); });
             Click("the button aims a wormhole", () => hud.Root.Root.Q("wormhole"), () => match.PendingOrder == OrderMode.Wormhole, () => match.PendingOrder.ToString());
             Tap("Esc cancels it", Key.Escape, () => match.PendingOrder == OrderMode.Default && !hud.PauseScreen.IsOpen);
 
             uint[] ids = null;
-            Do("select ships", () => { ids = match.Spawn(UnitType.Fighter, 1, 6, match.Game.Bases[home].Info.Position + new Vec2(120, 0)); match.Spawn(UnitType.Frigate, 1, 1, match.Game.Bases[home].Info.Position + new Vec2(180, 0)); Settle(); var all = new List<uint>(); foreach (UnitView u in match.Units.Units) { if (u.Owner == 1) { all.Add(u.Id); } } match.Selection.Set(all); }, () => Shown("fleet"));
-            Click("tile selects one type", () => Find("tile", 0), () => { foreach (UnitView u in match.Units.Units) { if (match.Selection.Units.Count > 0 && u.Id == match.Selection.Units[0]) { int type = u.Type; foreach (uint id in match.Selection.Units) { if (match.Units.TryGet(id, out UnitView v) && v.Type != type) { return false; } } return true; } } return false; });
-            Click("move button", () => Find("order", 0), () => match.PendingOrder == OrderMode.Move && Find("order", 0).ClassListContains("button--on"), () => match.PendingOrder.ToString());
+            Do("select ships", () => { match.Spawn(UnitType.Scout, 1, 5, match.Game.Bases[home].Info.Position + new Vec2(120, 40)); ids = match.Spawn(UnitType.Fighter, 1, 6, match.Game.Bases[home].Info.Position + new Vec2(120, 0)); match.Spawn(UnitType.Frigate, 1, 1, match.Game.Bases[home].Info.Position + new Vec2(180, 0)); Settle(); var all = new List<uint>(); foreach (UnitView u in match.Units.Units) { if (u.Owner == 1) { all.Add(u.Id); } } match.Selection.Set(all); }, () => Shown("fleet"));
+            Click("tile selects one type", LargestTile, () => { foreach (UnitView u in match.Units.Units) { if (match.Selection.Units.Count > 0 && u.Id == match.Selection.Units[0]) { int type = u.Type; foreach (uint id in match.Selection.Units) { if (match.Units.TryGet(id, out UnitView v) && v.Type != type) { return false; } } return true; } } return false; }, () => "selected " + match.Selection.Units.Count + ", base " + match.Selection.BaseIndex + ", pointer " + pointer + ", state " + match.Game.Economy.State + ", tiles " + Tiles());
+            Click("move button", () => Find("order", 0), () => match.PendingOrder == OrderMode.Move && Find("order", 0).ClassListContains("button--on"), () => match.PendingOrder + ", selected " + match.Selection.Units.Count + ", on the map " + match.Units.Units.Count);
             Click("minimap right-click sends ships", () => Find("minimap__area"), () => { match.Units.TryGet(match.Selection.Units[0], out UnitView u); return UnitBits.OrderOf(u.Flags) == OrderType.Move; }, null, MouseButton.Right);
             Do("clear order", () => match.PendingOrder = OrderMode.Default);
 

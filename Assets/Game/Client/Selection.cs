@@ -16,6 +16,8 @@ namespace Rts.Client
         public int BaseIndex { get; private set; } = -1;
         public bool IsEmpty => units.Count == 0 && BaseIndex < 0;
         public event Action Changed;
+        /// <summary>Goes up when the player selects something else, but not when ships are lost.</summary>
+        public int Version { get; private set; }
 
         public Selection()
         {
@@ -29,6 +31,7 @@ namespace Rts.Client
             if (!add) { units.Clear(); lookup.Clear(); }
             BaseIndex = -1;
             foreach (uint id in ids) { if (lookup.Add(id)) { units.Add(id); } }
+            Version++;
             Changed?.Invoke();
         }
 
@@ -36,6 +39,7 @@ namespace Rts.Client
         {
             BaseIndex = -1;
             if (lookup.Remove(id)) { units.Remove(id); } else { lookup.Add(id); units.Add(id); }
+            Version++;
             Changed?.Invoke();
         }
 
@@ -44,6 +48,7 @@ namespace Rts.Client
             units.Clear();
             lookup.Clear();
             BaseIndex = index;
+            Version++;
             Changed?.Invoke();
         }
 

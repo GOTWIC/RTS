@@ -104,8 +104,7 @@ namespace Rts.Client.Ui
 
         private static bool Builds(BaseView view, UnitType type)
         {
-            for (int i = 0; i < Mathf.Min(view.Info.QueueLength, BaseView.QueueSlots); i++) { if (view.Queue[i] == type) { return true; } }
-            return false;
+            return view.Queued(type) > 0;
         }
 
         private bool HasMovingShip()

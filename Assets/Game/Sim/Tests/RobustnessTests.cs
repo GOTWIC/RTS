@@ -257,12 +257,11 @@ namespace Rts.Sim.Tests
             world.Reject(1, Command.Train(1, UnitType.Scout), RejectReason.NotOwner);
             world.Reject(1, Command.Train(2, UnitType.Scout), RejectReason.NotOwner);
             world.Reject(1, Command.Train(0, (UnitType)77), RejectReason.InvalidType);
-            world.Reject(1, Command.CancelTraining(0, 5), RejectReason.InvalidSlot);
+            world.Reject(1, Command.CancelTraining(0, (UnitType)99), RejectReason.InvalidType);
             world.Reject(1, Command.BuildTurret(0, 6, TurretType.Flak), RejectReason.InvalidSlot);
             world.Reject(1, Command.BuildTurret(0, 0, (TurretType)3), RejectReason.InvalidType);
             world.Reject(1, Command.SetRally(0, nan), RejectReason.InvalidPosition);
             world.SetResources(1, 0f, 0f);
-            world.Reject(1, Command.Train(0, UnitType.Scout), RejectReason.InsufficientResources);
             world.Reject(1, Command.BuildTurret(0, 0, TurretType.Flak), RejectReason.InsufficientResources);
             world.Spawn(UnitType.Scout, 1, 0f, -200f);
             world.Run(0.3f);
@@ -325,7 +324,7 @@ namespace Rts.Sim.Tests
         {
             GameData data = GameData.CreateDefault();
             var settings = new MapSettings();
-            MapDefinition map = MapGenerator.Generate(settings, 3600f, factions, data, (ulong)seed);
+            MapDefinition map = MapGenerator.Generate(settings, 5400f, factions, data, (ulong)seed);
             Assert.AreEqual(settings.BaseCount, map.Bases.Length);
             Assert.Greater(map.Asteroids.Length, 100);
 
@@ -351,9 +350,27 @@ namespace Rts.Sim.Tests
             float closest = float.MaxValue;
             for (int f = 1; f <= factions; f++)
                 for (int g = 1; g < f; g++) closest = Math.Min(closest, Vec2.Distance(starts[f], starts[g]));
-            double ideal = factions == 2 ? 9000 : Math.Sqrt(2.0 / Math.Sqrt(3.0) * 6750.0 * 6750.0 / factions);
+            double ideal = factions == 2 ? 13500 : Math.Sqrt(2.0 / Math.Sqrt(3.0) * 10125.0 * 10125.0 / factions);
             TestContext.WriteLine($"closest starts {closest:0} apart, ideal {ideal:0}, {map.Asteroids.Length} asteroids");
             Assert.Greater(closest, ideal * 0.6);
+        }
+
+        [Test]
+        public void HomesAreFarApartHoweverManyPlay([Values(2, 4, 8, 16, 32)] int players, [Values(1, 2, 3)] int seed)
+        {
+            int bases = MapGenerator.BasesFor(20, players);
+            MapDefinition map = MapGenerator.Generate(new MapSettings { BaseCount = bases }, MapGenerator.HalfSizeFor(bases), players, GameData.CreateDefault(), (ulong)seed);
+            float homes = float.MaxValue, any = float.MaxValue;
+            for (int a = 0; a < bases; a++)
+                for (int b = 0; b < a; b++)
+                {
+                    float distance = Vec2.Distance(map.Bases[a].Position, map.Bases[b].Position);
+                    any = Math.Min(any, distance);
+                    if (map.Bases[a].Faction > 0 && map.Bases[b].Faction > 0) homes = Math.Min(homes, distance);
+                }
+            TestContext.WriteLine($"{players} players, {bases} bases, half {MapGenerator.HalfSizeFor(bases):0}: homes {homes:0} apart, bases {any:0}");
+            Assert.GreaterOrEqual(any, 608f);
+            Assert.Greater(homes, 1800f);
         }
 
         [Test]

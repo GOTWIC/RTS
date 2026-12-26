@@ -95,7 +95,7 @@ With ServerView every filter acts as `All`.
 | `bool TryGetBase(int viewer, int baseIndex, out BaseInfo info)` | False only for a bad index. Position is always set; owner and tier are the last seen ones; see `IsExplored`, `IsVisible`, `HasPrivateInfo` |
 | `bool TryGetTurret(int viewer, int baseIndex, int slot, out TurretInfo info)` | False if the slot is empty or the turret is hidden. Slots 0..5 (`World.TurretSlots`) |
 | `bool TryGetTurret(int viewer, EntityId id, out TurretInfo info)` | Same by id |
-| `int GetProductionQueue(int viewer, int baseIndex, Span<UnitType> results)` | Entry 0 is in production. 0 entries unless the viewer owns the base |
+| `int GetProductionQueue(int viewer, int baseIndex, Span<QueueEntry> results)` | Types with their numbers; the first is in production. 0 entries unless the viewer owns the base |
 | `Vec2 GetTurretPosition(int baseIndex, int slot)` | Where a slot is. Public knowledge |
 
 Base ids are fixed: `EntityId.ForBase(baseIndex)`.
@@ -171,15 +171,17 @@ All numbers are in `GameData`.
   `GameData.Structures`.
 - **Shields** take `ShieldReduction` of the damage to turrets out of their own hit points. They recharge all the time, at
   half speed until `ShieldQuietTime` seconds passed without damage. At 0 the shield is off for `ShieldDownTime`, then
-  comes back with `ShieldRestartShare`.
+  comes back with `ShieldRestartShare`. During an upgrade of the generator it is never off: it recharges from 0 at once.
 - **Fire arcs.** A weapon fires at anything within `FireArcDegrees` around the bow and only turns for targets outside.
 - **Formation.** Groups fly in a diamond, front ranks first, each ship at the pace that brings all of them in together.
+  Ordered on, a group that stands in formation turns and travels as one body. An order with a `Path` spreads the ships evenly along it.
   Extra large ships fly alone, side by side and each at its own speed; a group of smaller ships escorts at most one of them.
 - **Turrets under construction** can be shot, and do not protect the base until finished.
 - **Counters.** Frigates beat fighters, fighters beat artillery, artillery beats frigates and turrets.
 - **Vision matters for shooting.** A side only targets what it (or an ally) sees. Artillery outranges its own sight,
   so it needs a spotter.
-- **Resources.** Income stops at the storage cap. Refunds may go above it. The population cap counts queued units.
+- **Resources.** Income stops at the storage cap. Refunds may go above it. Any number of ships can wait at a base; each is
+  paid for while it is built, and grows slower when money runs short. The next one starts once the population cap has room.
 - **Movement.** Moving units pass through each other softly; resting units spread out until they no longer overlap.
 - **Elimination.** No bases and no Conquerors. The remaining units are removed.
 - **Alliances** win LastStanding (shown as Conquest) and Domination together.

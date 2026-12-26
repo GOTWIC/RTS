@@ -53,9 +53,11 @@ namespace Rts.Client.Ui
 
     internal readonly struct UiClick
     {
-        public readonly bool Right, Shift;
+        public readonly bool Right, Shift, Control;
         public readonly int Count;
-        public UiClick(bool right, bool shift, int count) { Right = right; Shift = shift; Count = count; }
+        /// <summary>How many of something: 5 with shift, 20 with control, 100 with both.</summary>
+        public int Amount => (Shift ? 5 : 1) * (Control ? 20 : 1);
+        public UiClick(bool right, bool shift, int count, bool control = false) { Right = right; Shift = shift; Count = count; Control = control; }
     }
 
     /// <summary>
@@ -128,16 +130,16 @@ namespace Rts.Client.Ui
             e.StopPropagation();
             if (!inside) { return; }
             UiSounds.Play(blocked ? UiSound.Error : UiSound.Click);
-            Clicked?.Invoke(new UiClick(right, e.shiftKey, e.clickCount));
+            Clicked?.Invoke(new UiClick(right, e.shiftKey, e.clickCount, e.ctrlKey));
         }
 
         /// <summary>The same as a click, for hotkeys. Flashes so the player sees which button it was.</summary>
-        public void Press(bool shift = false)
+        public void Press(bool shift = false, bool control = false)
         {
             UiSounds.Play(blocked ? UiSound.Error : UiSound.Click);
             AddToClassList("button--down");
             schedule.Execute(() => { if (down < 0) { RemoveFromClassList("button--down"); } }).StartingIn(110);
-            Clicked?.Invoke(new UiClick(false, shift, 1));
+            Clicked?.Invoke(new UiClick(false, shift, 1, control));
         }
     }
 

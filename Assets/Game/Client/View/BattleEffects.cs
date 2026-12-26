@@ -50,6 +50,17 @@ namespace Rts.Client
             public float Until, SparkTimer;
         }
 
+        /// <summary>A beam that stays on its target for as long as the weapon keeps firing.</summary>
+        private struct Beam
+        {
+            public EntityId Source, Target;
+            public int Weapon, Faction;
+            public bool Turret, Void;
+            public Model Model;
+            public Vector3 From, To;
+            public float Since, Until, SparkTimer;
+        }
+
         private struct Delayed
         {
             public SimEvent Event;
@@ -74,6 +85,7 @@ namespace Rts.Client
         private readonly List<Wreck> wrecks = new List<Wreck>();
         private readonly PooledLight[] lights = new PooledLight[10];
         private readonly List<Repair> repairs = new List<Repair>();
+        private readonly List<Beam> beams = new List<Beam>();
         private float time;
 
         /// <summary>Name, place, loudness. The audio system plays it.</summary>
@@ -82,6 +94,8 @@ namespace Rts.Client
         public event Action<string, Vector3, float> Hum;
         /// <summary>Raised with a turret's id and the point it fires at, so its head can turn there.</summary>
         public event Action<EntityId, Vector3> TurretFired;
+        /// <summary>Where a turret stands, null if that is not known.</summary>
+        public Func<EntityId, Vector3?> TurretAt;
         /// <summary>A shield took a hit. What it was meant for, who owns that, where the shot came from and where it went, damage.</summary>
         public event Action<EntityId, int, Vector3, Vector3, float> ShieldHit;
 
@@ -116,6 +130,7 @@ namespace Rts.Client
             UpdateShots(deltaTime, drawer);
             UpdateWrecks(deltaTime, drawer);
             UpdateRepairs(deltaTime);
+            UpdateBeams(deltaTime);
             UpdateLights(deltaTime);
             particles.UpdateAndDraw(deltaTime, world);
         }
@@ -200,24 +215,27 @@ namespace Rts.Client
             Model model = turret ? models.Turret((TurretType)(weapon - unitTypes), e.Faction) : models.Unit(shooterType, e.Faction);
             Quaternion facing = Quaternion.LookRotation(new Vector3(direction.x, 0.0001f, direction.z));
             if (!turret && units.TryGet(e.Source.Value, out UnitView own)) { facing = Quaternion.Euler(0f, own.Yaw, 0f); center = own.Position; }
-            else if (turret) { center = Ground(e.Position); TurretFired?.Invoke(e.Source, goal); }
+            else if (turret)
+            {
+                // The event tells where the shot left the barrel, but muzzles are measured from the turret
+                center = TurretAt?.Invoke(e.Source) ?? Ground(e.Position) - facing * Vector3.forward * data.TurretRadius;
+                TurretFired?.Invoke(e.Source, goal);
+            }
             Vector3 start = center + facing * MuzzleTowards(model, Quaternion.Inverse(facing) * direction);
 
             Color team = colorOf(e.Faction);
             switch (def.Kind)
             {
                 case ProjectileKind.Instant when look == Look.Void:
-                    VoidBeam(start, goal, direction);
+                    KeepBeam(e, weapon, turret, model, center, goal, VoidBeamTime);
+                    Glow(start, 2f, VoidHot, 0.14f);
+                    VoidImpact(goal, -direction, 0.6f);
+                    if (Random.value < 0.6f) { Sound?.Invoke("TurretLaser", start, 0.7f); }
                     break;
 
                 case ProjectileKind.Instant when def.DamageType == DamageType.Laser:
-                    Vector3 half = (goal - start) * 0.5f;
-                    Color beam = Color.Lerp(team, Color.white, 0.12f).linear * 1.6f;
-                    beam.a = 1f;
-                    particles.Add(new Particle { Kind = EffectKind.Beam, Position = start + half, HalfLine = half, StartSize = 0.8f, EndSize = 0.45f, Life = 0.15f, Color = beam });
-                    Glow(start, 2.4f, beam, 0.1f);
-                    Glow(goal, 2.8f, beam, 0.16f);
-                    if (Random.value < 0.5f) { Sparks(goal, -direction, 2, 20f, new Color(beam.r, beam.g, beam.b, 1f)); }
+                    // Longer than the pause between two shots, also when one arrives late
+                    KeepBeam(e, weapon, turret, model, center, goal, def.Cooldown + 0.16f);
                     if (Random.value < 0.2f) { Puff(goal, 0.5f, 2.2f, 1.1f, 0.4f); }
                     if (Random.value < 0.45f) { Sound?.Invoke("TurretLaser", start, 0.8f); }
                     break;
@@ -388,6 +406,95 @@ namespace Rts.Client
             Sound?.Invoke("ShellExplosion", place, 1f);
         }
 
+        // Beams ----------------------------------------------------------------------------------
+
+        private const float VoidBeamTime = 0.26f, BeamFade = 0.1f;
+
+        private void KeepBeam(in SimEvent e, int weapon, bool turret, Model model, Vector3 from, Vector3 to, float duration)
+        {
+            var beam = new Beam
+            {
+                Source = e.Source, Target = e.Target, Weapon = weapon, Faction = e.Faction, Turret = turret, Void = data.WeaponAt(weapon).DamageType == DamageType.Void,
+                Model = model, From = from, To = to, Since = time, Until = time + duration
+            };
+            for (int i = 0; i < beams.Count; i++)
+            {
+                if (beams[i].Source != e.Source || beams[i].Weapon != weapon) { continue; }
+                beam.SparkTimer = beams[i].SparkTimer;
+                if (beams[i].Target == e.Target && !beam.Void) { beam.Since = beams[i].Since; }
+                beams[i] = beam;
+                return;
+            }
+            beams.Add(beam);
+        }
+
+        private void UpdateBeams(float deltaTime)
+        {
+            for (int i = beams.Count - 1; i >= 0; i--)
+            {
+                Beam b = beams[i];
+                Quaternion facing = Quaternion.identity;
+                bool gone = time > b.Until;
+                if (!gone && b.Source.Kind == EntityKind.Unit)
+                {
+                    gone = !units.TryGet(b.Source.Value, out UnitView source);
+                    b.From = source.Position;
+                    facing = Quaternion.Euler(0f, source.Yaw, 0f);
+                }
+                if (gone)
+                {
+                    beams[i] = beams[beams.Count - 1];
+                    beams.RemoveAt(beams.Count - 1);
+                    continue;
+                }
+                if (b.Target.Kind == EntityKind.Unit)
+                {
+                    if (units.TryGet(b.Target.Value, out UnitView target)) { b.To = target.Position; }
+                    else { b.Until = Mathf.Min(b.Until, time + BeamFade); }
+                }
+                Vector3 direction = b.To - b.From;
+                if (b.Turret)
+                {
+                    facing = Quaternion.LookRotation(new Vector3(direction.x, 0.0001f, direction.z));
+                    // The head follows as closely as the beam
+                    TurretFired?.Invoke(b.Source, b.To);
+                }
+                direction.Normalize();
+                Vector3 start = b.From + facing * SteadyMuzzle(b.Model, b.Source.Index), line = (b.To - start) * 0.5f;
+                float left = b.Until - time, strength = Mathf.Clamp01(left / BeamFade), width;
+                Color color;
+                if (b.Void)
+                {
+                    color = VoidColor;
+                    width = Mathf.Lerp(0.5f, 1.1f, left / VoidBeamTime);
+                }
+                else
+                {
+                    color = Color.Lerp(colorOf(b.Faction), Color.white, 0.12f).linear * 1.6f;
+                    strength *= Mathf.Clamp01((time - b.Since) * 14f + 0.3f);
+                    width = 0.62f + 0.06f * Mathf.Sin(time * 47f + b.Source.Index);
+                }
+                color.a = strength;
+                particles.AddNow(EffectKind.Beam, start + line, line, new Vector2(width, line.magnitude), color, 0f, b.Source.Index * 0.37f % 1f);
+                if (!b.Void)
+                {
+                    particles.AddNow(EffectKind.Glow, start, Vector3.zero, new Vector2(2.2f, 1f), color, 0f, 0f);
+                    particles.AddNow(EffectKind.Glow, b.To, Vector3.zero, new Vector2(2.7f, 1f), color, 0f, 0f);
+                    b.SparkTimer -= deltaTime;
+                    if (b.SparkTimer <= 0f && deltaTime > 0f)
+                    {
+                        b.SparkTimer = Random.Range(0.15f, 0.4f);
+                        Sparks(b.To, -direction, 2, 20f, new Color(color.r, color.g, color.b, 1f));
+                    }
+                }
+                beams[i] = b;
+            }
+        }
+
+        // The same one all the time, or the beam would jump between them
+        private static Vector3 SteadyMuzzle(Model model, int number) =>
+            model == null || model.Muzzles.Length == 0 ? new Vector3(0f, 0f, 2f) : model.Muzzles[number % model.Muzzles.Length];
+
         // Repairs --------------------------------------------------------------------------------
 
         private void KeepRepairing(in SimEvent e)
@@ -513,6 +620,8 @@ namespace Rts.Client
         private void DestroyTurret(in SimEvent e)
         {
             Vector3 place = Ground(e.Position) + Vector3.up * 3f;
+            EntityId turret = e.Source;
+            beams.RemoveAll(b => b.Source == turret);
             Blast(place, 9f, 1.2f);
             Linger(place, 9f, 6);
             Debris(place, 14, 26f);
@@ -577,15 +686,6 @@ namespace Rts.Client
                 if (Vector3.Dot(other, direction) > Vector3.Dot(best, direction)) { best = other; }
             }
             return best;
-        }
-
-        private void VoidBeam(Vector3 start, Vector3 goal, Vector3 direction)
-        {
-            Vector3 half = (goal - start) * 0.5f;
-            particles.Add(new Particle { Kind = EffectKind.Beam, Position = start + half, HalfLine = half, StartSize = 1.1f, EndSize = 0.5f, Life = 0.26f, Color = VoidColor });
-            Glow(start, 2f, VoidHot, 0.14f);
-            VoidImpact(goal, -direction, 0.6f);
-            if (Random.value < 0.6f) { Sound?.Invoke("TurretLaser", start, 0.7f); }
         }
 
         private void VoidLaunch(Vector3 start, Vector3 direction, bool heavy)

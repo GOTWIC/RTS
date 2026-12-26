@@ -96,7 +96,7 @@ namespace Rts.Sim.Tests
             Assert.IsFalse(info.HasPrivateInfo);
             Assert.AreEqual(0, info.TurretCount);
             Assert.IsFalse(world.TryGetTurret(1, 2, 0, out _));
-            Assert.AreEqual(0, world.GetProductionQueue(1, 2, new UnitType[5]));
+            Assert.AreEqual(0, world.GetProductionQueue(1, 2, new QueueEntry[5]));
 
             world.Spawn(UnitType.Scout, 1, 0f, -300f);
             world.Run(0.3f);

@@ -26,8 +26,10 @@ namespace Rts.Sim
             _bCapturer = new ushort[count];
             _bCapture = new float[count];
             _bContested = new byte[count];
-            _bQueue = new byte[count * ProductionSlots];
+            _bQueue = new byte[count * QueueTypes];
+            _bQueueAmount = new int[count * QueueTypes];
             _bQueueCount = new int[count];
+            _bBuilding = new byte[count];
             _bProduction = new float[count];
             _bActiveTurrets = new int[count];
 
@@ -187,7 +189,12 @@ namespace Rts.Sim
                 for (int s = 0; s < StructureCount; s++)
                     if (_sUpgrade[b * StructureCount + s] >= 0f) UpdateStructure(b, s);
                 UpdateShield(b);
-                if (_bQueueCount[b] > 0) UpdateProduction(b, work);
+            }
+            // Another base is served first every tick, so none starves when money is short
+            for (int k = 0; k < _baseCount; k++)
+            {
+                int b = (k + _tick) % _baseCount;
+                if (_bQueueCount[b] > 0) UpdateProduction(b, LevelOf(b, StructureType.Shipyard).BuildSpeed * _dt);
             }
         }
 
@@ -242,9 +249,12 @@ namespace Rts.Sim
             float before = LevelOf(b, type).ShieldHp;
             _sUpgrade[s] = -1f;
             _sLevel[s]++;
-            // The new part of the shield comes charged. A broken one stays broken.
-            if (type == StructureType.Shield && _bShieldDownUntil[b] == 0)
+            // The new part of the shield comes charged, also when it was broken
+            if (type == StructureType.Shield)
+            {
+                _bShieldDownUntil[b] = 0;
                 _bShield[b] = MathF.Min(_bShield[b] + LevelOf(b, type).ShieldHp - before, LevelOf(b, type).ShieldHp);
+            }
             if (type == StructureType.Radar) StampBaseVision(b);
             RecomputeTotals(_bOwner[b]);
             Emit(new SimEvent
@@ -283,14 +293,19 @@ namespace Rts.Sim
             _bShieldHit[b] = 0;
         }
 
+        private bool IsShieldUpgrading(int b) => _sUpgrade[b * StructureCount + (int)StructureType.Shield] >= 0f;
+
+        // A broken shield works and recharges while it is being upgraded. Its time runs on in case the upgrade is cancelled.
+        private bool IsShieldDown(int b) => _bShieldDownUntil[b] != 0 && !IsShieldUpgrading(b);
+
         private void UpdateShield(int b)
         {
             StructureLevelDef level = LevelOf(b, StructureType.Shield);
-            if (_bShieldDownUntil[b] != 0)
+            if (_bShieldDownUntil[b] != 0 && (_tick >= _bShieldDownUntil[b] || !IsShieldUpgrading(b)))
             {
                 if (_tick < _bShieldDownUntil[b]) return;
                 _bShieldDownUntil[b] = 0;
-                _bShield[b] = level.ShieldHp * _data.ShieldRestartShare;
+                _bShield[b] = MathF.Max(_bShield[b], level.ShieldHp * _data.ShieldRestartShare);
                 Emit(new SimEvent
                 {
                     Type = SimEventType.ShieldUp, Faction = _bOwner[b], Source = EntityId.ForBase(b), Position = _bPos[b]
@@ -306,7 +321,7 @@ namespace Rts.Sim
         private float AbsorbDamage(int b, float damage, int attacker)
         {
             float reduction = LevelOf(b, StructureType.Shield).ShieldReduction;
-            if (_bShieldDownUntil[b] != 0 || reduction <= 0f || _bShield[b] <= 0f) return damage;
+            if (IsShieldDown(b) || reduction <= 0f || _bShield[b] <= 0f) return damage;
             _bShieldHit[b] = _tick;
             float absorbed = MathF.Min(damage * reduction, _bShield[b]);
             _bShield[b] -= absorbed;
@@ -314,6 +329,7 @@ namespace Rts.Sim
             {
                 _bShield[b] = 0f;
                 _bShieldDownUntil[b] = Math.Max(1, _tick + (int)MathF.Round(_data.ShieldDownTime * _config.TickRate));
+                if (IsShieldUpgrading(b)) return damage - absorbed;
                 Emit(new SimEvent
                 {
                     Type = SimEventType.ShieldDown, Faction = _bOwner[b], OtherFaction = (ushort)attacker,
@@ -327,15 +343,20 @@ namespace Rts.Sim
 
         private void UpdateProduction(int b, float work)
         {
-            int first = b * ProductionSlots, type = _bQueue[first], owner = _bOwner[b];
+            if (_bBuilding[b] == 0 && !StartProduction(b)) return;
+            int type = _bQueue[b * QueueTypes], owner = _bOwner[b];
             float buildTime = _data.Units[type].BuildTime;
-            _bProduction[b] = MathF.Min(_bProduction[b] + work, buildTime);
+            // A ship is paid for while it grows. Without money it grows slower, or waits.
+            work = MathF.Min(work, buildTime - _bProduction[b]);
+            if (work > 0f) _bProduction[b] = MathF.Min(_bProduction[b] + Pay(owner, _data.Units[type].Cost, work / buildTime) * buildTime, buildTime);
             if (_bProduction[b] < buildTime - ProgressSlack) return;
 
             Vec2 spawn = SpawnPointOf(b, _unitRadius[type]) + _random.InCircle(4f);
             int i = CreateUnit(type, owner, spawn, _bSpawnDirection[b]);
             if (i < 0) return; // The world is full; the finished unit waits
-            RemoveFromQueue(b, 0);
+            _bBuilding[b] = 0;
+            _bProduction[b] = 0f;
+            RemoveFromQueue(b, 0, 1);
             _fStats[owner].UnitsBuilt++;
             Emit(new SimEvent
             {
@@ -355,13 +376,33 @@ namespace Rts.Sim
             });
         }
 
-        private void RemoveFromQueue(int b, int position)
+        // Puts the next ship on the pad once there is room for its crew.
+        private bool StartProduction(int b)
         {
-            int first = b * ProductionSlots;
-            for (int k = position; k < _bQueueCount[b] - 1; k++) _bQueue[first + k] = _bQueue[first + k + 1];
-            _bQueueCount[b]--;
-            _bQueue[first + _bQueueCount[b]] = 0;
-            if (position == 0) _bProduction[b] = 0f;
+            int faction = _bOwner[b];
+            ref readonly FactionTotals totals = ref _fTotals[faction];
+            if (totals.Population + totals.PopulationQueued + _unitStats[_bQueue[b * QueueTypes]].Population > totals.PopulationCap) return false;
+            _bBuilding[b] = 1;
+            _bProduction[b] = 0f;
+            RecomputeTotals(faction);
+            return true;
+        }
+
+        private void RemoveFromQueue(int b, int position, int amount)
+        {
+            int first = b * QueueTypes;
+            _bQueueAmount[first + position] -= amount;
+            if (_bQueueAmount[first + position] <= 0)
+            {
+                for (int k = position; k < _bQueueCount[b] - 1; k++)
+                {
+                    _bQueue[first + k] = _bQueue[first + k + 1];
+                    _bQueueAmount[first + k] = _bQueueAmount[first + k + 1];
+                }
+                _bQueueCount[b]--;
+                _bQueue[first + _bQueueCount[b]] = 0;
+                _bQueueAmount[first + _bQueueCount[b]] = 0;
+            }
             RecomputeTotals(_bOwner[b]);
         }
 
@@ -467,7 +508,9 @@ namespace Rts.Sim
             _bContested[b] = 0;
             _bQueueCount[b] = 0;
             _bProduction[b] = 0f;
-            Array.Clear(_bQueue, b * ProductionSlots, ProductionSlots);
+            _bBuilding[b] = 0;
+            Array.Clear(_bQueue, b * QueueTypes, QueueTypes);
+            Array.Clear(_bQueueAmount, b * QueueTypes, QueueTypes);
             for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++) _tTarget[t] = EntityId.None;
             RecomputeTotals(old);
             RecomputeTotals(owner);

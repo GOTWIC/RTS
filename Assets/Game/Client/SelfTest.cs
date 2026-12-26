@@ -106,7 +106,7 @@ namespace Rts.Client
             app.Host.Post(game =>
             {
                 var fleet = new EntityId[16];
-                for (int i = 0; i < fleet.Length; i++) { fleet[i] = game.World.SpawnUnit(UnitType.Frigate, me, there + new Vec2(-130f + i % 8 * 14f, -120f + i / 8 * 16f)); }
+                for (int i = 0; i < fleet.Length; i++) { fleet[i] = game.World.SpawnUnit(i < 8 ? UnitType.Artillery : UnitType.Frigate, me, there + new Vec2(-130f + i % 8 * 14f, -120f + i / 8 * 16f)); }
                 game.World.Submit(me, Command.AttackMove(fleet, fleet.Length, there));
             });
             match.Camera.FocusOn(new Vector3(there.X, 0f, there.Z), true);

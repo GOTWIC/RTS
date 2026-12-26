@@ -801,14 +801,29 @@ namespace Rts.Ai
             int conquerors = info.ConquerorCount;
             int population = info.Population + info.PopulationQueued;
             int queuedConquerors = 0;
-            var queue = new UnitType[World.ProductionSlots];
+            var queue = new QueueEntry[World.QueueTypes];
             var counts = new float[world.Data.Units.Length];
             float total = 1f;
             foreach (Unit unit in units) { counts[(int)unit.Type]++; total++; }
             foreach (int b in ownBases)
             {
                 int length = world.GetProductionQueue(faction, b, queue);
-                for (int i = 0; i < length; i++) { counts[(int)queue[i]]++; total++; if (queue[i] == UnitType.Conqueror) { queuedConquerors++; } }
+                if (length == 0) { continue; }
+                world.TryGetBase(faction, b, out BaseInfo own);
+                for (int i = 0; i < length; i++)
+                {
+                    UnitDef unit = world.Data.Units[(int)queue[i].Type];
+                    int number = queue[i].Count;
+                    counts[(int)queue[i].Type] += number;
+                    total += number;
+                    if (queue[i].Type == UnitType.Conqueror) { queuedConquerors += number; }
+                    // Ships are paid for while they are built: what those on order still cost is not there to spend
+                    bool begun = i == 0 && own.IsBuilding;
+                    float unpaid = number - (begun ? own.ProductionProgress : 0f);
+                    metal -= unit.Cost.Metal * unpaid;
+                    energy -= unit.Cost.Energy * unpaid;
+                    population += unit.Population * (begun ? number - 1 : number);
+                }
             }
 
             int fighting = 0;
@@ -821,9 +836,9 @@ namespace Rts.Ai
 
             foreach (int b in ByFront())
             {
-                int length = world.GetProductionQueue(faction, b, queue);
+                world.TryGetBase(faction, b, out BaseInfo own);
                 // More money than one ship at a time can use
-                if (length >= (metal > 1500f ? 4 : 2)) { continue; }
+                if (own.QueueLength >= (metal > 1500f ? 4 : 2)) { continue; }
                 if (population >= info.PopulationCap) { break; }
                 UnitType type;
                 if (conquerors + queuedConquerors < Math.Min(maxAttacks + 1, 1 + ownBases.Count / 5) && fighting >= 4) { type = UnitType.Conqueror; }
@@ -983,7 +998,8 @@ namespace Rts.Ai
             GameData data = world.Data;
             world.TryGetFaction(faction, out FactionInfo own);
             float reserve = full ? 1f : 1.5f - 0.5f * style.Growth;
-            bool flush = metal > own.MetalStorage * 0.6f, overflowing = metal > own.MetalStorage * 0.85f || energy > own.EnergyStorage * 0.9f;
+            // More than half a minute of income: ships cannot use it up
+            bool flush = metal > MathF.Min(own.MetalStorage * 0.6f, 400f + own.MetalPerSecond * 25f), overflowing = metal > own.MetalStorage * 0.85f || energy > own.EnergyStorage * 0.9f;
             int running = 0;
             foreach (int b in ownBases)
             {

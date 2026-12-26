@@ -15,6 +15,7 @@ def rules(name):
     if name.startswith("Turret"): base.update(lod0=(8000, 24000))
     elif name.startswith("Station"): base.update(lod0=(20000, 65000), share=(.35, .12), lod3=2700)
     else: base.update(lod0=(8000 if name[5:] in ("Support", "Fighter", "Scout", "Fighter_B", "Scout_B", "Support_B") else 12000, 40000))
+    base.update(getattr(mod, "RULES", {}))                      # an asset may bring its own limits (class XL: capitalkit.py)
     return base
 
 
@@ -22,6 +23,8 @@ MODULES = {"Ship_Frigate": "frigate", "Ship_Artillery": "artillery", "Turret_Las
            "Ship_Conqueror": "conqueror", "Ship_Support": "support", "Ship_Fighter": "fighter", "Ship_Scout": "scout",
            "Station_T1": "station_t1", "Station_T2": "station_t2", "Station_T3": "station_t3", "Ship_Fighter_B": "fighter_b", "Ship_Frigate_B": "frigate_b",
            "Ship_Artillery_B": "artillery_b", "Ship_Scout_B": "scout_b", "Ship_Support_B": "support_b", "Ship_Conqueror_B": "conqueror_b"}
+MODULES.update({"Ship_Dreadnought": "dreadnought", "Ship_Carrier": "carrier", "Ship_HeavyFighter": "heavyfighter", "Ship_SuperDreadnought": "superdreadnought", "Ship_CarrierHeavy": "carrierheavy", "Ship_Interceptor": "interceptor"})
+MODULES.update({"Ship_VoidFighter": "void_fighter", "Ship_VoidDestroyer": "void_destroyer", "Ship_VoidArtillery": "void_artillery", "Ship_Wormhole": "void_wormhole", "Ship_ShieldShip": "shieldship", "Ship_Stealth": "stealth", "Ship_RadarShip": "radarship", "Ship_Jammer": "jammer"})
 
 
 def overlap(me, res=2048):
@@ -119,7 +122,7 @@ def check(name):
     t(n[3] <= R["lod3"], "LOD3 %d triangles" % n[3])
     t(sum(p.area <= 1e-10 for p in me[0].polygons) == 0, "no zero-area faces in LOD0")
     uv = np.empty(len(me[0].loops) * 2, np.float32); me[0].uv_layers[0].data.foreach_get("uv", uv); t(uv.min() >= 0 and uv.max() <= 1, "UVs inside 0-1")
-    o, c = overlap(me[0]); t(o < .004, "UV overlap %.2f%% of used texels, atlas use %.0f%%" % (o * 100, c * 100))
+    o, c = overlap(me[0]); t(o < R.get("overlap", .004), "UV overlap %.2f%% of used texels, atlas use %.0f%%" % (o * 100, c * 100))
     for i in range(4):
         b = backfaces(me[i]); t(b < (.007, .010, .04, .10)[i], "LOD%d back faces visible from outside %.2f%%" % (i, b * 100))
     for s in ("BaseColor", "Normal", "Mask", "Emission"):

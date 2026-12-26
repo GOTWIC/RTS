@@ -244,10 +244,19 @@ namespace Rts.Client.Ui
                     }
                     float size = 3.4f + info.Tier * 0.7f;
                     if (side != Relation.Neutral) { RelationMark.Draw(p, at, size + 1.5f, side, new Color(0.02f, 0.03f, 0.05f, 0.9f)); }
-                    Color color = hud.ColorOf(info.Owner);
+                    Color color = hud.ColorOf(info);
                     if (side == Relation.Neutral) { color = new Color(0.72f, 0.77f, 0.82f, 0.85f); size *= 0.85f; }
                     if (!info.IsVisible && side != Relation.Neutral) { color = Color.Lerp(color, new Color(0.25f, 0.28f, 0.32f), 0.4f); }
                     RelationMark.Draw(p, at, size, side, color);
+                    if (info.IsHome)
+                    {
+                        p.strokeColor = color;
+                        p.lineWidth = 1.4f;
+                        p.BeginPath();
+                        p.Arc(at, size + 3.2f, 0f, 360f);
+                        p.ClosePath();
+                        p.Stroke();
+                    }
                 }
             }
         }

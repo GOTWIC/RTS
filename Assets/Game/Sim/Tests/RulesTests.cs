@@ -162,6 +162,7 @@ namespace Rts.Sim.Tests
             World world = Shielded(1, out _, data =>
             {
                 data.ShieldDownTime = 20f;
+                data.Structures[(int)StructureType.Shield].Levels[0].ShieldHp = 500f;
                 data.Turrets[(int)TurretType.Flak].MaxHp = 1e6f;
             });
             EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 1, 9, new Vec2(0f, 270f), 8f);
@@ -174,6 +175,45 @@ namespace Rts.Sim.Tests
             Assert.AreEqual(0f, world.Base(2).ShieldHp, "it recharged while broken");
             Assert.IsTrue(world.Record(2f).Has(SimEventType.ShieldUp));
             Assert.Greater(world.Base(2).ShieldHp, 0f);
+        }
+
+        [Test]
+        public void AShieldWorksWhileItIsUpgraded()
+        {
+            World world = Shielded(1, out _, data =>
+            {
+                data.Turrets[(int)TurretType.Flak].MaxHp = 1e6f;
+                data.Structures[(int)StructureType.Shield].Levels[0].ShieldHp = 500f;
+            });
+            world.SetResources(2, 5000f, 5000f);
+            // Whole: it takes its share during the upgrade
+            world.Accept(2, Command.UpgradeStructure(2, StructureType.Shield));
+            float shield = world.Base(2).ShieldHp;
+            EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 1, 9, new Vec2(0f, 270f), 8f);
+            world.Accept(1, Command.HoldPosition(guns, guns.Length));
+            world.RunUntil(() => world.Base(2).ShieldHp < shield - 10f, 15f, "a hit");
+            world.Accept(2, Command.CancelStructure(2, StructureType.Shield));
+
+            // Broken: an upgrade brings it back at once, cancelling takes it away again
+            world.RunUntil(() => world.Base(2).ShieldDownUntil != 0, 200f, "the shield to break");
+            foreach (EntityId gun in guns) world.KillUnit(gun);
+            world.Run(5f);
+            Assert.AreEqual(0f, world.Base(2).ShieldHp);
+            int until = world.Base(2).ShieldDownUntil;
+            world.Accept(2, Command.UpgradeStructure(2, StructureType.Shield));
+            world.Run(10f);
+            Assert.AreEqual(0, world.Base(2).ShieldDownUntil);
+            Assert.Greater(world.Base(2).ShieldHp, 10f);
+            world.Accept(2, Command.CancelStructure(2, StructureType.Shield));
+            world.Run(1f);
+            Assert.AreEqual(until, world.Base(2).ShieldDownUntil);
+            Assert.AreEqual(0f, world.Base(2).ShieldHp);
+
+            world.Accept(2, Command.UpgradeStructure(2, StructureType.Shield));
+            world.Run(world.Data.Level(StructureType.Shield, 1).UpgradeTime + 1f);
+            Assert.AreEqual(2, world.Base(2).LevelOf(StructureType.Shield));
+            Assert.AreEqual(0, world.Base(2).ShieldDownUntil);
+            Assert.Greater(world.Base(2).ShieldHp, world.Data.Level(StructureType.Shield, 2).ShieldHp - world.Data.Level(StructureType.Shield, 1).ShieldHp);
         }
 
         [Test]
@@ -351,6 +391,96 @@ namespace Rts.Sim.Tests
                 Assert.AreEqual(0f, sum / row.Count, 1f, "row " + k + " is off centre");
                 k++;
             }
+        }
+
+        // Largest change of any distance between two of them
+        private static float Distortion(World world, EntityId[] ids, Vec2[] before)
+        {
+            float worst = 0f;
+            for (int a = 0; a < ids.Length; a++)
+                for (int b = 0; b < a; b++)
+                    worst = Math.Max(worst, Math.Abs(Vec2.Distance(before[a], before[b]) - Vec2.Distance(world.Unit(ids[a]).Position, world.Unit(ids[b]).Position)));
+            return worst;
+        }
+
+        [TestCase(0f, 500f)] // Straight on
+        [TestCase(400f, 0f)] // To the right
+        [TestCase(0f, -700f)] // Back
+        public void AFormationTurnsAndTravelsAsOne(float x, float z)
+        {
+            World world = TestWorld.Create();
+            EntityId[] ids = world.SpawnBlock(UnitType.Fighter, 1, 12, new Vec2(0f, -500f));
+            var place = new Vec2(0f, -100f);
+            world.Accept(1, Command.Move(ids, ids.Length, place));
+            world.RunUntil(() => Array.TrueForAll(ids, id => world.Unit(id).Order == OrderType.Idle), 30f, "forming up");
+            Vec2[] shape = Array.ConvertAll(ids, id => world.Unit(id).Position);
+
+            var target = new Vec2(x, z);
+            world.Accept(1, Command.Move(ids, ids.Length, target));
+            float worst = 0f;
+            int ticks = 0;
+            while (!Array.TrueForAll(ids, id => world.Unit(id).Order == OrderType.Idle))
+            {
+                world.Step();
+                worst = Math.Max(worst, Distortion(world, ids, shape));
+                Assert.Less(++ticks, 40 * world.TickRate, "it never arrived");
+            }
+            // They stand 7.7 apart and the whole is 46 wide. Turning round is the hardest
+            Assert.Less(worst, z < -600f ? 11f : 7f, "ships left their places on the way");
+            Assert.Less(Distortion(world, ids, shape), 1.5f, "ships changed places");
+            Vec2 center = default;
+            foreach (EntityId id in ids) center += world.Unit(id).Position * (1f / ids.Length);
+            Assert.Less(Vec2.Distance(center, target), 2f);
+            // The front is the same ship as before, now on the side of the new direction
+            Vec2 way = (target - place).NormalizedOr(default);
+            int front = 0;
+            for (int k = 1; k < ids.Length; k++) if (shape[k].Z > shape[front].Z) front = k;
+            foreach (EntityId id in ids) Assert.LessOrEqual(Vec2.Dot(world.Unit(id).Position - center, way), Vec2.Dot(world.Unit(ids[front]).Position - center, way) + 0.6f);
+        }
+
+        [Test]
+        public void AFormationSurvivesASaveOnItsWay()
+        {
+            WorldConfig config = TestWorld.Config();
+            var world = new World(config);
+            EntityId[] ids = world.SpawnBlock(UnitType.Fighter, 1, 9, new Vec2(0f, -300f));
+            world.Accept(1, Command.Move(ids, ids.Length, new Vec2(0f, 0f)));
+            world.Run(12f);
+            world.Accept(1, Command.Move(ids, ids.Length, new Vec2(-300f, -100f)));
+            world.Accept(1, Command.Move(ids, ids.Length, new Vec2(-300f, 200f), true));
+            world.Run(1f);
+            Assert.IsTrue(World.TryLoad(world.Save(), config, out World copy, out LoadError error), error.ToString());
+            world.Run(10f);
+            copy.Run(10f);
+            Assert.AreEqual(world.ComputeStateHash(), copy.ComputeStateHash());
+        }
+
+        [Test]
+        public void ShipsSpreadEvenlyAlongAPath()
+        {
+            World world = TestWorld.Create();
+            EntityId[] ids = world.SpawnBlock(UnitType.Fighter, 1, 11, new Vec2(0f, -300f));
+            var path = new[] { new Vec2(-100f, 0f), new Vec2(0f, 0f), new Vec2(0f, 100f) };
+            world.Accept(1, Command.Along(CommandType.Move, ids, ids.Length, path, path.Length));
+            world.RunUntil(() => Array.TrueForAll(ids, id => world.Unit(id).Order == OrderType.Idle), 30f, "arrival");
+            for (int k = 0; k < 11; k++)
+            {
+                Vec2 place = k <= 5 ? new Vec2(-100f + k * 20f, 0f) : new Vec2(0f, (k - 5) * 20f);
+                int near = 0;
+                foreach (EntityId id in ids) if (Vec2.Distance(world.Unit(id).Position, place) < 1.5f) near++;
+                Assert.AreEqual(1, near, "ships at place " + k);
+            }
+            // A click after that brings them together again
+            world.Accept(1, Command.Move(ids, ids.Length, new Vec2(200f, 0f)));
+            world.Run(12f);
+            foreach (EntityId id in ids) Assert.Less(Vec2.Distance(world.Unit(id).Position, new Vec2(200f, 0f)), 30f);
+
+            var one = new[] { ids[0] };
+            world.Accept(1, Command.Along(CommandType.AttackMove, one, 1, path, 2, true));
+            Assert.AreEqual(new Vec2(0f, 0f), world.Unit(ids[0]).OrderPosition);
+            world.Reject(1, Command.Along(CommandType.Move, ids, 3, path, 1), RejectReason.InvalidPosition);
+            world.Reject(1, Command.Along(CommandType.Move, ids, 3, new[] { default, new Vec2(float.NaN, 0f) }, 2), RejectReason.InvalidPosition);
+            world.Reject(1, Command.Along(CommandType.Move, ids, 3, new Vec2[World.MaxPathPoints + 1], World.MaxPathPoints + 1), RejectReason.InvalidPosition);
         }
 
         [Test]

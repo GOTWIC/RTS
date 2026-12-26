@@ -133,4 +133,20 @@ Trust and performance
 - [x] Shields are faint bubbles that light up where they are hit
 - [x] Interface shows names, pictures and numbers instead of sentences
 - [x] Computer players conquer special bases and use their ships
-- [ ] Own models for the 14 new ships and three stations
+- [x] Own models for the 14 new ships and three stations
+
+## After the second play test
+
+- [x] Lasers stay on a moving target; the capture circle fills without steps
+- [x] Any number of ships on order, counted per type and paid for while they are built
+- [x] Upgrades pay for themselves two to three times faster, and a level 5 base earns as much as seven new ones
+- [x] Smaller panel for selected ships
+- [x] Right-drag spreads ships along a line; a diamond turns and moves as one
+- [x] Owner's name above each base; green for own bases, blue for the clan, red for enemies, a double ring for homes
+- [x] Shields work and recharge while they are upgraded; three times their hit points, and three times the storage from level 2
+- [x] Marker of an order half as large
+- [x] Bases 50% further apart, homes at least three bases apart, and at least eight bases per player, so more players get a larger map
+
+## To do
+
+- [ ] Artillery sees less far than it shoots, and less far than turrets shoot, so it needs scouts or radar to use its range. Its sight is long for now, which makes it easier to test whether it outranges turrets (`Vision` in `GameData`, and the check there that ships see as far as they shoot)

@@ -129,12 +129,13 @@ namespace Rts.Client.Ui
         {
             public readonly PictureView Picture = new PictureView("queue__picture", "queue__icon");
             public readonly Bar Progress = new Bar("queue__bar");
-            public int Shown = -2;
-            public QueueSlot() : base("queue__slot") { this.With(Picture, Progress); }
+            public readonly Label Number = Ui.Text("", "queue__number number");
+            public int Shown = -1, ShownNumber = -1;
+            public QueueSlot() : base("queue__slot") { this.With(Picture, Ui.Box("queue__shade"), Number, Progress); this.Show(false); }
         }
 
         private readonly HudState hud;
-        private readonly Label title, owner, kind, tier, metal, energy, voidEnergy, status, statusNumber, building, remaining;
+        private readonly Label title, owner, kind, tier, metal, energy, voidEnergy, status, statusNumber, building, remaining, total;
         private readonly RelationMark mark = new RelationMark();
         private readonly VisualElement pips, statusRow, production, facts;
         private readonly VisualElement productionLine = Ui.Box("divider");
@@ -148,11 +149,14 @@ namespace Rts.Client.Ui
         private uint shownLevels;
         private readonly UiButton cancelUpgrade;
         private readonly TurretSlot[] slots = new TurretSlot[World.TurretSlots];
-        private readonly QueueSlot[] queue = new QueueSlot[BaseView.QueueSlots];
+        private readonly QueueSlot[] queue = new QueueSlot[World.QueueTypes];
         private readonly Core core = new Core();
         private readonly VisualElement ring;
         private readonly TurretPicker picker;
-        private int shownBase = -1, shownTier = -1, shownStatus = -1, shownPercent = -1, shownSeconds = -1, shownOwner = -1, shownNames = -1;
+        private readonly SmoothShare capture = new SmoothShare();
+        private float captured;
+        private bool shownHome;
+        private int shownBase = -1, shownTier = -1, shownStatus = -1, shownPercent = -1, shownSeconds = -1, shownOwner = -1, shownNames = -1, shownTotal = -1;
         private BaseView view;
 
         public BasePanel(HudState hud, VisualElement overlay)
@@ -197,6 +201,7 @@ namespace Rts.Client.Ui
             }
 
             building = Ui.Text("", "production__name");
+            total = Ui.Text("", "production__total number");
             remaining = Ui.Text("", "production__time number");
             VisualElement row = Ui.Box("queue");
             for (int i = 0; i < queue.Length; i++)
@@ -208,8 +213,8 @@ namespace Rts.Client.Ui
                 row.Add(queue[i]);
             }
             production = Ui.Box("production").With(
-                row,
-                Ui.Box("production__now").With(building, Ui.Box("grow"), remaining));
+                Ui.Box("production__now").With(total, building, Ui.Box("grow"), remaining),
+                row);
 
             this.With(
                 Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, kind), facts, levels, Ui.Box("grow"), shieldRow, statusRow),
@@ -233,15 +238,17 @@ namespace Rts.Client.Ui
         public void Refresh(int index)
         {
             view = hud.Bases[index];
-            if (index != shownBase)
+            bool home = view.Info.IsExplored && view.Info.IsHome;
+            if (index != shownBase || home != shownHome)
             {
                 shownBase = index;
+                shownHome = home;
                 shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = shownShield = shownShieldNumber = -1;
                 title.text = Words.BaseName(index);
                 BaseKind type = view.Info.Kind;
-                kind.text = Words.Name(type);
-                kind.Show(type != BaseKind.Standard);
-                kind.style.color = HudState.Readable(BaseLayout.ColorOf(type));
+                kind.text = home ? "Home base" : Words.Name(type);
+                kind.Show(home || type != BaseKind.Standard);
+                kind.style.color = home ? HudState.Readable(hud.ColorOf(view.Info)) : HudState.Readable(BaseLayout.ColorOf(type));
                 core.Icon = Icons.Of(type);
                 voidBox.Show(type == BaseKind.Void);
                 picker.Close();
@@ -249,6 +256,7 @@ namespace Rts.Client.Ui
             BaseInfo info = view.Info;
             bool own = hud.OwnsSelectedBase(out _);
             ShowOwner(info);
+            captured = capture.Step(info.Index * 100000L + info.CapturingFaction, info.CaptureProgress, Time.unscaledDeltaTime);
             ShowTier(info, own);
             ShowShield(info);
             ShowStatus(info, own);
@@ -257,7 +265,7 @@ namespace Rts.Client.Ui
             if (own) { structures.Refresh(view); } else { levels.Set(info); }
 
             Color by = info.CapturingFaction > 0 ? hud.TextColorOf(info.CapturingFaction) : Color.white;
-            core.Set(info.IsExplored ? hud.ColorOf(info.Owner) : new Color(0.4f, 0.44f, 0.48f), info.IsVisible ? info.CaptureProgress : 0f, by);
+            core.Set(info.IsExplored ? hud.ColorOf(info) : new Color(0.4f, 0.44f, 0.48f), info.IsVisible ? captured : 0f, by);
             EnableInClassList("base--unseen", !info.IsVisible);
             for (int i = 0; i < slots.Length; i++) { slots[i].Set(hud, view.Turrets[i], info.Owner, own, info.IsVisible); }
             if (picker.IsShown())
@@ -276,11 +284,11 @@ namespace Rts.Client.Ui
         {
             int key = info.IsExplored ? info.Owner : -2;
             Relation side = info.IsExplored ? hud.RelationTo(info.Owner) : Relation.Neutral;
-            key = key * 8 + (int)side;
+            key = (key * 8 + (int)side) * 2 + (info.IsHome ? 1 : 0);
             if (key == shownOwner && shownNames == hud.NamesVersion) { return; }
             shownOwner = key;
             shownNames = hud.NamesVersion;
-            mark.Set(side, info.IsExplored ? hud.ColorOf(info.Owner) : HudState.NeutralColor);
+            mark.Set(side, info.IsExplored ? hud.ColorOf(info) : HudState.NeutralColor);
             owner.text = !info.IsExplored ? "Unknown" : side == Relation.Neutral ? "Neutral" : hud.TaggedNameOf(info.Owner);
         }
 
@@ -333,7 +341,7 @@ namespace Rts.Client.Ui
             int safe = hud.SecondsUntil(info.ProtectedUntil);
             if (!info.IsExplored) { state = 1; }
             else if (!info.IsVisible) { state = 2; }
-            else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = info.CaptureProgress; }
+            else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = captured; }
             else if (info.IsUpgrading) { state = 5; progress = info.UpgradeProgress; }
             else if (info.IsHome) { state = 11; }
             else if (safe > 0) { state = 10; progress = safe / hud.Data.CaptureProtection; }
@@ -356,7 +364,7 @@ namespace Rts.Client.Ui
                     case 7:
                     case 9: status.text = "Open to capture"; break;
                     case 10: status.text = "Protected"; break;
-                    case 11: status.text = "Home base, safe"; break;
+                    case 11: status.text = "Safe"; break;
                     default: status.text = ""; break;
                 }
                 bool bar = state >= 3 && state <= 5 || state == 10;
@@ -381,23 +389,37 @@ namespace Rts.Client.Ui
         {
             for (int i = 0; i < queue.Length; i++)
             {
-                int type = i < info.QueueLength ? (int)view.Queue[i] : -1;
+                int type = i < info.QueueTypes ? (int)view.Queue[i].Type : -1, number = type >= 0 ? view.Queue[i].Count : 0;
                 if (type != queue[i].Shown)
                 {
                     queue[i].Shown = type;
-                    queue[i].Picture.Set(type >= 0 ? hud.Pictures.Unit((UnitType)type, hud.Faction) : null, type >= 0 ? Icons.Of((UnitType)type) : Icon.None);
-                    queue[i].EnableInClassList("queue__slot--empty", type < 0);
+                    queue[i].Show(type >= 0);
                 }
+                if (type < 0) { continue; }
+                queue[i].Picture.Set(hud.Pictures.Unit((UnitType)type, hud.Faction), Icons.Of((UnitType)type));
+                if (number == queue[i].ShownNumber) { continue; }
+                queue[i].ShownNumber = number;
+                hud.Text.Clear().Add(number).To(queue[i].Number);
             }
             bool busy = info.QueueLength > 0;
+            if (info.QueueLength != shownTotal)
+            {
+                shownTotal = info.QueueLength;
+                hud.Text.Clear();
+                if (busy) { hud.Text.Add(shownTotal); }
+                hud.Text.To(total);
+            }
+            string waiting = hud.WhyWaiting(view);
+            building.EnableInClassList("production__name--waiting", waiting != null);
             queue[0].Progress.Show(busy);
             queue[0].Progress.Value = busy ? info.ProductionProgress : 0f;
             building.Show(busy);
-            remaining.Show(busy);
+            remaining.Show(busy && info.IsBuilding);
             if (!busy) { shownSeconds = -1; return; }
-            UnitDef unit = hud.Data.Units[(int)view.Queue[0]];
+            UnitDef unit = hud.Data.Units[(int)view.Queue[0].Type];
             int seconds = Mathf.CeilToInt(unit.BuildTime / hud.BuildSpeedOf(view) * (1f - info.ProductionProgress));
-            if (building.text != unit.Name) { building.text = unit.Name; }
+            string now = waiting ?? unit.Name;
+            if (building.text != now) { building.text = now; }
             if (seconds == shownSeconds) { return; }
             shownSeconds = seconds;
             hud.Text.Clear().AddClock(seconds).To(remaining);
@@ -422,18 +444,20 @@ namespace Rts.Client.Ui
 
         private void ClickQueue(int position, UiClick click)
         {
-            if (click.Right && view != null && position < view.Info.QueueLength) { hud.Context.Send(Command.CancelTraining(view.Info.Index, position)); }
+            if (view == null || position >= view.Info.QueueTypes) { return; }
+            UnitType type = view.Queue[position].Type;
+            if (click.Right) { hud.CancelTraining(view, type, click.Amount); } else { hud.Train(view, type, click.Amount); }
         }
 
         private void FillQueue(Tip t, int position)
         {
             if (view == null) { return; }
-            if (position >= view.Info.QueueLength) { return; }
-            UnitDef unit = hud.Data.Units[(int)view.Queue[position]];
+            if (position >= view.Info.QueueTypes) { return; }
+            UnitDef unit = hud.Data.Units[(int)view.Queue[position].Type];
             t.Title = unit.Name;
             t.HasCost = true;
             t.Cost = unit.Cost;
-            t.Body = "Right-click: cancel";
+            t.Body = "Right-click: one less\nShift: 5, Ctrl: 20";
         }
 
         private void FillSlot(Tip t, int slot)

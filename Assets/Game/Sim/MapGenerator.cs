@@ -6,7 +6,7 @@ namespace Rts.Sim
     {
         public int BaseCount = 150;
         /// <summary>Smallest distance between base centres. Lowered step by step if the bases do not fit.</summary>
-        public float MinBaseSpacing = 405f;
+        public float MinBaseSpacing = 608f;
         /// <summary>Distance bases keep from the map edge.</summary>
         public float EdgeMargin = 220f;
         public int AsteroidFields = 70;
@@ -26,7 +26,12 @@ namespace Rts.Sim
     public static class MapGenerator
     {
         /// <summary>Half the side of a map with this many bases, for the default spacing between them.</summary>
-        public static float HalfSizeFor(int bases) => MathF.Max(1050f, 3600f * MathF.Sqrt(bases / 150f));
+        public static float HalfSizeFor(int bases) => MathF.Max(1575f, 5400f * MathF.Sqrt(bases / 150f));
+
+        /// <summary>So many for each player at least: they keep the homes apart, and the map grows with them.</summary>
+        public const int BasesPerPlayer = 8;
+
+        public static int BasesFor(int bases, int players) => Math.Max(bases, players * BasesPerPlayer);
 
         /// <summary>
         /// Same arguments, same map. Makes more bases than asked for if there are more factions than bases. Throws

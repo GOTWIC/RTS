@@ -400,7 +400,7 @@ namespace Rts.Chatter.Tests
         {
             using (var match = new TestMatch(7, players: 8, brains: true))
             {
-                for (int i = 0; i < 20; i++) { match.Say(i % 2 == 0 ? "who is winning?" : "nice fight"); match.Run(30f); }
+                for (int i = 0; i < 30; i++) { match.Say(i % 2 == 0 ? "who is winning?" : "nice fight"); match.Run(30f); }
                 var texts = match.Real(l => l.Text.Length > 5).Select(l => l.Text.ToLowerInvariant()).ToList();
                 CollectionAssert.AllItemsAreUnique(texts);
                 Assert.Greater(texts.Count, 20);

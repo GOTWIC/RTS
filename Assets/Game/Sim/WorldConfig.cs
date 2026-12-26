@@ -55,7 +55,7 @@ namespace Rts.Sim
     {
         public ulong Seed = 1;
         /// <summary>The map spans -MapHalfSize..MapHalfSize on both axes.</summary>
-        public float MapHalfSize = 3600f;
+        public float MapHalfSize = 5400f;
         /// <summary>Simulation steps per second.</summary>
         public int TickRate = 20;
 

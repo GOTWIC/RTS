@@ -107,10 +107,10 @@ namespace Rts.Client.Ui
             Group(left, "Camera",
                 "Arrows|Move", "Wheel|Zoom", "Ins, Del|Turn", "Home|North", "Space|Last alert");
             Group(middle, "Ships",
-                "Right-click|Go, attack, capture", "A|Attack", "M|Move", "P|Patrol", "H|Hold",
+                "Right-click|Go, attack, capture", "Right-drag|Spread along a line", "A|Attack", "M|Move", "P|Patrol", "H|Hold",
                 "S|Stop", "C|Capture", "W|Wormhole", "Shift|Queue");
             Group(right, "Base",
-                "Q to T|Ships", "A to G|Special ships", "Shift|Fill queue", "U|Upgrade", "Z to N|Structures", "Right-click|Rally point");
+                "Q to T|Ships", "A to G|Special ships", "Shift, Ctrl|5, 20 ships", "Right-click a ship|One less", "U|Upgrade", "Z to N|Structures", "Right-click|Rally point");
             Group(right, "Interface", "Enter|Chat", "Tab|Players", "L|Clans", "F1|Controls", "Esc|Menu");
             Window.With(Head("Controls", close), Ui.Box("help").With(left, middle, right));
         }

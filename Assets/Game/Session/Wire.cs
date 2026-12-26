@@ -75,6 +75,9 @@ namespace Rts.Session
             }
             WriteFloat(w, c.Position.X);
             WriteFloat(w, c.Position.Z);
+            if (!forUnits) { return; }
+            w.WriteVar((uint)c.PathCount);
+            for (int i = 0; i < c.PathCount; i++) { WriteFloat(w, c.Path[i].X); WriteFloat(w, c.Path[i].Z); }
         }
 
         /// <summary>Checks only the format. World.Submit checks whether the command makes sense and is allowed.</summary>
@@ -99,6 +102,12 @@ namespace Rts.Session
                 c.ItemType = r.ReadSignedVar();
             }
             c.Position = new Vec2(ReadFloat(ref r), ReadFloat(ref r));
+            if (!forUnits) { return !r.Failed; }
+            uint points = r.ReadVar();
+            if (r.Failed || points > World.MaxPathPoints || points * 64L > r.BitsLeft) { return false; }
+            if (points > 0) { c.Path = new Vec2[points]; }
+            c.PathCount = (int)points;
+            for (int i = 0; i < c.PathCount; i++) { c.Path[i] = new Vec2(ReadFloat(ref r), ReadFloat(ref r)); }
             return !r.Failed;
         }
 
@@ -189,8 +198,8 @@ namespace Rts.Session
             WriteFloat(w, s.DamageRepaired);
             WriteFloat(w, s.MetalEarned);
             WriteFloat(w, s.EnergyEarned);
-            w.WriteSignedVar(s.MetalSpent);
-            w.WriteSignedVar(s.EnergySpent);
+            w.WriteSignedVar((int)MathF.Round(s.MetalSpent));
+            w.WriteSignedVar((int)MathF.Round(s.EnergySpent));
         }
 
         public static FactionInfo ReadFaction(ref BitReader r)

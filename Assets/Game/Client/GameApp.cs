@@ -110,9 +110,10 @@ namespace Rts.Client
         public static HostOptions MakeHost(MatchOptions options)
         {
             ulong seed = options.Seed != 0 ? options.Seed : (ulong)UnityEngine.Random.Range(1, int.MaxValue);
-            int bases = Mathf.Clamp(options.Bases, options.Opponents + 1, 400);
             int humans = options.Spectate ? 0 : 1;
             bool open = options.Port != 0;
+            // Room for some who join later: a running map cannot grow
+            int bases = Mathf.Min(MapGenerator.BasesFor(options.Bases, options.Opponents + humans + (open ? 8 : 0)), 400);
             return new HostOptions
             {
                 Port = options.Port,

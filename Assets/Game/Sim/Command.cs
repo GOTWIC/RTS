@@ -16,12 +16,16 @@ namespace Rts.Sim
         public EntityId Target;
         /// <summary>Base for base commands.</summary>
         public int BaseIndex;
-        /// <summary>Production queue position or turret slot.</summary>
+        /// <summary>Turret slot, or the number of ships to build or cancel.</summary>
         public int Slot;
         /// <summary>A <see cref="UnitType"/> or <see cref="TurretType"/>.</summary>
         public int ItemType;
         /// <summary>Shift-queue: run after the orders the units already have.</summary>
         public bool Queued;
+        /// <summary>For Move, AttackMove and Patrol: spreads the units evenly along this path instead.</summary>
+        public Vec2[] Path;
+        /// <summary>How many points of <see cref="Path"/> count. 0 for no path, otherwise 2 to <see cref="World.MaxPathPoints"/>.</summary>
+        public int PathCount;
 
         public static Command Move(EntityId[] units, int count, Vec2 position, bool queued = false) =>
             ForUnits(CommandType.Move, units, count, queued, position);
@@ -58,12 +62,23 @@ namespace Rts.Sim
         public static Command OpenWormhole(EntityId[] units, int count, Vec2 position) =>
             ForUnits(CommandType.OpenWormhole, units, count, false, position);
 
-        public static Command Train(int baseIndex, UnitType type) =>
-            new Command { Type = CommandType.TrainUnit, BaseIndex = baseIndex, ItemType = (int)type };
+        /// <summary>Spreads units evenly along a path.</summary>
+        /// <param name="type">Move, AttackMove or Patrol.</param>
+        public static Command Along(CommandType type, EntityId[] units, int count, Vec2[] path, int points, bool queued = false)
+        {
+            Command command = ForUnits(type, units, count, queued, path[points - 1]);
+            command.Path = path;
+            command.PathCount = points;
+            return command;
+        }
 
-        /// <summary>Removes a queue entry (0 is the one in progress) and refunds its full cost.</summary>
-        public static Command CancelTraining(int baseIndex, int queuePosition) =>
-            new Command { Type = CommandType.CancelTraining, BaseIndex = baseIndex, Slot = queuePosition };
+        /// <summary>They are paid for while they are built, so more can wait than there is money for.</summary>
+        public static Command Train(int baseIndex, UnitType type, int amount = 1) =>
+            new Command { Type = CommandType.TrainUnit, BaseIndex = baseIndex, ItemType = (int)type, Slot = amount };
+
+        /// <summary>Takes ships of a type off the list. The one in production goes last and what it cost so far comes back.</summary>
+        public static Command CancelTraining(int baseIndex, UnitType type, int amount = 1) =>
+            new Command { Type = CommandType.CancelTraining, BaseIndex = baseIndex, ItemType = (int)type, Slot = amount };
 
         public static Command SetRally(int baseIndex, Vec2 position) =>
             new Command { Type = CommandType.SetRally, BaseIndex = baseIndex, Position = position };

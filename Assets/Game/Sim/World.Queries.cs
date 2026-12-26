@@ -214,16 +214,16 @@ namespace Rts.Sim
             info.IsHome = IsSafeHome(b);
             info.ProtectedUntil = _tick < _bProtectedUntil[b] ? _bProtectedUntil[b] : 0;
             info.ShieldHp = _bShield[b];
-            info.ShieldDownUntil = _bShieldDownUntil[b];
+            info.ShieldDownUntil = IsShieldDown(b) ? _bShieldDownUntil[b] : 0;
             info.IsConquerable = _bActiveTurrets[b] == 0 && !info.IsHome;
             info.CapturingFaction = _bCapturer[b];
             info.CaptureProgress = MathF.Min(1f, _bCapture[b]);
             info.IsContested = _bContested[b] != 0;
             info.TurretCount = _bActiveTurrets[b];
-            info.IsBuilding = _bQueueCount[b] > 0;
+            info.IsBuilding = _bBuilding[b] != 0;
             if (info.IsBuilding)
             {
-                info.Building = (UnitType)_bQueue[b * ProductionSlots];
+                info.Building = (UnitType)_bQueue[b * QueueTypes];
                 info.ProductionProgress = Share(_bProduction[b], _data.Units[(int)info.Building].BuildTime);
             }
             if (!OwnsOrServer(viewer, owner)) return true;
@@ -241,7 +241,8 @@ namespace Rts.Sim
                 info.StructuresUpgrading |= (byte)(1 << s);
                 info.StructureProgress[(StructureType)s] = Share(done, LevelOf(b, (StructureType)s).UpgradeTime);
             }
-            info.QueueLength = _bQueueCount[b];
+            info.QueueTypes = _bQueueCount[b];
+            for (int k = 0; k < _bQueueCount[b]; k++) info.QueueLength += _bQueueAmount[b * QueueTypes + k];
             return true;
         }
 
@@ -276,12 +277,12 @@ namespace Rts.Sim
             return false;
         }
 
-        /// <summary>Unit types in the queue, the one in production first. Nothing unless the viewer owns the base.</summary>
-        public int GetProductionQueue(int viewer, int baseIndex, Span<UnitType> results)
+        /// <summary>What the base builds next: types with their numbers, the one in production first. Nothing unless the viewer owns the base.</summary>
+        public int GetProductionQueue(int viewer, int baseIndex, Span<QueueEntry> results)
         {
             if (!IsBaseIndex(baseIndex) || !OwnsOrServer(viewer, _bOwner[baseIndex])) return 0;
             int count = Math.Min(_bQueueCount[baseIndex], results.Length);
-            for (int k = 0; k < count; k++) results[k] = (UnitType)_bQueue[baseIndex * ProductionSlots + k];
+            for (int k = 0; k < count; k++) results[k] = new QueueEntry((UnitType)_bQueue[baseIndex * QueueTypes + k], _bQueueAmount[baseIndex * QueueTypes + k]);
             return count;
         }
 

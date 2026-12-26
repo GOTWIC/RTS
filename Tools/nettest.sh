@@ -5,7 +5,7 @@ dotnet build Server -c Release -v q -nologo > /dev/null || exit 1
 server=$(ls Server/bin/Release/*/rts-server.exe | head -1); port=$((20000 + RANDOM % 20000)); out="$(pwd -W 2>/dev/null || pwd)/Logs/nettest"
 rm -rf "$out"; mkdir -p "$out"
 serve() { exec "$server" --port $port --save "$out/world.save" --bases 24 --ai 3 --seed 4 --seconds "$1" >> "$out/server.log" 2>&1; }
-timeout 150 Builds/Windows/RTS.exe -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$out/player.log" -selftest "$out" -join $port > /dev/null 2>&1 & game=$!
+timeout 150 "${1:-Builds/Windows/RTS.exe}" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile "$out/player.log" -selftest "$out" -join $port > /dev/null 2>&1 & game=$!
 (serve 28)
 sleep 5
 (serve 120) & second=$!
