@@ -67,6 +67,34 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void LongHullsKeepClearOfEachOther()
+        {
+            World world = TestWorld.Create(1);
+            // Bow to stern, and side by side
+            EntityId ahead = world.Spawn(UnitType.Carrier, 1, 0f, 0f), behind = world.Spawn(UnitType.HeavyCarrier, 1, 0f, -27f);
+            EntityId left = world.Spawn(UnitType.Carrier, 1, 300f, 0f), right = world.Spawn(UnitType.Dreadnought, 1, 327f, 0f);
+            Vec2 line = world.Unit(ahead).Facing;
+            Assert.AreEqual(1f, Math.Abs(line.Z), 0.01f);
+            world.Run(20f);
+            Assert.Greater(Vec2.Distance(world.Unit(ahead).Position, world.Unit(behind).Position), 44f);
+            Assert.AreEqual(27f, Vec2.Distance(world.Unit(left).Position, world.Unit(right).Position), 0.5f);
+
+            // A fleet of them has room for every hull where it arrives
+            var fleet = new EntityId[5];
+            for (int k = 0; k < fleet.Length; k++) fleet[k] = world.Spawn((UnitType)((int)UnitType.Dreadnought + k % 4), 1, -300f + k * 60f, -300f);
+            world.Accept(1, Command.Move(fleet, fleet.Length, new Vec2(-200f, 200f)));
+            world.Run(80f);
+            for (int a = 0; a < fleet.Length; a++)
+                for (int b = a + 1; b < fleet.Length; b++)
+                {
+                    UnitInfo one = world.Unit(fleet[a]), other = world.Unit(fleet[b]);
+                    Vec2 between = one.Position - other.Position;
+                    float along = Math.Max(Math.Abs(Vec2.Dot(between, one.Facing)), Math.Abs(Vec2.Dot(between, other.Facing))) / between.Length;
+                    Assert.Greater(between.Length, 24f + 20f * along * along);
+                }
+        }
+
+        [Test]
         public void MapsHaveSpecialBases([Values(12, 40, 150)] int bases)
         {
             GameData data = GameData.CreateDefault();

@@ -99,6 +99,30 @@ namespace Rts.Client.Editor
                 return Elapsed > 15 && Shot("play_far");
             });
 
+            // Two fleets of large ships meet in empty space
+            Vec2 arena = default;
+            Do("large ships fight", 60, () =>
+            {
+                if (shots < 5)
+                {
+                    shots = 5;
+                    arena = EmptySpace();
+                    app.Host.Post(game =>
+                    {
+                        Fleet(game.World, 1, arena + new Vec2(-75, -20), new Vec2(1, 0), UnitType.Carrier, UnitType.HeavyCarrier, UnitType.Dreadnought, UnitType.ShieldShip, UnitType.VoidDestroyer, UnitType.VoidFighter, UnitType.VoidFighter, UnitType.VoidArtillery, UnitType.Jammer);
+                        Fleet(game.World, 2, arena + new Vec2(75, 20), new Vec2(-1, 0), UnitType.SuperDreadnought, UnitType.Dreadnought, UnitType.Carrier, UnitType.Stealth, UnitType.Stealth, UnitType.Frigate, UnitType.Frigate, UnitType.RadarShip, UnitType.Support);
+                    });
+                }
+                Look(new Vector3(arena.X, 0, arena.Z), Elapsed < 7 ? 190 : 110);
+                if (shots == 5 && Elapsed > 3) { shots = 6; Shot("play_large_1"); }
+                if (shots == 6 && Elapsed > 6) { shots = 7; Shot("play_large_2"); }
+                if (shots == 7 && Elapsed > 11) { shots = 8; Shot("play_large_3"); }
+                if (Elapsed > 11) { foreach (UnitView u in Match.Units.Units) { if (u.Type == (int)UnitType.HeavyCarrier) { Look(u.Position, 70); break; } } }
+                if (Elapsed < 15 || Match.Units.Units.Count(u => u.Type == (int)UnitType.Interceptor || u.Type == (int)UnitType.HeavyFighter) < 6) { return false; }
+                shots = 0;
+                return Shot("play_large_4");
+            });
+
             // Playing: orders have to reach the server and come back
             Do("solo match starts", 20, () =>
             {
@@ -202,6 +226,34 @@ namespace Rts.Client.Editor
             Match.Camera.FocusOn(place);
             Match.Camera.SetDistance(distance);
             return true;
+        }
+
+        /// <summary>The point of the map that is farthest from any base.</summary>
+        private static Vec2 EmptySpace()
+        {
+            Vec2 best = default;
+            float room = 0;
+            float half = Match.Game.Bases.Max(b => Mathf.Max(Mathf.Abs(b.Info.Position.X), Mathf.Abs(b.Info.Position.Z))) * 0.9f;
+            for (float x = -half; x <= half; x += half / 20)
+            {
+                for (float z = -half; z <= half; z += half / 20)
+                {
+                    var at = new Vec2(x, z);
+                    float free = Match.Game.Bases.Min(b => Vec2.Distance(b.Info.Position, at));
+                    if (free > room) { room = free; best = at; }
+                }
+            }
+            return best;
+        }
+
+        private static void Fleet(Sim.World world, int faction, Vec2 at, Vec2 ahead, params UnitType[] types)
+        {
+            var side = new Vec2(-ahead.Z, ahead.X);
+            for (int i = 0; i < types.Length; i++)
+            {
+                EntityId ship = world.SpawnUnit(types[i], faction, at + side * ((i % 3 - 1) * 42f) - ahead * (i / 3 * 34f));
+                world.Submit(faction, Command.AttackMove(new[] { ship }, 1, at + ahead * 60f + side * ((i % 3 - 1) * 42f)));
+            }
         }
 
         private static Vector3 HomeBase()

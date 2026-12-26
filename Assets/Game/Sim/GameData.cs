@@ -89,6 +89,8 @@ namespace Rts.Sim
         public float Acceleration = 40f;
         public float TurnRateDegrees = 180f;
         public float Radius = 4f;
+        /// <summary>For hulls much longer than wide: half their length, to keep others off bow and stern. 0 for round ones.</summary>
+        public float HalfLength;
         public float Vision = 200f;
         /// <summary>How far an idle or attack-moving unit looks for something to do. At least the weapon range is used.</summary>
         public float AcquireRange = 140f;
@@ -381,7 +383,7 @@ namespace Rts.Sim
                     {
                         Name = "Dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4200, 1700),
                         BuildTime = 180f, MaxHp = 20000f, Armour = ArmourClass.Heavy, Speed = 14f, Acceleration = 4f,
-                        TurnRateDegrees = 14f, Radius = 12f, Vision = 260f, AcquireRange = 200f, Population = 20,
+                        TurnRateDegrees = 14f, Radius = 12f, HalfLength = 22f, Vision = 260f, AcquireRange = 200f, Population = 20,
                         TargetPriority = 0.9f, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
@@ -397,7 +399,7 @@ namespace Rts.Sim
                     {
                         Name = "Super dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4500, 2000),
                         BuildTime = 240f, MaxHp = 16000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
-                        TurnRateDegrees = 10f, Radius = 12.5f, Vision = 260f, AcquireRange = 340f, Population = 24,
+                        TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 260f, AcquireRange = 340f, Population = 24,
                         TargetPriority = 1.1f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
@@ -409,14 +411,14 @@ namespace Rts.Sim
                     {
                         Name = "Carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3400, 1300),
                         BuildTime = 160f, MaxHp = 22000f, Armour = ArmourClass.Heavy, Speed = 15f, Acceleration = 4f,
-                        TurnRateDegrees = 13f, Radius = 13f, Vision = 320f, AcquireRange = 280f, Population = 20, FormationRank = 3,
+                        TurnRateDegrees = 13f, Radius = 13f, HalfLength = 25f, Vision = 320f, AcquireRange = 280f, Population = 20, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.Interceptor, Capacity = 12, BuildTime = 30f, LaunchTime = 0.4f, Range = 260f }
                     },
                     new UnitDef
                     {
                         Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
                         BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
-                        TurnRateDegrees = 12f, Radius = 13f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
+                        TurnRateDegrees = 12f, Radius = 13f, HalfLength = 23f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f, SideLaunch = true }
                     },
                     // Void bases. The three warships cost eight times as much as their ordinary counterparts and are twice as fast

@@ -407,8 +407,13 @@ namespace Rts.Sim
         private float SpacingOf(int from, int count)
         {
             float largest = 0f;
-            for (int k = from; k < from + count; k++) largest = MathF.Max(largest, _unitStats[_uType[_commandUnits[k]]].Radius);
-            return largest * 2f * FormationSpacing;
+            for (int k = from; k < from + count; k++)
+            {
+                // Rows are 0.7 of this apart, and one hull must fit behind another
+                int type = _uType[_commandUnits[k]];
+                largest = MathF.Max(largest, MathF.Max(_unitRadius[type] * FormationSpacing, (_unitRadius[type] + _unitBeyond[type]) * 1.42f));
+            }
+            return largest * 2f;
         }
 
         // From the first row to the last, with half a gap at both ends.

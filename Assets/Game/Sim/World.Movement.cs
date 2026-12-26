@@ -87,7 +87,8 @@ namespace Rts.Sim
         {
             bool moving = speed > 0f;
             float room = moving ? 1.25f : 1f;
-            float search = (radius + _largestUnitRadius) * room;
+            float beyond = _unitBeyond[_uType[self]];
+            float search = (radius + beyond + _largestUnitRadius + _largestBeyond) * room;
             SpatialGrid grid = _grid;
             int x0 = grid.CellCoordinate(position.X - search), x1 = grid.CellCoordinate(position.X + search);
             int z0 = grid.CellCoordinate(position.Z - search), z1 = grid.CellCoordinate(position.Z + search);
@@ -103,8 +104,15 @@ namespace Rts.Sim
                     float dx = position.X - positions[k].X, dz = position.Z - positions[k].Z;
                     float d2 = dx * dx + dz * dz;
                     float touch = (radius + grid.Radii[k]) * room;
-                    if (d2 >= touch * touch) continue;
                     int other = grid.Items[k];
+                    float otherBeyond = _unitBeyond[_uType[other]];
+                    if (beyond + otherBeyond > 0f && d2 > 1e-6f)
+                    {
+                        // Long hulls need more room ahead and behind than at their sides
+                        float a = dx * _uFacing[self].X + dz * _uFacing[self].Z, b = dx * _uFacing[other].X + dz * _uFacing[other].Z;
+                        touch += (beyond * a * a + otherBeyond * b * b) / d2 * room;
+                    }
+                    if (d2 >= touch * touch) continue;
                     if (other == self || _units.Alive[other] == 0) continue;
 
                     float overlap;

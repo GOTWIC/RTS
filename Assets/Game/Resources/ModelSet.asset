@@ -897,83 +897,43 @@ MonoBehaviour:
       Weld: []
       Core: []
   - Designs:
-    - Name: VoidArtillery
+    - Name: Ship_VoidArtillery
       Parts:
       - Name: Body
         Motion: 0
         SpinSpeed: 26
         Local:
-          e00: 1.1428572
+          e00: 1
           e01: 0
           e02: 0
           e03: 0
           e10: 0
-          e11: 1.1428572
+          e11: 1
           e12: 0
           e13: 0
           e20: 0
           e21: 0
-          e22: 1.1428572
+          e22: 1
           e23: 0
           e30: 0
           e31: 0
           e32: 0
           e33: 1
         Lods:
-        - {fileID: 4300000, guid: 671febe8cfacd2e4196e800fc113b33c, type: 2}
-        - {fileID: 4300000, guid: 88cf22a8f7ef50746974e144c5ab8bed, type: 2}
-        - {fileID: 4300000, guid: f8ab2f9f3a3ce9849988f7e34580ddac, type: 2}
-        - {fileID: 4300000, guid: c35ebf85cd0535445866bed87497e2ee, type: 2}
+        - {fileID: 4300000, guid: a06039664c0edc448afddf422a6b7c72, type: 2}
+        - {fileID: 4300000, guid: 2be59396306ec614295d72c7e5a9f2ff, type: 2}
+        - {fileID: 4300000, guid: bfb3d6151f067914f8b31f9d33aea897, type: 2}
+        - {fileID: 4300000, guid: dd58570ae2f1a3b45acb81616ef589d3, type: 2}
         Materials:
-        - {fileID: 2100000, guid: 6dbd522888c1bcd45aea32a6da22e4c8, type: 2}
-      Radius: 6.7032514
+        - {fileID: 2100000, guid: db8668bf6a8aae248adf92ce9c2ce13f, type: 2}
+      Radius: 7.342527
       Muzzles:
-      - {x: 0, y: 0.28286812, z: 6.8640165}
+      - {x: 0, y: 0.09460138, z: 7.6175523}
       Grips: []
       Engines:
-      - {x: -0.56285185, y: -0.20118448, z: -5.158499}
-      - {x: 0.56285185, y: -0.20118448, z: -5.158499}
-      Bays: []
-      Smoke: []
-      Weld: []
-      Core: []
-    - Name: VoidArtillery
-      Parts:
-      - Name: Body
-        Motion: 0
-        SpinSpeed: 26
-        Local:
-          e00: 1.1428572
-          e01: 0
-          e02: 0
-          e03: 0
-          e10: 0
-          e11: 1.1428572
-          e12: 0
-          e13: 0
-          e20: 0
-          e21: 0
-          e22: 1.1428572
-          e23: 0
-          e30: 0
-          e31: 0
-          e32: 0
-          e33: 1
-        Lods:
-        - {fileID: 4300000, guid: b048bc55935a8764b89ce8256d71b5ab, type: 2}
-        - {fileID: 4300000, guid: 2766476c6332aa6468300472e7907316, type: 2}
-        - {fileID: 4300000, guid: 172907a3518101942bcff4df998ff9a5, type: 2}
-        - {fileID: 4300000, guid: 24f8a47670e7dbb4080ce2e68f172a7a, type: 2}
-        Materials:
-        - {fileID: 2100000, guid: abaa17239bceb9c4c84c65f071e568a4, type: 2}
-      Radius: 6.993167
-      Muzzles:
-      - {x: 0, y: 0.64231086, z: 7.3302107}
-      Grips: []
-      Engines:
-      - {x: -0.79696393, y: -0.23434952, z: -4.76087}
-      - {x: 0.79696393, y: -0.23434952, z: -4.76087}
-      - {x: 0, y: -0.23434952, z: -4.76087}
+      - {x: -0.87206644, y: -0.04413647, z: -4.4724603}
+      - {x: 0.87206644, y: -0.04413647, z: -4.4724603}
+      - {x: 0, y: -0.024316777, z: -4.1751647}
       Bays: []
       Smoke: []
       Weld: []

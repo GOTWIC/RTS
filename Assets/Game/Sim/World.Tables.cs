@@ -124,6 +124,8 @@ namespace Rts.Sim
         private float[] _damageTable; // damage type * ArmourClassCount + armour
         private Vec2[] _turretDirections;
         private float _largestUnitRadius;
+        private float[] _unitBeyond; // How far bow and stern stick out of the circle
+        private float _largestBeyond;
         private float _baseGridReach;
 
         private void BuildTables()
@@ -131,6 +133,7 @@ namespace Rts.Sim
             int unitTypes = _data.Units.Length, turretTypes = _data.Turrets.Length;
             _unitStats = new UnitRuntime[unitTypes];
             _unitRadius = new float[unitTypes];
+            _unitBeyond = new float[unitTypes];
             _turretStats = new TurretRuntime[turretTypes];
             _weapons = new WeaponRuntime[unitTypes * 2 + turretTypes];
             float longestReach = 0f;
@@ -177,6 +180,8 @@ namespace Rts.Sim
                 };
                 _unitRadius[t] = def.Radius;
                 _largestUnitRadius = MathF.Max(_largestUnitRadius, def.Radius);
+                _unitBeyond[t] = MathF.Max(0f, def.HalfLength - def.Radius);
+                _largestBeyond = MathF.Max(_largestBeyond, _unitBeyond[t]);
                 longestReach = MathF.Max(longestReach, _unitStats[t].AcquireRange);
                 if (armed)
                 {
