@@ -290,7 +290,7 @@ namespace Rts.Sim.Tests
             EntityId gun = world.Spawn(UnitType.Artillery, 2, -640f, -640f);
             world.Accept(2, Command.HoldPosition(new[] { gun }, 1));
             EntityId spotter = world.Spawn(UnitType.Scout, 2, -600f, -600f);
-            world.RunUntil(() => world.Turret(0, 0).Hp < 500f, 30f, "turret damage");
+            world.RunUntil(() => world.Turret(0, 0).Hp < world.Turret(0, 0).MaxHp - 50f, 30f, "turret damage");
             world.KillUnit(gun);
             world.KillUnit(spotter);
             EntityId[] support = { world.Spawn(UnitType.Support, 1, -600f, -800f) };

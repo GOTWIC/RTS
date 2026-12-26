@@ -415,7 +415,7 @@ namespace Rts.Ai
                 front.Target = choice;
                 front.Attacking = true;
                 front.StartedAt = lastAttack = world.Tick;
-                front.GivesUpAt = world.Tick + (int)((180f + 1.6f * Vec2.Distance(center, PositionOf(choice)) / slowest) * world.TickRate);
+                front.GivesUpAt = world.Tick + (int)((400f + 1.6f * Vec2.Distance(center, PositionOf(choice)) / slowest) * world.TickRate);
                 Advance(front, PositionOf(choice));
                 return;
             }

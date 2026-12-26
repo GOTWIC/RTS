@@ -1057,18 +1057,18 @@ MonoBehaviour:
         - {fileID: 4300000, guid: a902f21a0fa3e2f478c92879a5fc8e54, type: 2}
         Materials:
         - {fileID: 2100000, guid: 407c63abec1fb594693a3da33f7c46fe, type: 2}
-      Radius: 2.9954705
+      Radius: 3.0964947
       Muzzles:
       - {x: 0, y: 0, z: 2.07}
       Grips: []
       Engines:
-      - {x: -0.31688887, y: -0.08341442, z: -1.8987744}
-      - {x: 0.31688887, y: -0.08341442, z: -1.8987744}
+      - {x: -0.3269968, y: -0.08332262, z: -1.5057153}
+      - {x: 0.3269968, y: -0.08332262, z: -1.5057153}
       Bays: []
       Smoke: []
       Weld: []
       Core:
-      - {x: 0, y: 1.5580617, z: 0.6369713}
+      - {x: 0, y: 0.2958041, z: -0.0081646675}
   - Designs:
     - Name: Ship_ShieldShip
       Parts:

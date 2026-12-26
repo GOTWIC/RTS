@@ -268,7 +268,7 @@ namespace Rts.Sim
         public TurretType[] StartTurrets = { TurretType.Laser, TurretType.Flak };
         public UnitType[] StartUnits = { UnitType.Scout, UnitType.Fighter, UnitType.Fighter, UnitType.Fighter };
         /// <summary>Hard limit per faction, whatever its bases allow.</summary>
-        public int MaxPopulation = 400;
+        public int MaxPopulation = 800;
 
         // Wormholes
         public float WormholeTime = 20f;
@@ -502,7 +502,7 @@ namespace Rts.Sim
                 {
                     new TurretDef
                     {
-                        Name = "Missile", Cost = new Cost(180, 80), BuildTime = 20f, MaxHp = 600f, TurnRateDegrees = 120f,
+                        Name = "Missile", Cost = new Cost(180, 80), BuildTime = 20f, MaxHp = 3600f, TurnRateDegrees = 120f,
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 18f, Range = 210f,
@@ -511,7 +511,7 @@ namespace Rts.Sim
                     },
                     new TurretDef
                     {
-                        Name = "Laser", Cost = new Cost(140, 60), BuildTime = 15f, MaxHp = 550f, TurnRateDegrees = 240f,
+                        Name = "Laser", Cost = new Cost(140, 60), BuildTime = 15f, MaxHp = 3300f, TurnRateDegrees = 240f,
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Instant, DamageType = DamageType.Laser, Damage = 5f, Range = 170f,
@@ -520,7 +520,7 @@ namespace Rts.Sim
                     },
                     new TurretDef
                     {
-                        Name = "Flak", Cost = new Cost(120, 30), BuildTime = 12f, MaxHp = 550f, TurnRateDegrees = 300f,
+                        Name = "Flak", Cost = new Cost(120, 30), BuildTime = 12f, MaxHp = 3300f, TurnRateDegrees = 300f,
                         Weapon = new WeaponDef
                         {
                             Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 3.6f, Range = 140f,
@@ -603,19 +603,19 @@ namespace Rts.Sim
                 {
                     new BaseTierDef
                     {
-                        Population = 25, Vision = 300f, UpgradeCost = new Cost(300, 150), UpgradeTime = 40f,
+                        Population = 50, Vision = 300f, UpgradeCost = new Cost(300, 150), UpgradeTime = 40f,
                         MaxStructureLevel = 2, NeutralStructureLevel = 1, NeutralShieldLevel = 1,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak }
                     },
                     new BaseTierDef
                     {
-                        Population = 40, Vision = 340f, UpgradeCost = new Cost(800, 400), UpgradeTime = 70f,
+                        Population = 80, Vision = 340f, UpgradeCost = new Cost(800, 400), UpgradeTime = 70f,
                         MaxStructureLevel = 4, NeutralStructureLevel = 3, NeutralShieldLevel = 1,
                         NeutralGarrison = new[] { TurretType.Laser, TurretType.Flak, TurretType.Missile }
                     },
                     new BaseTierDef
                     {
-                        Population = 60, Vision = 380f,
+                        Population = 120, Vision = 380f,
                         MaxStructureLevel = 5, NeutralStructureLevel = 4, NeutralShieldLevel = 2,
                         NeutralGarrison = new[]
                         {
