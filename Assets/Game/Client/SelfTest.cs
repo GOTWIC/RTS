@@ -52,6 +52,7 @@ namespace Rts.Client
             string[] args = Environment.GetCommandLineArgs();
             if (Array.IndexOf(args, "-hands") >= 0) { yield return Hands(app); yield return End(); yield break; }
             if (Array.IndexOf(args, "-soak") >= 0) { yield return Soak(app); yield return End(); yield break; }
+            if (Array.IndexOf(args, "-continue") >= 0) { yield return Continue(app); yield return End(); yield break; }
             int join = Array.IndexOf(args, "-join");
             if (join >= 0) { yield return Network(app, ushort.Parse(args[join + 1])); yield return End(); yield break; }
 
@@ -130,7 +131,26 @@ namespace Rts.Client
             }
             match.Leave();
             yield return Until(() => app.Match == null && app.HasSavedMatch, 10f, "leaving saves the match");
+            yield return Continue(app);
             yield return End();
+        }
+
+        // Alone it opens whatever test.save holds, such as a copy of a match from an older build
+        private IEnumerator Continue(GameApp app)
+        {
+            app.ContinueSavedMatch();
+            yield return Until(() => app.Match != null && app.Match.Game.IsReady && app.Match.Game.Bases.Any(b => b.IsOwnedBy(app.Match.Game.Faction)), 20f, "a saved match continues");
+            if (app.Match == null) { yield break; }
+            yield return new WaitForSecondsRealtime(5f);
+            MatchView match = app.Match;
+            int start = match.Game.Bases.First(b => b.IsOwnedBy(match.Game.Faction)).Info.Index;
+            match.Camera.FocusOn(new Vector3(match.Game.Bases[start].Info.Position.X, 0f, match.Game.Bases[start].Info.Position.Z), true);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Picture("continued");
+            var server = app.Host.Current;
+            report.WriteLine($"continued: minute {server.Tick / 1200f:0.0}, {match.Game.Bases.Count(b => b.IsOwnedBy(match.Game.Faction))} bases, {Own(match)} ships, population {match.Game.Economy.Population} / {match.Game.Economy.PopulationCap}, server {server.MeanTickMs:0.00} ms per tick");
+            match.Leave();
+            yield return Until(() => app.Match == null && app.HasSavedMatch, 10f, "it is saved again");
         }
 
         // More ships in one place than a match normally sees, then two of the largest fleets there can be

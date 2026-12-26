@@ -145,7 +145,16 @@ namespace Rts.Sim.Tests
                 Assert.IsFalse(World.TryLoad(bad, config, out _, out error));
                 Assert.AreNotEqual(LoadError.None, error);
             }
+            StateStream old = world.WriteSave(4);
+            var previous = new byte[old.Position];
+            Array.Copy(old.Buffer, previous, previous.Length);
+            Assert.Less(previous.Length, save.Length);
+            Assert.IsTrue(World.TryLoad(previous, config, out World older, out error), error.ToString());
+            Assert.AreEqual(world.ComputeStateHash(), older.ComputeStateHash());
             var version = (byte[])save.Clone();
+            version[4] = 3;
+            Assert.IsFalse(World.TryLoad(version, config, out _, out error));
+            Assert.AreEqual(LoadError.UnsupportedVersion, error);
             version[4] = 99;
             Assert.IsFalse(World.TryLoad(version, config, out _, out error));
             Assert.AreEqual(LoadError.UnsupportedVersion, error);

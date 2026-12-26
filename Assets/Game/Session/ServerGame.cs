@@ -37,6 +37,8 @@ namespace Rts.Session
             /// <summary>Lets clients watch without playing. They see the whole map, so only for matches of AIs or friends.</summary>
             public bool AllowSpectators;
             public bool AllowClans = true;
+            /// <summary>A match on this computer only: whoever connects is its one player, whatever the token.</summary>
+            public bool SinglePlayer;
             /// <summary>Computer players found and join clans among themselves.</summary>
             public bool AiClans = true;
             /// <summary>0 allows a third of all players, so a clan can't win just by inviting everyone.</summary>
@@ -235,8 +237,9 @@ namespace Rts.Session
             Player known = null;
             foreach (Player p in players)
             {
-                if (p != null && p.TokenHash == hash) { known = p; break; }
+                if (p != null && (p.TokenHash == hash || settings.SinglePlayer && p.TokenHash.Length > 0)) { known = p; break; }
             }
+            if (known != null) { known.TokenHash = hash; }
             // The same person from a second window or after a dropped line: the new connection wins
             if (known != null) { Dismiss(known, RefuseReason.Replaced); }
             if (clients.Count >= settings.MaxConnections) { Refuse(connection, RefuseReason.ServerFull); return; }

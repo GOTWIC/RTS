@@ -196,7 +196,7 @@ All numbers are in `GameData`.
 
 `World.cs` holds the state and the tick order. The other `World.*.cs` files each hold one system: Units (orders and
 targets), Movement, Combat, Bases, Factions (economy, alliances, victory), Vision, Commands, Queries, Persistence.
-Whoever adds state must add it to `SyncState` in `World.Persistence.cs` and raise `SaveVersion`; saving, loading and
+Whoever adds state must add it to `SyncState` in `World.Persistence.cs` and raise `SaveVersion` (skip it for a lower `StateStream.Version`, so that older saves still load); saving, loading and
 hashing then all follow.
 
 ## Other types

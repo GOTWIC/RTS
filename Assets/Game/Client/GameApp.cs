@@ -120,7 +120,7 @@ namespace Rts.Client
                 Name = open ? (string.IsNullOrWhiteSpace(options.PlayerName) ? "Commander" : options.PlayerName.Trim()) + "'s match" : null,
                 HumanSlots = humans,
                 Difficulty = options.Difficulty,
-                Session = new ServerGame.Settings { AllowSpectators = options.Spectate, AllowLateJoin = open, MaxConnections = open ? 64 : 2 },
+                Session = new ServerGame.Settings { AllowSpectators = options.Spectate, AllowLateJoin = open, SinglePlayer = !open && !options.Spectate, MaxConnections = open ? 64 : 2 },
                 World = new WorldConfig
                 {
                     Seed = seed,

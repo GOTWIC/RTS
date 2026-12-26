@@ -23,6 +23,8 @@ namespace Rts.Sim
         public readonly bool IsWriting;
         public byte[] Buffer;
         public int Position;
+        /// <summary>Layout of the data, for older saves.</summary>
+        public int Version;
         private int _end;
 
         private StateStream(bool writing, byte[] buffer, int position, int end)

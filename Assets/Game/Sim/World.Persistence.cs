@@ -8,6 +8,7 @@ namespace Rts.Sim
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
         private const int SaveVersion = 5;
+        private const int OldestSaveVersion = 4; // Without blocked turret slots
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -55,13 +56,14 @@ namespace Rts.Sim
                 header.Sync(ref length);
                 header.Sync(ref checksum);
                 if (magic != SaveMagic) throw new StateFormatException(LoadError.BadHeader);
-                if (version != SaveVersion) throw new StateFormatException(LoadError.UnsupportedVersion);
+                if (version < OldestSaveVersion || version > SaveVersion) throw new StateFormatException(LoadError.UnsupportedVersion);
                 if (length > data.Length - HeaderSize) throw new StateFormatException(LoadError.Truncated);
                 if (length != data.Length - HeaderSize) throw new StateFormatException(LoadError.InvalidData);
                 if (StateStream.Hash(new ReadOnlySpan<byte>(data, HeaderSize, (int)length)) != checksum)
                     throw new StateFormatException(LoadError.ChecksumMismatch);
 
                 StateStream s = StateStream.Reader(data, HeaderSize, data.Length);
+                s.Version = version;
                 loaded.SyncCompatibility(s);
                 loaded.SyncState(s);
                 s.Check(s.AtEnd);
@@ -81,16 +83,18 @@ namespace Rts.Sim
         public ulong ComputeStateHash()
         {
             if (_hashStream == null) _hashStream = StateStream.Writer(1 << 16);
+            _hashStream.Version = SaveVersion;
             _hashStream.Rewind();
             SyncState(_hashStream);
             return StateStream.Hash(new ReadOnlySpan<byte>(_hashStream.Buffer, 0, _hashStream.Position));
         }
 
-        private StateStream WriteSave()
+        /// <param name="version">An older layout, to test that it can still be read.</param>
+        internal StateStream WriteSave(int version = SaveVersion)
         {
             StateStream s = StateStream.Writer(1 << 18);
+            s.Version = version;
             uint magic = SaveMagic;
-            int version = SaveVersion;
             long length = 0;
             ulong checksum = 0;
             s.Sync(ref magic);
@@ -230,7 +234,7 @@ namespace Rts.Sim
             s.Sync(_tFacing, turrets);
             s.Sync(_tHp, turrets);
             s.Sync(_tProgress, turrets);
-            s.Sync(_tBlockedUntil, turrets);
+            if (s.Version >= 5) s.Sync(_tBlockedUntil, turrets);
             s.Sync(_tTarget, turrets);
             s.Sync(_tNextFire, turrets);
             for (int t = 0; t < turrets && !s.IsWriting; t++)

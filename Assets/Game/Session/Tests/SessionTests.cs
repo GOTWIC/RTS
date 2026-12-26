@@ -407,6 +407,21 @@ namespace Rts.Session.Tests
             }
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void OnlyAMatchForOneIsContinuedWithAnotherToken(bool single)
+        {
+            var net = new Loopback();
+            ClientGame a = net.Join("Ann", "token-ann-1", out _);
+            net.Run(50);
+            var settings = new ServerGame.Settings { SinglePlayer = single };
+            Assert.IsTrue(ServerGame.TryLoad(net.Server.Save(), Loopback.Config(), net.Send, settings, null, out ServerGame loaded));
+            net.Host(loaded);
+            ClientGame back = net.Join("Ann B", "token-other-1", out _);
+            net.Run(5);
+            Assert.AreEqual(single, a.Faction == back.Faction);
+        }
+
         [Test]
         public void ChatReachesTheRightPeopleAndIsLimited()
         {
