@@ -180,7 +180,7 @@ namespace Rts.Sim
                 };
                 _unitRadius[t] = def.Radius;
                 _largestUnitRadius = MathF.Max(_largestUnitRadius, def.Radius);
-                _unitBeyond[t] = MathF.Max(0f, def.HalfLength - def.Radius);
+                _unitBeyond[t] = def.HalfLength > def.Radius ? def.HalfLength - def.Radius + 3f : 0f; // Bow and stern do not touch either
                 _largestBeyond = MathF.Max(_largestBeyond, _unitBeyond[t]);
                 longestReach = MathF.Max(longestReach, _unitStats[t].AcquireRange);
                 if (armed)

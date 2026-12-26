@@ -76,7 +76,7 @@ namespace Rts.Sim.Tests
             Vec2 line = world.Unit(ahead).Facing;
             Assert.AreEqual(1f, Math.Abs(line.Z), 0.01f);
             world.Run(20f);
-            Assert.Greater(Vec2.Distance(world.Unit(ahead).Position, world.Unit(behind).Position), 44f);
+            Assert.Greater(Vec2.Distance(world.Unit(ahead).Position, world.Unit(behind).Position), 50f);
             Assert.AreEqual(27f, Vec2.Distance(world.Unit(left).Position, world.Unit(right).Position), 0.5f);
 
             // Several of them fly alone: side by side, none waits for another

@@ -101,6 +101,7 @@ namespace Rts.Client.Editor
 
             // Two fleets of large ships meet in empty space
             Vec2 arena = default;
+            int craft = 0;
             Do("large ships fight", 60, () =>
             {
                 if (shots < 5)
@@ -118,7 +119,9 @@ namespace Rts.Client.Editor
                 if (shots == 6 && Elapsed > 6) { shots = 7; Shot("play_large_2"); }
                 if (shots == 7 && Elapsed > 11) { shots = 8; Shot("play_large_3"); }
                 if (Elapsed > 11) { foreach (UnitView u in Match.Units.Units) { if (u.Type == (int)UnitType.HeavyCarrier) { Look(u.Position, 70); break; } } }
-                if (Elapsed < 15 || Match.Units.Units.Count(u => u.Type == (int)UnitType.Interceptor || u.Type == (int)UnitType.HeavyFighter) < 6) { return false; }
+                // The most at one time: they are shot down again soon
+                craft = Math.Max(craft, Match.Units.Units.Count(u => u.Type == (int)UnitType.Interceptor || u.Type == (int)UnitType.HeavyFighter));
+                if (Elapsed < 15 || craft < 6) { return false; }
                 shots = 0;
                 return Shot("play_large_4");
             });
