@@ -76,7 +76,8 @@ namespace Rts.Client.Editor
 
         private static Mouse mouse;
         private static int path;
-        private static EntityId[] squad;
+        private static int joined;
+        private static EntityId[] squad, crew;
         private static double wait;
 
         private static void Pointer(Vec2 place, bool right)
@@ -264,6 +265,32 @@ namespace Rts.Client.Editor
                         InputSystem.RemoveDevice(mouse);
                         return Shot("play_diamond_4");
                 }
+            });
+            Do("a new ship joins the nearest group", 45, () =>
+            {
+                Vector3 home = HomeBase();
+                Vec2 place = new Vec2(home.x, home.z) + new Vec2(home.x > 0 ? -130f : 130f, home.z > 0 ? -90f : 90f);
+                Look(new Vector3(place.X, 0, place.Z), 210);
+                if (joined == 0)
+                {
+                    int me = Match.Game.Faction, index = Match.Game.Bases.First(b => b.IsOwnedBy(me)).Info.Index;
+                    uint[] olds = Match.Units.Units.Where(u => u.Owner == me).Select(u => u.Id).ToArray();
+                    app.Host.Post(game =>
+                    {
+                        // The only group near the hangar, and room for the crew of more ships
+                        foreach (uint old in olds) { game.World.KillUnit(new EntityId(old)); }
+                        crew = new EntityId[6];
+                        for (int i = 0; i < 6; i++) { crew[i] = game.World.SpawnUnit(UnitType.Frigate, me, place + new Vec2(i % 3 * 16f, i / 3 * 16f)); }
+                        game.World.Submit(me, Command.CancelTraining(index, UnitType.Scout, 999));
+                        game.World.Submit(me, Command.CancelTraining(index, UnitType.Frigate, 999));
+                        game.World.SetResources(me, 5000, 5000);
+                        game.World.Submit(me, Command.Train(index, UnitType.Fighter, 3));
+                    });
+                    joined = 1;
+                }
+                if (joined == 1 && Elapsed > 1.5) { Match.Selection.Set(crew.Select(s => s.Value)); Match.Selection.StoreGroup(5); joined = 2; }
+                if (joined == 2 && Match.Selection.GroupSize(5) >= 9) { joined = 3; wait = Elapsed + 7; }
+                return joined == 3 && Elapsed > wait && Shot("play_join");
             });
             // Lasers have to stay on ships that fly past: pictures a few frames apart
             Do("lasers follow moving ships", 20, () =>

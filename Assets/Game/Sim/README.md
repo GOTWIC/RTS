@@ -173,6 +173,10 @@ All numbers are in `GameData`.
   half speed until `ShieldQuietTime` seconds passed without damage. At 0 the shield is off for `ShieldDownTime`, then
   comes back with `ShieldRestartShare`. During an upgrade of the generator it is never off: it recharges from 0 at once.
 - **Fire arcs.** A weapon fires at anything within `FireArcDegrees` around the bow and only turns for targets outside.
+- **Fixed places.** A group keeps its formation, and everyone their place in it, for all later orders. Only spreading it
+  along a path, sending less than 70% of it, or sending others along makes a new one.
+- **New ships.** Without a rally point, a ship built by a person flies to the nearest own ship within `JoinRange` of the
+  hangar and takes a free place next to it, in its formation if it has one (`UnitJoined`). Computer players send theirs.
 - **Formation.** Groups fly in a diamond, front ranks first, each ship at the pace that brings all of them in together.
   Ordered on, a group that stands in formation turns and travels as one body. An order with a `Path` spreads the ships evenly along it.
   Extra large ships fly alone, side by side and each at its own speed; a group of smaller ships escorts at most one of them.

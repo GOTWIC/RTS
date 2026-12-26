@@ -19,7 +19,8 @@ internal static class Program
         return new World(new WorldConfig
         {
             Seed = seed, FactionCount = players, MapHalfSize = MapGenerator.HalfSizeFor(bases), MaxUnits = 8192,
-            MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 2 }
+            MapSettings = new MapSettings { BaseCount = bases, AsteroidFields = bases / 2 },
+            Controllers = Enumerable.Repeat(FactionController.Ai, players).ToArray()
         });
     }
 

@@ -28,7 +28,7 @@ namespace Rts.Client
         private uint lastClicked;
 
         // An order that is given when the button comes up: at a point, or along the path drawn meanwhile
-        private const float PathPixels = 14f;
+        private const float PathPixels = 14f; // On a screen 1080 pixels high: a hasty click is not a path
         private ButtonControl orderButton;
         private OrderMode orderMode;
         private Vector2 orderStart;
@@ -127,7 +127,7 @@ namespace Rts.Client
         {
             // Esc took the order back
             if (match.PendingOrder != orderMode) { orderButton = null; drawing = false; return; }
-            drawing |= (pointer - orderStart).magnitude > PathPixels;
+            drawing |= (pointer - orderStart).magnitude > PathPixels * Mathf.Max(1f, Screen.height / 1080f);
             if (drawing && match.Camera.TryGetGroundPoint(pointer, out Vector3 ground)) { Draw(new Vec2(ground.x, ground.z)); }
             PathShips = OwnSelected();
             if (orderButton.isPressed) { return; }

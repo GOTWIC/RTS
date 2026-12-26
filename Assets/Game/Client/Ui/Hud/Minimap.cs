@@ -198,17 +198,6 @@ namespace Rts.Client.Ui
                 p.MoveTo(new Vector2(0f, y)); p.LineTo(new Vector2(r.width, y));
             }
             p.Stroke();
-            // Asteroids are part of the map and never change
-            p.fillColor = new Color(0.62f, 0.68f, 0.74f, 0.20f);
-            float scale = r.width / (2f * Half);
-            foreach (Asteroid asteroid in hud.Game.Asteroids)
-            {
-                float radius = asteroid.Radius * scale;
-                if (radius < 0.45f) { continue; }
-                p.BeginPath();
-                p.Arc(MapSpace.ToMap(asteroid.Position.X, asteroid.Position.Z, Half, r), Mathf.Max(0.8f, radius), 0f, 360f);
-                p.Fill();
-            }
         }
 
         private void DrawBases(MeshGenerationContext context)
@@ -225,49 +214,36 @@ namespace Rts.Client.Ui
                     int layer = side == Relation.Neutral ? 0 : side == Relation.Own ? 2 : 1;
                     if (layer != pass) { continue; }
                     Vector2 at = MapSpace.ToMap(info.Position.X, info.Position.Z, Half, r);
-                    if (info.Kind != BaseKind.Standard)
-                    {
-                        p.strokeColor = BaseLayout.ColorOf(info.Kind);
-                        p.lineWidth = 1.6f;
-                        p.BeginPath();
-                        p.Arc(at, info.IsExplored ? 7.4f : 4.4f, 0f, 360f);
-                        p.ClosePath();
-                        p.Stroke();
-                    }
-                    if (!info.IsExplored)
-                    {
-                        p.fillColor = new Color(0.62f, 0.68f, 0.74f, 0.35f);
-                        p.BeginPath();
-                        p.Arc(at, 1.5f, 0f, 360f);
-                        p.Fill();
-                        continue;
-                    }
-                    float size = 3.4f + info.Tier * 0.7f;
-                    if (side != Relation.Neutral) { RelationMark.Draw(p, at, size + 1.5f, side, new Color(0.02f, 0.03f, 0.05f, 0.9f)); }
-                    Color color = hud.ColorOf(info);
-                    if (side == Relation.Neutral) { color = new Color(0.72f, 0.77f, 0.82f, 0.85f); size *= 0.85f; }
+                    if (!info.IsExplored) { Square(p, at, 1.6f, new Color(0.62f, 0.68f, 0.74f, 0.35f)); continue; }
+                    Color color = side == Relation.Neutral ? new Color(0.72f, 0.77f, 0.82f, 0.85f) : hud.ColorOf(info);
                     if (!info.IsVisible && side != Relation.Neutral) { color = Color.Lerp(color, new Color(0.25f, 0.28f, 0.32f), 0.4f); }
-                    RelationMark.Draw(p, at, size, side, color);
-                    if (info.IsHome)
-                    {
-                        p.strokeColor = color;
-                        p.lineWidth = 1.4f;
-                        p.BeginPath();
-                        p.Arc(at, size + 3.2f, 0f, 360f);
-                        p.ClosePath();
-                        p.Stroke();
-                    }
+                    Square(p, at, 4.4f, new Color(0.02f, 0.03f, 0.05f, 0.9f));
+                    Square(p, at, 3.4f, color);
                 }
             }
         }
 
-        // One quad per ship in a single mesh
+        private static void Square(Painter2D p, Vector2 at, float half, Color color)
+        {
+            p.fillColor = color;
+            p.BeginPath();
+            p.MoveTo(new Vector2(at.x - half, at.y - half));
+            p.LineTo(new Vector2(at.x + half, at.y - half));
+            p.LineTo(new Vector2(at.x + half, at.y + half));
+            p.LineTo(new Vector2(at.x - half, at.y + half));
+            p.ClosePath();
+            p.Fill();
+        }
+
+        private const int DotCorners = 8;
+
+        // One round dot per ship in a single mesh, in the colours of the bases
         private void DrawUnits(MeshGenerationContext context)
         {
             IReadOnlyList<UnitView> units = hud.Context.Units.Units;
             int count = Mathf.Min(units.Count, MaxDots);
             if (count == 0) { return; }
-            context.AllocateTempMesh(count * 4, count * 6, out NativeSlice<Vertex> vertices, out NativeSlice<ushort> indices);
+            context.AllocateTempMesh(count * DotCorners, count * (DotCorners - 2) * 3, out NativeSlice<Vertex> vertices, out NativeSlice<ushort> indices);
             Rect r = context.visualElement.contentRect;
             float half = Half;
             int lastOwner = -1;
@@ -275,24 +251,35 @@ namespace Rts.Client.Ui
             for (int i = 0; i < count; i++)
             {
                 UnitView unit = units[i];
-                if (unit.Owner != lastOwner) { lastOwner = unit.Owner; color = HudState.Readable(hud.ColorOf(unit.Owner)); }
+                if (unit.Owner != lastOwner) { lastOwner = unit.Owner; color = HudState.Readable(BaseColors.Of(hud.Game, unit.Owner, hud.ColorOf(unit.Owner))); }
                 Vector2 at = MapSpace.ToMap(unit.Position.x, unit.Position.z, half, r);
                 bool selected = hud.Selection.Contains(unit.Id);
-                float s = selected ? 1.6f : 1.15f;
+                float size = selected ? 1.9f : 1.4f;
                 Color32 tint = selected ? new Color32(255, 255, 255, 255) : color;
-                int v = i * 4, t = i * 6;
-                vertices[v] = Corner(at.x - s, at.y - s, tint);
-                vertices[v + 1] = Corner(at.x + s, at.y - s, tint);
-                vertices[v + 2] = Corner(at.x + s, at.y + s, tint);
-                vertices[v + 3] = Corner(at.x - s, at.y + s, tint);
-                indices[t] = (ushort)v;
-                indices[t + 1] = (ushort)(v + 1);
-                indices[t + 2] = (ushort)(v + 2);
-                indices[t + 3] = (ushort)v;
-                indices[t + 4] = (ushort)(v + 2);
-                indices[t + 5] = (ushort)(v + 3);
+                int v = i * DotCorners, t = i * (DotCorners - 2) * 3;
+                for (int k = 0; k < DotCorners; k++)
+                {
+                    vertices[v + k] = Corner(at.x + Dot[k].x * size, at.y + Dot[k].y * size, tint);
+                    if (k < 2) { continue; }
+                    indices[t++] = (ushort)v;
+                    indices[t++] = (ushort)(v + k - 1);
+                    indices[t++] = (ushort)(v + k);
+                }
             }
             context.DrawMesh(vertices, indices);
+        }
+
+        private static readonly Vector2[] Dot = MakeDot();
+
+        private static Vector2[] MakeDot()
+        {
+            var corners = new Vector2[DotCorners];
+            for (int k = 0; k < DotCorners; k++)
+            {
+                float angle = (k + 0.5f) * 2f * Mathf.PI / DotCorners;
+                corners[k] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            }
+            return corners;
         }
 
         private static Vertex Corner(float x, float y, Color32 color) => new Vertex { position = new Vector3(x, y, Vertex.nearZ), tint = color };

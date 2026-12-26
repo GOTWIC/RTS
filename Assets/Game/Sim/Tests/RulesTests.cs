@@ -438,6 +438,77 @@ namespace Rts.Sim.Tests
             foreach (EntityId id in ids) Assert.LessOrEqual(Vec2.Dot(world.Unit(id).Position - center, way), Vec2.Dot(world.Unit(ids[front]).Position - center, way) + 0.6f);
         }
 
+        private static float[] Shape(World world, EntityId[] ships)
+        {
+            var result = new List<float>();
+            foreach (EntityId a in ships) foreach (EntityId b in ships) result.Add(Vec2.Distance(world.Unit(a).Position, world.Unit(b).Position));
+            return result.ToArray();
+        }
+
+        private static float Worst(float[] a, float[] b)
+        {
+            float worst = 0f;
+            for (int k = 0; k < a.Length; k++) worst = Math.Max(worst, Math.Abs(a[k] - b[k]));
+            return worst;
+        }
+
+        [Test]
+        public void EveryoneKeepsTheirPlaceWhateverHappensToTheFormation()
+        {
+            World world = TestWorld.Create();
+            var ships = new List<EntityId>(world.SpawnBlock(UnitType.Fighter, 1, 9, new Vec2(-300f, 0f)));
+            ships.AddRange(world.SpawnBlock(UnitType.Frigate, 1, 5, new Vec2(-300f, 60f), 16f));
+            EntityId[] all = ships.ToArray();
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(0f, -200f)));
+            world.Run(25f);
+            float[] shape = Shape(world, all);
+
+            // Another way while they are still turning, twice
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(200f, 200f)));
+            world.Run(2f);
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(-250f, 150f)));
+            world.Run(2f);
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(100f, -250f)));
+            world.Run(40f);
+            Assert.Less(Worst(shape, Shape(world, all)), 6f, "new orders on the way");
+
+            // Drawn apart: they chase enemies on two sides, then all of them get one order
+            EntityId left1 = world.Spawn(UnitType.Scout, 2, -100f, -250f), right1 = world.Spawn(UnitType.Scout, 2, 300f, -250f);
+            world.Accept(1, Command.Attack(new[] { all[1], all[3], all[11] }, 3, left1));
+            world.Accept(1, Command.Attack(new[] { all[0], all[7], all[12] }, 3, right1));
+            world.Run(4f);
+            Assert.Greater(Worst(shape, Shape(world, all)), 30f, "the chase did not draw them apart");
+            world.KillUnit(left1);
+            world.KillUnit(right1);
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(-200f, 100f)));
+            world.Run(40f);
+            Assert.Less(Worst(shape, Shape(world, all)), 6f, "after it was drawn apart");
+
+            // Losses leave gaps, they do not move the others
+            for (int k = 4; k < 9; k++) world.KillUnit(all[k]);
+            var left = ships.FindAll(id => world.TryGetUnit(World.ServerView, id, out _)).ToArray();
+            shape = Shape(world, left);
+            world.Accept(1, Command.Move(left, left.Length, new Vec2(200f, -100f)));
+            world.Run(40f);
+            Assert.Less(Worst(shape, Shape(world, left)), 6f, "after losses");
+        }
+
+        [Test]
+        public void AnOrderWhileFormingUpDoesNotDealThePlacesAgain()
+        {
+            World world = TestWorld.Create();
+            EntityId[] all = world.SpawnBlock(UnitType.Fighter, 1, 16, new Vec2(-300f, 0f), 8f), other;
+            World same = TestWorld.Create();
+            other = same.SpawnBlock(UnitType.Fighter, 1, 16, new Vec2(-300f, 0f), 8f);
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(100f, -200f)));
+            same.Accept(1, Command.Move(other, other.Length, new Vec2(100f, -200f)));
+            same.Run(30f);
+            world.Run(1.5f);
+            world.Accept(1, Command.Move(all, all.Length, new Vec2(100f, 250f)));
+            world.Run(40f);
+            Assert.Less(Worst(Shape(same, other), Shape(world, all)), 6f);
+        }
+
         [Test]
         public void AFormationSurvivesASaveOnItsWay()
         {

@@ -23,7 +23,7 @@ namespace Rts.Sim
             /// <summary>Patrol: the other end.</summary>
             public Vec2 Origin;
             public float SpeedCap;
-            /// <summary>The formation to travel in, 0 for none.</summary>
+            /// <summary>The formation to travel in, 0 for none. Negative while a ship that joined it is not in its place yet.</summary>
             public int Formation;
         }
 

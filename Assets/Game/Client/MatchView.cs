@@ -157,10 +157,25 @@ namespace Rts.Client
                 case SimEventType.ShotFired:
                     if (e.Faction == me || IsOwn(e.Target)) { sound.AddHeat(0.012f); }
                     break;
+                case SimEventType.UnitJoined: if (e.Faction == me) { joining.Add((e.Source.Value, e.Target.Value, Time.unscaledTime + 3f)); } break;
                 case SimEventType.UnitDied: if (e.Faction == me || e.OtherFaction == me) { sound.AddHeat(0.06f); } break;
                 case SimEventType.TurretDestroyed: if (e.Faction == me || e.OtherFaction == me) { sound.AddHeat(0.12f); } break;
             }
         }
+
+        // Its first position may arrive after the news
+        private void JoinGroups()
+        {
+            for (int i = joining.Count - 1; i >= 0; i--)
+            {
+                (uint unit, uint other, float until) = joining[i];
+                bool there = Units.TryGet(unit, out _);
+                if (there) { Selection.Join(unit, other); }
+                if (there || Time.unscaledTime > until) { joining.RemoveAt(i); }
+            }
+        }
+
+        private readonly List<(uint Unit, uint Other, float Until)> joining = new List<(uint, uint, float)>();
 
         private bool IsOwn(EntityId id) => Units.TryGet(id.Value, out UnitView unit) && unit.Owner == Game.Faction;
 
@@ -193,6 +208,7 @@ namespace Rts.Client
                 foreach (Protocol.EntityState unit in Game.Frames[Game.Frames.Count - 1].Units) { living.Add(unit.Id); }
                 Selection.Prune(living.Contains);
             }
+            JoinGroups();
             bool over = pointerOverUi();
             Camera.PointerOverUi = over;
             Camera.KeysBlocked = typing();

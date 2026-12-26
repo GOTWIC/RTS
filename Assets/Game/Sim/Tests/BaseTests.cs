@@ -95,6 +95,103 @@ namespace Rts.Sim.Tests
             Assert.Less(Vec2.Distance(world.Unit(done.Target).Position, rally), 3f);
         }
 
+        private static EntityId BuildOne(World world, UnitType type)
+        {
+            world.Accept(1, Command.Train(0, type));
+            SimEvent done = default;
+            for (int k = 0; k < 60 && done.Target.IsNone; k++) done = world.Record(0.5f).Find(e => e.Type == SimEventType.ProductionComplete);
+            Assert.IsFalse(done.Target.IsNone, "nothing was built");
+            return done.Target;
+        }
+
+        [Test]
+        public void ANewShipJoinsTheDiamondNearestToItsHangar()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 5000f, 2000f);
+            Vec2 home = world.Base(0).Position, spot = home + new Vec2(150f, 200f);
+            EntityId[] group = world.SpawnBlock(UnitType.Fighter, 1, 9, home + new Vec2(100f, 150f));
+            EntityId[] far = world.SpawnBlock(UnitType.Fighter, 1, 4, home + new Vec2(900f, 900f));
+            world.Accept(1, Command.Move(group, group.Length, spot));
+            world.Run(12f);
+            EntityId first = BuildOne(world, UnitType.Fighter), second = BuildOne(world, UnitType.Fighter);
+            world.Run(15f);
+            var all = new List<EntityId>(group) { first, second };
+            float gap = float.MaxValue;
+            foreach (EntityId a in all)
+            {
+                Assert.Less(Vec2.Distance(world.Unit(a).Position, spot), 70f);
+                foreach (EntityId b in all) if (a.Value != b.Value) gap = Math.Min(gap, Vec2.Distance(world.Unit(a).Position, world.Unit(b).Position));
+            }
+            Assert.Greater(gap, 5f, "two ships share a place");
+
+            // From now on it is one body: with all of them on the way, nobody changes places
+            Vec2 before = world.Unit(first).Position - world.Unit(group[4]).Position;
+            world.Accept(1, Command.Move(all.ToArray(), all.Count, spot + new Vec2(200f, 250f)));
+            for (int k = 0; k < 8; k++)
+            {
+                world.Run(1f);
+                Assert.AreEqual(before.Length, Vec2.Distance(world.Unit(first).Position, world.Unit(group[4]).Position), 8f);
+            }
+        }
+
+        [Test]
+        public void NewShipsGatherAroundALooseGroup()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 5000f, 2000f);
+            Vec2 middle = world.Base(0).Position + new Vec2(150f, 200f);
+            world.SpawnBlock(UnitType.Frigate, 1, 4, middle, 18f);
+            var built = new List<EntityId>();
+            for (int k = 0; k < 6; k++) built.Add(BuildOne(world, UnitType.Fighter));
+            world.Run(12f);
+            Vec2 center = default;
+            foreach (EntityId id in built) center += (world.Unit(id).Position - middle) * (1f / built.Count);
+            foreach (EntityId id in built) Assert.Less(Vec2.Distance(world.Unit(id).Position, middle), 50f);
+            Assert.Less(center.Length, 25f, "they are all on one side");
+        }
+
+        [Test]
+        public void AGroupThatLeavesDoesNotBreakUpForAShipOnItsWay()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 5000f, 2000f);
+            Vec2 home = world.Base(0).Position, spot = home + new Vec2(200f, 300f);
+            EntityId[] group = world.SpawnBlock(UnitType.Frigate, 1, 9, home + new Vec2(150f, 250f), 16f);
+            world.Accept(1, Command.Move(group, group.Length, spot));
+            world.Run(15f);
+            EntityId late = BuildOne(world, UnitType.Fighter);
+            Assert.Greater(Vec2.Distance(world.Unit(late).Position, spot), 150f);
+            var all = new List<EntityId>(group) { late };
+            Vec2 a = world.Unit(group[0]).Position, b = world.Unit(group[8]).Position;
+            Vec2 goal = spot + new Vec2(300f, 500f);
+            world.Accept(1, Command.Move(all.ToArray(), all.Count, goal));
+            for (int k = 0; k < 30; k++)
+            {
+                world.Run(1f);
+                Assert.AreEqual(Vec2.Distance(a, b), Vec2.Distance(world.Unit(group[0]).Position, world.Unit(group[8]).Position), 11f);
+            }
+            world.Run(20f);
+            Assert.Less(Vec2.Distance(world.Unit(late).Position, goal), 110f);
+        }
+
+        [Test]
+        public void ANewShipStaysWhereNoGroupIsNearOrAComputerPlays()
+        {
+            World world = TestWorld.Create();
+            world.SetResources(1, 5000f, 2000f);
+            Vec2 home = world.Base(0).Position;
+            EntityId other = world.Spawn(UnitType.Frigate, 1, home.X + World.JoinRange + 150f, home.Z);
+            EntityId alone = BuildOne(world, UnitType.Fighter);
+            Assert.AreEqual(OrderType.Idle, world.Unit(alone).Order);
+            // A single ship is good company too
+            EntityId next = BuildOne(world, UnitType.Fighter);
+            world.Run(5f);
+            Assert.Less(Vec2.Distance(world.Unit(alone).Position, world.Unit(next).Position), 25f);
+            world.SetController(1, FactionController.Ai);
+            Assert.AreEqual(OrderType.Idle, world.Unit(BuildOne(world, UnitType.Fighter)).Order);
+        }
+
         [Test]
         public void AnyNumberOfShipsCanWaitAndOnlyTheOneOnThePadCosts()
         {

@@ -410,16 +410,14 @@ namespace Rts.Client.Ui
                 hud.Text.To(total);
             }
             string waiting = hud.WhyWaiting(view);
-            building.EnableInClassList("production__name--waiting", waiting != null);
             queue[0].Progress.Show(busy);
             queue[0].Progress.Value = busy ? info.ProductionProgress : 0f;
-            building.Show(busy);
+            building.Show(waiting != null);
             remaining.Show(busy && info.IsBuilding);
             if (!busy) { shownSeconds = -1; return; }
             UnitDef unit = hud.Data.Units[(int)view.Queue[0].Type];
             int seconds = Mathf.CeilToInt(unit.BuildTime / hud.BuildSpeedOf(view) * (1f - info.ProductionProgress));
-            string now = waiting ?? unit.Name;
-            if (building.text != now) { building.text = now; }
+            if (waiting != null && building.text != waiting) { building.text = waiting; }
             if (seconds == shownSeconds) { return; }
             shownSeconds = seconds;
             hud.Text.Clear().AddClock(seconds).To(remaining);

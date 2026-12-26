@@ -374,7 +374,7 @@
 .production__now { flex-direction: row; align-items: flex-end; height: 28px; }
 .production__total { font-size: 24px; margin-right: 12px; }
 .production__name, .production__time { padding-bottom: 3px; }
-.production__name--waiting { color: var(--warn); }
+.production__name { color: var(--warn); }
 .production__time { color: var(--text-dim); }
 .production__idle { color: var(--text-faint); }
 .production__facts { margin-top: auto; border-top-width: 1px; border-top-color: var(--line); padding-top: 6px; }

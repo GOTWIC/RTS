@@ -64,6 +64,20 @@ namespace Rts.Client
             Changed?.Invoke();
         }
 
+        /// <summary>A new unit goes where another one belongs: into its control groups, and into the selection if that is a group.</summary>
+        public void Join(uint unit, uint other)
+        {
+            bool changed = false;
+            foreach (List<uint> group in groups)
+            {
+                if (!group.Contains(other) || group.Contains(unit)) { continue; }
+                group.Add(unit);
+                changed = true;
+            }
+            if (units.Count > 1 && lookup.Contains(other) && lookup.Add(unit)) { units.Add(unit); changed = true; }
+            if (changed) { Changed?.Invoke(); }
+        }
+
         public int GroupSize(int group) => groups[group].Count;
 
         public void StoreGroup(int group) { groups[group].Clear(); groups[group].AddRange(units); Changed?.Invoke(); }

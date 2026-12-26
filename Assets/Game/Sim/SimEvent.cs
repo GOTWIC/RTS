@@ -49,7 +49,9 @@ namespace Rts.Sim
         /// <summary>Faction: who opened it. Position and TargetPosition: its two ends. Value: seconds it stays open.</summary>
         WormholeOpened,
         /// <summary>Source: the unit. Faction: owner. Position: where it went in. TargetPosition: where it came out.</summary>
-        UnitWarped
+        UnitWarped,
+        /// <summary>Source: the new unit, on its way to a group. Target: a member of that. Faction: owner. Item: unit type.</summary>
+        UnitJoined
     }
 
     /// <summary>

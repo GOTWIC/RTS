@@ -13,10 +13,12 @@ namespace Rts.Client
         public static readonly Color Own = new Color(0.22f, 0.88f, 0.36f), Clan = new Color(0.18f, 0.5f, 1f), Enemy = new Color(1f, 0.2f, 0.16f);
 
         /// <param name="player">The colour of its owner, for neutral bases and for those who only watch.</param>
-        public static Color Of(ClientGame game, in BaseInfo info, Color player)
+        public static Color Of(ClientGame game, in BaseInfo info, Color player) => Of(game, info.Owner, player);
+
+        public static Color Of(ClientGame game, int owner, Color player)
         {
-            if (info.Owner == 0 || game.Faction == 0) { return player; }
-            return info.Owner == game.Faction ? Own : game.AreAllied(info.Owner, game.Faction) ? Clan : Enemy;
+            if (owner == 0 || game.Faction == 0) { return player; }
+            return owner == game.Faction ? Own : game.AreAllied(owner, game.Faction) ? Clan : Enemy;
         }
 
         /// <summary>The ring around a base, two of them around a home base.</summary>

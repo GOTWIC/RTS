@@ -363,7 +363,11 @@ namespace Rts.Sim
                 Type = SimEventType.ProductionComplete, Faction = (ushort)owner, Source = EntityId.ForBase(b),
                 Target = _units.IdOf(i), Position = _uPos[i], Item = type
             });
-            if (_bHasRally[b] == 0) return;
+            if (_bHasRally[b] == 0)
+            {
+                JoinNearestGroup(i);
+                return;
+            }
 
             // Spread arrivals over a spiral, so they do not all fight for one point.
             int n = _bRallyCount[b]++ % 24;

@@ -119,6 +119,31 @@ namespace Rts.Client.Ui.Tests
         }
     }
 
+    public sealed class SelectionTests
+    {
+        [Test]
+        public void ANewShipJoinsTheControlGroupsAndTheSelectedGroupOfAnother()
+        {
+            var selection = new Selection();
+            selection.Set(new uint[] { 1, 2, 3 });
+            selection.StoreGroup(4);
+            selection.Set(new uint[] { 8, 9 });
+            selection.StoreGroup(5);
+            selection.Join(20, 2);
+            Assert.AreEqual(4, selection.GroupSize(4));
+            Assert.AreEqual(2, selection.GroupSize(5));
+            CollectionAssert.AreEqual(new uint[] { 8, 9 }, selection.Units);
+            selection.Join(21, 9);
+            selection.Join(21, 9);
+            CollectionAssert.AreEqual(new uint[] { 8, 9, 21 }, selection.Units);
+            // One ship that is looked at stays the only one
+            selection.Set(new uint[] { 9 });
+            selection.Join(22, 9);
+            Assert.AreEqual(1, selection.Units.Count);
+            Assert.AreEqual(4, selection.GroupSize(5));
+        }
+    }
+
     public sealed class AlertQueueTests
     {
         private AlertQueue queue;

@@ -145,6 +145,9 @@ Trust and performance
 - [x] Owner's name above each base; green for own bases, blue for the clan, red for enemies, a double ring for homes
 - [x] Shields work and recharge while they are upgraded; three times their hit points, and three times the storage from level 2
 - [x] Marker of an order half as large
+- [x] New ships fly to the nearest group near their hangar and join it, its control groups too
+- [x] A group keeps its formation and everyone their place in it, until it is spread, split or gets others
+- [x] Minimap with squares for bases and dots for ships, in the colours of the bases
 - [x] Bases 50% further apart, homes at least three bases apart, and at least eight bases per player, so more players get a larger map
 
 ## To do

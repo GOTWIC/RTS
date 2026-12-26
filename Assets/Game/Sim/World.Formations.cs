@@ -13,6 +13,7 @@ namespace Rts.Sim
         private const float FormationTurnLimit = 1.2f; // Radians per second
         private const float FormationStart = 1.2f; // Seconds until it has its speed
         private const float FormationPace = 0.88f; // Of the slowest ship, so that nobody who falls behind stays behind
+        private const float FormationCatchUpPace = 0.65f; // While some are far from their place
 
         private struct Formation
         {
@@ -61,44 +62,23 @@ namespace Rts.Sim
         }
 
         /// <summary>
-        /// If the first units of the command stand in formation already, or will when they get to a queued order, moves
-        /// it as it is and returns true. Nobody changes places.
+        /// If the first units of the command have a formation already, moves that and returns true. Nobody changes
+        /// places, also when they are still forming up or a fight has drawn them apart. A smaller part of it is a
+        /// new group, and so is one with others in it.
         /// </summary>
         private bool MoveFormation(OrderType type, int count, Vec2 destination, float speed, float spacing, bool queued)
         {
             int id = _uFormation[_commandUnits[0]];
-            if (count < 2 || type == OrderType.Patrol || !IsFormation(id) || count < _formations[id % FormationRecords].Size * 0.7f) return false;
-            int size = _formations[id % FormationRecords].Size;
-            Vec2 center = default, middle = default;
-            for (int k = 0; k < count; k++)
-            {
-                int i = _commandUnits[k];
-                if (_uFormation[i] != id) return false;
-                center += LastWaypoint(i, queued);
-                middle += _uSlot[i];
-            }
-            center *= 1f / count;
-            middle *= 1f / count;
-
-            // The heading at which the places fit best to where the ships are
-            float along = 0f, across = 0f, reach = 1f;
-            for (int k = 0; k < count; k++)
-            {
-                int i = _commandUnits[k];
-                Vec2 offset = LastWaypoint(i, queued) - center, slot = _uSlot[i] - middle;
-                along += offset.X * slot.X + offset.Z * slot.Z;
-                across += offset.X * slot.Z - offset.Z * slot.X;
-                reach = MathF.Max(reach, slot.Length);
-            }
-            float heading = MathF.Atan2(across, along), error = 0f;
-            for (int k = 0; k < count; k++)
-            {
-                int i = _commandUnits[k];
-                error += Vec2.DistanceSquared(LastWaypoint(i, queued), center + InFrame(_uSlot[i] - middle, heading));
-            }
-            if (error > count * spacing * spacing * 0.25f) return false;
+            if (count < 2 || type == OrderType.Patrol || !IsFormation(id)) return false;
+            for (int k = 0; k < count; k++) if (_uFormation[_commandUnits[k]] != id) return false;
+            int size = 0; // Those who are left of it
+            for (int k = 0; k < _units.High; k++) if (_units.Alive[k] != 0 && _uFormation[k] == id && _uHp[k] > 0f) size++;
+            if (count < size * 0.7f) return false;
+            bool tight = FitFormation(count, queued, spacing, out Vec2 center, out Vec2 middle, out float heading, out float reach, out float likeness);
 
             Vec2 way = destination - center;
+            // Too scattered to tell which way it points
+            if (likeness < 0.6f && way.LengthSquared > 1f) heading = MathF.Atan2(way.X, way.Z);
             // Not worth turning around for a small step
             float turn = way.Length < reach * 0.8f ? 0f : MathF.IEEERemainder(MathF.Atan2(way.X, way.Z) - heading, 2f * MathF.PI);
             ref Formation formation = ref NewFormation(size);
@@ -106,7 +86,7 @@ namespace Rts.Sim
             formation.To = destination;
             formation.Heading = heading;
             formation.Turn = turn;
-            formation.Speed = speed *= FormationPace;
+            formation.Speed = speed *= tight ? FormationPace : FormationCatchUpPace;
             formation.TurnRate = MathF.Min(speed * FormationTurnShare / reach, FormationTurnLimit);
             for (int k = 0; k < count; k++)
             {
@@ -116,17 +96,71 @@ namespace Rts.Sim
                 _uSlot[i] = slot;
                 Give(i, new Order
                 {
-                    Type = type, Position = FreePoint(destination + InFrame(slot, heading + turn), _unitRadius[_uType[i]]), SpeedCap = speed,
-                    Origin = LastWaypoint(i, queued), Formation = formation.Id
+                    Type = type, Position = FreePoint(destination + InFrame(slot, heading + turn), _unitRadius[_uType[i]]), SpeedCap = tight ? speed : _unitStats[_uType[i]].Speed,
+                    Origin = LastWaypoint(i, queued), Formation = !queued && IsLate(i) ? -formation.Id : formation.Id
                 }, queued);
             }
             return true;
         }
 
+        // On the way to its place among ships that did not wait for it
+        private bool IsLate(int i) => _uOrder[i].Formation < 0;
+
+        /// <summary>
+        /// Lays the places of a formation over where the first units of the command are or will be. False if they are
+        /// scattered.
+        /// </summary>
+        /// <param name="middle">Of their places.</param>
+        /// <param name="reach">From the middle to the outermost place.</param>
+        /// <param name="likeness">Up to 1 when the ships stand just like their places, whatever the size.</param>
+        private bool FitFormation(int count, bool queued, float spacing, out Vec2 center, out Vec2 middle, out float heading, out float reach, out float likeness)
+        {
+            center = middle = default;
+            reach = 1f;
+            int fitted = 0;
+            for (int k = 0; k < count; k++) if (!IsLate(_commandUnits[k])) fitted++;
+            // Nobody to wait for who is not late too
+            bool all = queued || fitted < 2;
+            if (all) fitted = count;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                if (!all && IsLate(i)) continue;
+                center += LastWaypoint(i, queued);
+                middle += _uSlot[i];
+            }
+            center *= 1f / fitted;
+            middle *= 1f / fitted;
+
+            // The heading at which the places fit best to where the ships are
+            float along = 0f, across = 0f, spread = 0f, size = 0f;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                reach = MathF.Max(reach, (_uSlot[i] - middle).Length);
+                if (!all && IsLate(i)) continue;
+                Vec2 offset = LastWaypoint(i, queued) - center, slot = _uSlot[i] - middle;
+                along += offset.X * slot.X + offset.Z * slot.Z;
+                across += offset.X * slot.Z - offset.Z * slot.X;
+                spread += offset.LengthSquared;
+                size += slot.LengthSquared;
+            }
+            heading = MathF.Atan2(across, along);
+            likeness = MathF.Sqrt((along * along + across * across) / MathF.Max(1e-6f, spread * size));
+            float error = 0f;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                if (!all && IsLate(i)) continue;
+                error += Vec2.DistanceSquared(LastWaypoint(i, queued), center + InFrame(_uSlot[i] - middle, heading));
+            }
+            return error <= fitted * spacing * spacing * 0.25f;
+        }
+
         /// <summary>Follows the unit's place in a formation on its way. False once that has arrived, or without one.</summary>
         private bool FollowFormation(int i, in UnitRuntime stats)
         {
-            int id = _uOrder[i].Formation;
+            int id = Math.Abs(_uOrder[i].Formation);
             if (!IsFormation(id)) return false;
             ref Formation f = ref _formations[id % FormationRecords];
             if (!(f.Speed > 0f)) return false;
@@ -143,6 +177,7 @@ namespace Rts.Sim
             float done = MathF.Min(length, slow * MathF.Min(then, turning) + f.Speed * MathF.Max(0f, then - turning));
             float turned = MathF.Min(MathF.Abs(f.Turn), then * f.TurnRate) * MathF.Sign(f.Turn);
             Vec2 place = f.From + way * (length > 0f ? done / length : 0f) + InFrame(_uSlot[i], f.Heading + turned);
+            if (IsLate(i) && Vec2.Distance(place, _uPos[i]) < stats.Speed * FormationLead) _uOrder[i].Formation = id;
             SetGoal(i, ClampToMap(place, stats.Radius), 0f, MathF.Min(stats.Speed, Vec2.Distance(place, _uPos[i]) / FormationLead), false);
             // Waiting for its turn is not being stuck
             _uStuckFrom[i] = _uPos[i];

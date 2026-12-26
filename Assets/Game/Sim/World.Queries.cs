@@ -337,6 +337,7 @@ namespace Rts.Sim
                     return true;
                 case SimEventType.OrderRejected:
                 case SimEventType.ProductionComplete:
+                case SimEventType.UnitJoined:
                     return viewer == e.Faction;
                 case SimEventType.BaseCaptured:
                     return CanSee(viewer, e.Faction, e.Position) || AreAllied(viewer, e.OtherFaction);
