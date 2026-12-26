@@ -58,6 +58,8 @@ namespace Rts.Sim
         public float LaunchTime = 0.5f;
         /// <summary>How far from the ship they fight.</summary>
         public float Range = 240f;
+        /// <summary>The hangars open to the sides instead of forwards.</summary>
+        public bool SideLaunch;
     }
 
     /// <summary>A shield around a ship. Works like the one of a base, but for all ships of its side inside it.</summary>
@@ -415,7 +417,7 @@ namespace Rts.Sim
                         Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
                         BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
                         TurnRateDegrees = 12f, Radius = 13f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
-                        Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f }
+                        Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f, SideLaunch = true }
                     },
                     // Void bases. The three warships cost eight times as much as their ordinary counterparts and are twice as fast
                     new UnitDef

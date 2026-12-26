@@ -308,10 +308,13 @@ namespace Rts.Sim
                 if (!IsHostileVisible(_uFaction[i], _uTarget[i], out Vec2 position, out float radius)) continue;
                 if (Vec2.Distance(position, _uPos[i]) - radius > stats.EngageRange) continue;
 
-                // Out of the bow and past it, left and right in turn
+                // Left and right in turn: out of the bow, or out of the halls along the sides
                 Vec2 forward = _uFacing[i], side = new Vec2(forward.Z, -forward.X);
-                float across = (_uAboard[i] & 1) == 0 ? 0.35f : -0.35f;
-                int craft = CreateUnit((int)hangar.Craft, _uFaction[i], _uPos[i] + forward * stats.Radius + side * (stats.Radius * across), forward);
+                if ((_uAboard[i] & 1) != 0) side = side * -1f;
+                Vec2 from = hangar.SideLaunch
+                    ? side * stats.Radius + forward * (stats.Radius * ((_uAboard[i] & 2) == 0 ? 0.4f : -0.1f))
+                    : forward * stats.Radius + side * (stats.Radius * 0.35f);
+                int craft = CreateUnit((int)hangar.Craft, _uFaction[i], _uPos[i] + from, hangar.SideLaunch ? side : forward);
                 if (craft < 0) continue;
                 _uCarrier[craft] = _units.IdOf(i);
                 _uSpeed[craft] = _unitStats[(int)hangar.Craft].Speed * 0.5f;
