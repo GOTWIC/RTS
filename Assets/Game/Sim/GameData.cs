@@ -418,7 +418,7 @@ namespace Rts.Sim
                     {
                         Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
                         BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
-                        TurnRateDegrees = 12f, Radius = 13f, HalfLength = 23f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
+                        TurnRateDegrees = 12f, Radius = 13f, HalfLength = 24.2f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f, SideLaunch = true }
                     },
                     // Void bases. The three warships cost eight times as much as their ordinary counterparts and are twice as fast

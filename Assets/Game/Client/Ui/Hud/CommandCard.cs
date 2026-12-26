@@ -29,6 +29,16 @@ namespace Rts.Client.Ui
                 Add(Ui.Box("order__cost").With(metal, cost.Value.Energy > 0 ? energy : null));
             }
 
+            /// <summary>For a price that changes. Without one there is nothing to pay.</summary>
+            public void Price(Cost? cost)
+            {
+                bool priced = cost != null;
+                this.Q(className: "order__cost").Show(priced);
+                if (!priced) { return; }
+                metal.text = cost.Value.Metal.ToString();
+                energy.text = cost.Value.Energy.ToString();
+            }
+
             public void Show(RenderTexture shown, Icon otherwise) => picture.Set(shown, otherwise);
 
             /// <summary>Marks which half of the price is the problem.</summary>
@@ -101,7 +111,7 @@ namespace Rts.Client.Ui
                 builder.Add(train[i]);
             }
 
-            upgrade = new OrderButton(Icon.Upgrade, KeyName(Key.U));
+            upgrade = new OrderButton(Icon.Upgrade, KeyName(Key.U), hud.Data.BaseTiers[0].UpgradeCost);
             upgrade.Add(upgradeBar);
             upgrade.Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.ToggleUpgrade(view); } };
             upgrade.Tip(FillUpgrade);
@@ -170,15 +180,18 @@ namespace Rts.Client.Ui
             }
             clearRally.Blocked = !view.Info.HasRally;
 
-            int state = view.Info.IsUpgrading ? 1 : view.Info.Tier >= hud.Data.BaseTiers.Length ? 2 : 0;
+            bool highest = view.Info.Tier >= hud.Data.BaseTiers.Length;
+            Cost price = hud.TierOf(view).UpgradeCost;
+            int state = view.Info.IsUpgrading ? 1 : highest ? 2 : 2 + view.Info.Tier;
             if (state != shownUpgrade)
             {
                 shownUpgrade = state;
                 upgradeBar.Show(state == 1);
                 upgrade.On = state == 1;
+                upgrade.Price(state > 2 ? price : (Cost?)null);
             }
             upgradeBar.Value = view.Info.UpgradeProgress;
-            upgrade.Blocked = hud.WhyNotUpgrade(view) != null;
+            upgrade.Afford(e.Metal >= price.Metal, e.Energy >= price.Energy, hud.WhyNotUpgrade(view) != null);
         }
 
         /// <summary>Cheap enough for every frame, so a hotkey shows at once.</summary>
@@ -214,9 +227,9 @@ namespace Rts.Client.Ui
                 t.Key = KeyName(Key.U);
                 return;
             }
-            if (view.Info.Tier >= hud.Data.BaseTiers.Length) { t.Title = "Highest tier"; return; }
+            if (view.Info.Tier >= hud.Data.BaseTiers.Length) { t.Title = "Highest level"; return; }
             BaseTierDef next = hud.Data.BaseTiers[view.Info.Tier];
-            t.Title = "Tier " + (view.Info.Tier + 1);
+            t.Title = "Station level " + (view.Info.Tier + 1);
             t.Key = KeyName(Key.U);
             t.HasCost = true;
             t.Cost = now.UpgradeCost;

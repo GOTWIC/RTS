@@ -151,7 +151,7 @@ namespace Rts.Client.Ui
 
         public string WhyNotUpgrade(BaseView view)
         {
-            if (view.Info.Tier >= Data.BaseTiers.Length) { return "Highest tier"; }
+            if (view.Info.Tier >= Data.BaseTiers.Length) { return "Highest level"; }
             return view.Info.IsUpgrading ? null : WhyNotAfford(Data.BaseTiers[Mathf.Max(0, view.Info.Tier - 1)].UpgradeCost);
         }
 
@@ -160,7 +160,7 @@ namespace Rts.Client.Ui
             int level = view.Info.LevelOf(type);
             if (view.Info.IsUpgradingStructure(type)) { return null; }
             if (level >= Data.Structures[(int)type].Levels.Length) { return "Highest level"; }
-            if (level >= Data.LevelLimit(type, view.Info.Tier)) { return "Needs tier " + (view.Info.Tier + 1); }
+            if (level >= Data.LevelLimit(type, view.Info.Tier)) { return "Needs station level " + (view.Info.Tier + 1) + " (U)"; }
             return WhyNotAfford(Data.Level(type, level).UpgradeCost);
         }
 

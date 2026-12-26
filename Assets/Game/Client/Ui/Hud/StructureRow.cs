@@ -59,7 +59,7 @@ namespace Rts.Client.Ui
                     On = state == State.Growing;
                     for (int i = 0; i < pips.childCount; i++) { pips[i].EnableInClassList("structure__pip--next", state == State.Growing && i == level); }
                     if (state == State.Complete) { note.text = "Max"; }
-                    if (state == State.NeedsTier) { hud.Text.Clear().Add("Tier ").Add(info.Tier + 1).To(note); }
+                    if (state == State.NeedsTier) { hud.Text.Clear().Add("Station ").Add(info.Tier + 1).To(note); }
                 }
                 if (state == State.Growing)
                 {

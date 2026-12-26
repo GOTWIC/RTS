@@ -293,7 +293,7 @@ namespace Rts.Client.Ui
             facts.Show(info.IsExplored);
             if (!info.IsExplored) { return; }
             for (int i = 0; i < pips.childCount; i++) { pips[i].EnableInClassList("pip--on", i < info.Tier); }
-            hud.Text.Clear().Add("Tier ").Add(info.Tier).To(tier);
+            hud.Text.Clear().Add("Level ").Add(info.Tier).To(tier);
             StructureLevelDef reactor = hud.LevelOf(view, StructureType.Reactor);
             hud.Text.Clear().Add('+').AddShort(hud.LevelOf(view, StructureType.Refinery).MetalPerSecond, 1).To(metal);
             hud.Text.Clear().Add('+').AddShort(reactor.EnergyPerSecond, 1).To(energy);
@@ -351,7 +351,7 @@ namespace Rts.Client.Ui
                     case 2: status.text = "Last seen"; break;
                     case 3: status.text = info.CapturingFaction == hud.Faction ? "Capturing" : hud.NameOf(info.CapturingFaction); break;
                     case 4: status.text = "Contested"; break;
-                    case 5: status.text = "Tier " + (info.Tier + 1); break;
+                    case 5: status.text = "Level " + (info.Tier + 1); break;
                     case 6:
                     case 7:
                     case 9: status.text = "Open to capture"; break;

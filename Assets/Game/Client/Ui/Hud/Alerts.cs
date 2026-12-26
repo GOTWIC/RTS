@@ -328,7 +328,7 @@ namespace Rts.Client.Ui
                     }
                     break;
                 case SimEventType.BaseUpgraded:
-                    if (e.Faction == me) { Add(AlertKind.UpgradeDone, e.Source.Index, Words.BaseName(e.Source.Index) + " tier " + e.Item, HudState.ToWorld(e.Position)); }
+                    if (e.Faction == me) { Add(AlertKind.UpgradeDone, e.Source.Index, Words.BaseName(e.Source.Index) + " level " + e.Item, HudState.ToWorld(e.Position)); }
                     break;
                 case SimEventType.StructureUpgraded:
                     if (e.Faction == me)

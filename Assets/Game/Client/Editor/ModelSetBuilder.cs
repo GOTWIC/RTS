@@ -59,7 +59,7 @@ namespace Rts.Client.Editor
             new Source { Name = "Dreadnought", Size = 44f, Budget = ShipBudget, StandIn = "Frigate" },
             new Source { Name = "SuperDreadnought", Size = 48f, Budget = ShipBudget, StandIn = "Artillery" },
             new Source { Name = "Carrier", Size = 50f, Budget = ShipBudget, StandIn = "Conqueror" },
-            new Source { Name = "CarrierHeavy", Size = 46f, Budget = ShipBudget, StandIn = "Conqueror" },
+            new Source { Name = "CarrierHeavy", Size = 48.3f, Budget = ShipBudget, StandIn = "Conqueror" },
             new Source { Name = "Wormhole", Size = 13f, Budget = ShipBudget, StandIn = "Support" },
             new Source { Name = "VoidFighter", Size = 6f, Budget = ShipBudget, StandIn = "Fighter" },
             new Source { Name = "VoidArtillery", Size = 12f, Budget = ShipBudget, StandIn = "Artillery" },

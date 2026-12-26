@@ -312,7 +312,7 @@ namespace Rts.Sim
                 Vec2 forward = _uFacing[i], side = new Vec2(forward.Z, -forward.X);
                 if ((_uAboard[i] & 1) != 0) side = side * -1f;
                 Vec2 from = hangar.SideLaunch
-                    ? side * stats.Radius + forward * (stats.Radius * ((_uAboard[i] & 2) == 0 ? 0.4f : -0.1f))
+                    ? side * stats.Radius + forward * (stats.Radius * ((_uAboard[i] & 2) == 0 ? 0.1f : -0.57f))
                     : forward * stats.Radius + side * (stats.Radius * 0.35f);
                 int craft = CreateUnit((int)hangar.Craft, _uFaction[i], _uPos[i] + from, hangar.SideLaunch ? side : forward);
                 if (craft < 0) continue;

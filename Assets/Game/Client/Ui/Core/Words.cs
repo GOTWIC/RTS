@@ -179,10 +179,10 @@ namespace Rts.Client.Ui
                 case RejectReason.QueueFull: return "Queue full";
                 case RejectReason.InsufficientResources: return "Not enough resources";
                 case RejectReason.PopulationCap: return "Population full";
-                case RejectReason.MaxTier: return "Highest tier";
+                case RejectReason.MaxTier: return "Highest level";
                 case RejectReason.AlreadyUpgrading: return "Already upgrading";
                 case RejectReason.NotUpgrading: return "Nothing to cancel";
-                case RejectReason.TierTooLow: return "Tier too low";
+                case RejectReason.TierTooLow: return "Station level too low";
                 case RejectReason.HomeBase: return "Home bases are safe";
                 case RejectReason.Protected: return "Still protected";
                 case RejectReason.NotReady: return "Not ready";
