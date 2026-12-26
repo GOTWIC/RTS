@@ -1,4 +1,5 @@
-// The dome over a base: nearly invisible until something hits it, then waves run over its cells.
+// The bubble around a base or a shield ship. A faint outline shows that it is there; where something hits it,
+// energy flares up around the point of contact and runs outwards.
 Shader "RTS/Shield"
 {
     SubShader
@@ -17,16 +18,18 @@ Shader "RTS/Shield"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Construction.hlsl"
             #include "Fog.hlsl"
 
-            float4 _ShieldColor;    // a = strength at rest
-            float4 _ShieldHits[6];  // Direction from the middle of the dome, seconds since the hit
-            float _ShieldPower;     // Share of hit points left
+            #define HITS 16
+            float4 _ShieldColor;       // a = strength at rest
+            float4 _ShieldHits[HITS];  // Direction from the middle, as long as the hit is strong; seconds since the hit
+            float4 _ShieldState;       // x = share of hit points left, y = radius, z = number of hits
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 dome : TEXCOORD0;
+                float3 local : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
             };
@@ -37,50 +40,61 @@ Shader "RTS/Shield"
                 o.positionWS = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(normalOS);
-                o.dome = positionOS.xyz;
+                o.local = positionOS.xyz;
                 return o;
             }
 
-            // Distance to the nearest edge of a hexagon (0 at the edge, 0.5 in the middle), and an id per cell
-            float3 Cells(float2 p)
+            // Distance to the nearest edge of a hexagon: 0 at the edge, 0.5 in the middle
+            float CellEdge(float2 p)
             {
                 const float2 s = float2(1.0, 1.7320508);
                 float4 middle = floor(float4(p, p - float2(0.5, 1.0)) / s.xyxy) + 0.5;
                 float4 h = float4(p - middle.xy * s, p - (middle.zw + 0.5) * s);
-                bool first = dot(h.xy, h.xy) < dot(h.zw, h.zw);
-                float2 inside = abs(first ? h.xy : h.zw);
-                return float3(0.5 - max(dot(inside, s * 0.5), inside.x), first ? middle.xy : middle.zw + 0.5);
+                float2 inside = abs(dot(h.xy, h.xy) < dot(h.zw, h.zw) ? h.xy : h.zw);
+                return 0.5 - max(dot(inside, s * 0.5), inside.x);
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
-                float3 p = normalize(input.dome);
-                clip(p.y + 0.02);
-                float3 cell = Cells(p.xz / (1.0 + p.y) * 13.0);
-                float pixel = max(fwidth(cell.x), 1e-4);
-                half web = 1.0 - smoothstep(0.03, 0.03 + pixel * 1.5, cell.x);
-                half inner = pow(saturate(1.0 - cell.x * 2.0), 3.0);
-                half random = frac(sin(dot(cell.yz, float2(12.99, 78.23))) * 43758.5);
+                float3 p = normalize(input.local);
+                float radius = _ShieldState.y;
+                half facing = abs(dot(normalize(input.normalWS), normalize(_WorldSpaceCameraPos - input.positionWS)));
+                half rim = pow(saturate(1.0 - facing), 3.5);
+                // Slow currents in the film, like on a soap bubble
+                float drift = Noise(p * 3.0 + float3(0.0, _Time.y * 0.12, _Time.y * 0.07));
+                half rest = rim * (0.55 + 0.5 * drift) + 0.035 * drift * drift;
 
-                half rim = pow(saturate(1.0 - abs(dot(normalize(input.normalWS), normalize(_WorldSpaceCameraPos - input.positionWS)))), 3.0);
-                half foot = pow(saturate(1.0 - p.y), 10.0);
-                half rest = (rim * 0.55 + foot * 0.5) * (0.35 + 0.65 * web) + 0.05 * web;
-                rest *= 0.8 + 0.2 * sin(_Time.y * 1.3 + random * 6.28);
-
-                half waves = 0;
-                for (int i = 0; i < 6; i++)
+                half3 light = 0;
+                for (int i = 0; i < (int)_ShieldState.z; i++)
                 {
                     float age = _ShieldHits[i].w;
-                    if (age > 1.2) { continue; }
-                    float away = acos(clamp(dot(p, normalize(_ShieldHits[i].xyz)), -1.0, 1.0));
-                    float fade = 1.0 - age / 1.2;
-                    float front = away - age * 0.75;
-                    half wave = exp(-front * front * 160.0) * fade * fade * 0.7;
-                    half burn = exp(-away * away * 90.0) * fade * fade * fade * 2.2;
-                    waves += (wave + burn) * (0.25 + web * 1.1 + inner * 0.6) * (0.7 + 0.6 * random);
+                    if (age > 1.3) { continue; }
+                    float strength = length(_ShieldHits[i].xyz);
+                    float3 d = _ShieldHits[i].xyz / max(strength, 1e-4);
+                    float away = acos(clamp(dot(p, d), -1.0, 1.0)) * radius; // In world units along the surface
+                    float reach = 7.0 + 6.0 * strength;
+                    if (away > reach * 3.6) { continue; }
+                    float fade = 1.0 - age / 1.3;
+
+                    // A flat piece of the surface around the contact
+                    float3 t = normalize(cross(d, abs(d.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0))), b = cross(d, t);
+                    float2 plane = float2(dot(p, t), dot(p, b)) * radius;
+                    float edge = CellEdge(plane / 1.9);
+                    half web = 1.0 - smoothstep(0.02, 0.05 + fwidth(edge) * 1.2, edge);
+                    float wander = Noise(float3(plane * 0.24, age * 2.2 + i * 3.7));
+                    half threads = pow(saturate(1.0 - abs(wander * 2.0 - 1.0) * 1.5), 5.0);
+
+                    float x = away / reach;
+                    half spot = exp(-x * x * 2.6) * fade * fade;
+                    float front2 = (away - age * reach * 2.7) / (1.3 + age * 2.2);
+                    half wave = exp(-front2 * front2) * fade * fade * exp(-x * 0.8);
+                    half burst = exp(-away * away * 0.09) * pow(fade, 9.0);
+                    half glow = spot * (0.16 + 0.55 * web + 0.9 * threads) + wave * (0.22 + 0.5 * web + 0.3 * threads);
+                    light += _ShieldColor.rgb * glow * (0.5 + 0.7 * strength) * 1.5 + lerp(_ShieldColor.rgb, 1.0, 0.65) * burst * (0.8 + strength);
                 }
-                half3 color = _ShieldColor.rgb * (rest * _ShieldColor.a * (0.4 + 0.6 * _ShieldPower) + waves);
-                color += waves * waves * 0.12;
+                half3 color = _ShieldColor.rgb * (rest * _ShieldColor.a * (0.45 + 0.55 * _ShieldState.x)) + light;
+                // The far side shows through the near one
+                color *= front ? 1.0 : 0.45;
                 return half4(color * RtsFogLight(input.positionWS.xz), 0);
             }
             ENDHLSL

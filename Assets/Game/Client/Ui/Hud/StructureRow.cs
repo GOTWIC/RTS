@@ -58,7 +58,7 @@ namespace Rts.Client.Ui
                     bar.Show(state == State.Growing);
                     On = state == State.Growing;
                     for (int i = 0; i < pips.childCount; i++) { pips[i].EnableInClassList("structure__pip--next", state == State.Growing && i == level); }
-                    if (state == State.Complete) { note.text = "Complete"; }
+                    if (state == State.Complete) { note.text = "Max"; }
                     if (state == State.NeedsTier) { hud.Text.Clear().Add("Tier ").Add(info.Tier + 1).To(note); }
                 }
                 if (state == State.Growing)
@@ -134,14 +134,13 @@ namespace Rts.Client.Ui
             int level = view.Info.LevelOf(type), top = hud.Data.Structures[(int)type].Levels.Length;
             StructureLevelDef now = hud.Data.Level(type, level);
             string name = hud.Data.Structures[(int)type].Name;
-            t.Title = level == 0 ? name : name + ", level " + level;
+            t.Title = level == 0 ? name : name + " " + level;
             t.Key = (int)type < Keys.Length ? CommandCard.KeyName(Keys[(int)type]) : null;
-            string body = Words.About(type);
-            if (level > 0) { body += "\nNow: " + Words.Effect(type, now, hud.TierOf(view)) + "."; }
+            string body = level > 0 ? Words.Effect(type, now, hud.TierOf(view), view.Info.Kind) : "";
             if (level < top)
             {
-                body += (level == 0 ? "\nLevel 1: " : "\nNext: ") + Words.Effect(type, hud.Data.Level(type, level + 1), hud.TierOf(view)) + ".";
-                if (view.Info.IsUpgradingStructure(type)) { body += "\nRight-click to cancel and get the full cost back."; }
+                body += (level == 0 ? "" : "\nNext: ") + Words.Effect(type, hud.Data.Level(type, level + 1), hud.TierOf(view), view.Info.Kind);
+                if (view.Info.IsUpgradingStructure(type)) { body += "\nRight-click: cancel"; }
                 else
                 {
                     t.HasCost = true;
@@ -171,7 +170,7 @@ namespace Rts.Client.Ui
                 var type = (StructureType)i;
                 numbers[i] = Ui.Text("", "levels__number number");
                 cells[i] = new VisualElement().AddClasses("levels__cell").With(new IconView(Icons.Of(type), "levels__icon"), numbers[i]);
-                cells[i].Tip(t => { t.Title = hud.Data.Structures[(int)type].Name; t.Body = Words.About(type); });
+                cells[i].Tip(hud.Data.Structures[(int)type].Name);
                 Add(cells[i]);
             }
         }

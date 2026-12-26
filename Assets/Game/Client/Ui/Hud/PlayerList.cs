@@ -43,7 +43,7 @@ namespace Rts.Client.Ui
             list = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             list.AddToClassList("players__list");
             UiButton fold = UiButton.WithIcon(Icon.Close, "players__close", close);
-            this.With(Ui.Box("players__head").With(Ui.Text("Players", "heading"), count, Ui.Box("grow"), fold),
+            this.With(Ui.Box("players__head").With(count, Ui.Box("grow"), fold),
                 Ui.Box("players__columns").With(Ui.Box("grow"), Ui.Text("Bases", "players__column"), hud.IsWatching ? Ui.Text("Ships", "players__column") : null), list);
             Whisper = whisper;
             hud.Game.PlayersChanged += OnPlayers;
@@ -158,7 +158,7 @@ namespace Rts.Client.Ui
                 if (p.State == FactionState.Alive) { alive++; }
             }
             order.Sort(Compare);
-            hud.Text.Clear().Add(alive).Add(" of ").Add(order.Count).Add(" left").To(count);
+            hud.Text.Clear().Add(alive).Add(" / ").Add(order.Count).To(count);
 
             while (rows.Count < order.Count)
             {
@@ -193,11 +193,7 @@ namespace Rts.Client.Ui
             if (row.Faction < 0) { return; }
             PlayerInfo p = row.Info;
             t.Title = hud.NameOf(p.Faction);
-            string who = p.Controller == FactionController.Ai ? "Played by an AI. " : p.Connected ? "" : "Not connected. ";
-            ClanInfo clan = hud.Game.ClanOf(p.Faction);
-            string side = clan != null ? (clan.Leader == p.Faction ? "Leads the clan " : "In the clan ") + clan.Name + ". " : "No clan. ";
-            string known = p.Faction == hud.Faction ? "" : hud.IsWatching ? "Click to go to their strongest base." : "The number counts the bases you know of. Click to write to them.";
-            t.Body = (p.State == FactionState.Eliminated ? "Out of the match. " : "") + who + side + known;
+            t.Body = hud.Game.ClanOf(p.Faction)?.Name;
         }
     }
 }

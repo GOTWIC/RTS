@@ -12,18 +12,17 @@ namespace Rts.Client.Ui
     {
         private sealed class OrderButton : UiButton
         {
-            private readonly Label key, caption;
+            private readonly Label key;
             private readonly PictureView picture;
             private readonly Label metal, energy;
             private int state = -1;
 
-            public OrderButton(Icon icon, string title, string hotkey, Cost? cost = null, bool pictured = false) : base("order")
+            public OrderButton(Icon icon, string hotkey, Cost? cost = null, bool pictured = false) : base("order")
             {
                 key = Ui.Text(hotkey, "order__key");
-                caption = Ui.Text(title, "order__name");
                 if (pictured) { picture = new PictureView("order__picture", "order__icon"); this.With(picture, Ui.Box("order__shade")); } else { Add(new IconView(icon, "order__icon")); }
                 Add(key);
-                if (cost == null) { Add(caption); return; }
+                if (cost == null) { return; }
                 metal = Ui.Text(cost.Value.Metal.ToString(), "order__metal number");
                 energy = Ui.Text(cost.Value.Energy.ToString(), "order__energy number");
                 AddToClassList("order--priced");
@@ -31,8 +30,6 @@ namespace Rts.Client.Ui
             }
 
             public void Show(RenderTexture shown, Icon otherwise) => picture.Set(shown, otherwise);
-
-            public string Name { set { if (caption.text != value) { caption.text = value; } } }
 
             /// <summary>Marks which half of the price is the problem.</summary>
             public void Afford(bool metalOk, bool energyOk, bool blocked)
@@ -46,12 +43,15 @@ namespace Rts.Client.Ui
             }
         }
 
-        private static readonly Key[] TrainKeys = { Key.Q, Key.W, Key.E, Key.R, Key.T, Key.Y };
+        // One row of the keyboard for the ships of every base, the next one for those of a special base
+        private static readonly Key[] TrainKeys = { Key.Q, Key.W, Key.E, Key.R, Key.T }, SpecialKeys = { Key.A, Key.S, Key.D, Key.F, Key.G };
 
         private readonly HudState hud;
-        private readonly VisualElement orders, builder, captureCell;
-        private readonly OrderButton move, attack, patrol, stop, hold, capture, upgrade, rally, clearRally;
+        private readonly VisualElement orders, builder;
+        private readonly OrderButton move, attack, patrol, stop, hold, capture, wormhole, upgrade, rally, clearRally;
         private readonly OrderButton[] train;
+        private readonly Key[] trainKeys;
+        private readonly Bar wormholeBar = new Bar("order__bar");
         private readonly Bar upgradeBar = new Bar("order__bar");
         private int shownUpgrade = -1;
 
@@ -60,32 +60,39 @@ namespace Rts.Client.Ui
             this.hud = hud;
             this.AddClasses("panel commands tipabove");
 
-            move = Mode(Icon.Move, "Move", Key.M, OrderMode.Move, "Go there and ignore enemies on the way.");
-            attack = Mode(Icon.AttackMove, "Attack", Key.A, OrderMode.AttackMove, "Go there and fight everything on the way.");
-            patrol = Mode(Icon.Patrol, "Patrol", Key.P, OrderMode.Patrol, "Go back and forth between here and there, and fight what comes close.");
-            stop = Order(Icon.Stop, "Stop", Key.S, () => hud.Context.StopSelected(), "Drop all orders.");
-            hold = Order(Icon.Hold, "Hold", Key.H, () => hud.Context.HoldSelected(), "Stay here and fire at whatever comes in range.");
-            capture = Mode(Icon.Capture, "Capture", Key.C, OrderMode.Capture, "Take a base that has no turrets left. The conqueror is used up.");
-            captureCell = capture;
-            orders = Ui.Box("commands__grid").With(move, attack, patrol, stop, hold, capture);
+            move = Mode(Icon.Move, "Move", Key.M, OrderMode.Move);
+            attack = Mode(Icon.AttackMove, "Attack", Key.A, OrderMode.AttackMove);
+            patrol = Mode(Icon.Patrol, "Patrol", Key.P, OrderMode.Patrol);
+            stop = Order(Icon.Stop, "Stop", Key.S, () => hud.Context.StopSelected());
+            hold = Order(Icon.Hold, "Hold", Key.H, () => hud.Context.HoldSelected());
+            capture = Mode(Icon.Capture, "Capture", Key.C, OrderMode.Capture);
+            wormhole = Order(Icon.Wormhole, "Wormhole", Key.W, () => Toggle(OrderMode.Wormhole));
+            wormhole.Add(wormholeBar);
+            wormhole.Tip(FillWormhole);
+            orders = Ui.Box("commands__grid").With(move, attack, patrol, stop, hold, capture, wormhole);
 
-            builder = Ui.Box("commands__grid");
+            builder = Ui.Box("commands__grid commands__grid--wide");
             train = new OrderButton[hud.Data.Units.Length];
+            trainKeys = new Key[train.Length];
+            var places = new int[World.BaseKindCount];
             for (int i = 0; i < train.Length; i++)
             {
                 var type = (UnitType)i;
                 UnitDef unit = hud.Data.Units[i];
-                train[i] = new OrderButton(Icons.Of(type), unit.Name, i < TrainKeys.Length ? KeyName(TrainKeys[i]) : "", unit.Cost, true);
+                if (unit.IsCraft) { continue; }
+                Key[] row = unit.BuiltAt == BaseKind.Standard ? TrainKeys : SpecialKeys;
+                int place = places[(int)unit.BuiltAt]++;
+                Key key = trainKeys[i] = place < row.Length ? row[place] : Key.None;
+                train[i] = new OrderButton(Icons.Of(type), key != Key.None ? KeyName(key) : "", unit.Cost, true);
                 train[i].Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.Train(view, type, c.Shift ? BaseView.QueueSlots : 1); } };
-                int index = i;
                 train[i].Tip(t =>
                 {
                     t.Title = unit.Name;
-                    t.Key = index < TrainKeys.Length ? KeyName(TrainKeys[index]) : null;
+                    t.Key = key != Key.None ? KeyName(key) : null;
                     t.HasCost = true;
                     t.Cost = unit.Cost;
                     t.Population = unit.Population;
-                    t.Body = Words.About(type) + " Shift-click fills the queue.";
+                    t.Body = Words.About(type);
                     if (!hud.OwnsSelectedBase(out BaseView view)) { return; }
                     t.Seconds = unit.BuildTime / hud.BuildSpeedOf(view);
                     t.Problem = hud.WhyNotTrain(view, type);
@@ -93,17 +100,16 @@ namespace Rts.Client.Ui
                 builder.Add(train[i]);
             }
 
-            upgrade = new OrderButton(Icon.Upgrade, "Upgrade", KeyName(Key.U));
-            upgrade.AddToClassList("order--named");
+            upgrade = new OrderButton(Icon.Upgrade, KeyName(Key.U));
             upgrade.Add(upgradeBar);
             upgrade.Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.ToggleUpgrade(view); } };
             upgrade.Tip(FillUpgrade);
-            rally = new OrderButton(Icon.Rally, "Rally", "");
+            rally = new OrderButton(Icon.Rally, "");
             rally.Clicked += c => { if (!c.Right) { Toggle(OrderMode.Rally); } };
-            rally.Tip("Set rally point", "New ships go there on their own. Right-click on the map does the same.");
-            clearRally = new OrderButton(Icon.ClearRally, "Clear", "");
+            rally.Tip("Rally point");
+            clearRally = new OrderButton(Icon.ClearRally, "");
             clearRally.Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view) && view.Info.HasRally) { hud.Context.Send(Command.ClearRally(view.Info.Index)); } };
-            clearRally.Tip("Clear rally point", "New ships wait next to the base.");
+            clearRally.Tip("Clear rally point");
             builder.With(upgrade, rally, clearRally);
             this.With(orders, builder);
         }
@@ -115,20 +121,15 @@ namespace Rts.Client.Ui
             return string.IsNullOrEmpty(name) ? key.ToString() : name.Length == 1 ? name.ToUpperInvariant() : name;
         }
 
-        private OrderButton Order(Icon icon, string name, Key key, Action act, string about)
+        private OrderButton Order(Icon icon, string name, Key key, Action act)
         {
-            var button = new OrderButton(icon, name, KeyName(key));
-            button.AddToClassList("order--named");
+            var button = new OrderButton(icon, KeyName(key));
             button.Clicked += c => { if (!c.Right) { act(); } };
-            button.Tip(name, about, KeyName(key));
+            button.Tip(name, null, KeyName(key));
             return button;
         }
 
-        private OrderButton Mode(Icon icon, string name, Key key, OrderMode mode, string about)
-        {
-            OrderButton button = Order(icon, name, key, () => Toggle(mode), about + " Then click the map.");
-            return button;
-        }
+        private OrderButton Mode(Icon icon, string name, Key key, OrderMode mode) => Order(icon, name, key, () => Toggle(mode));
 
         private void Toggle(OrderMode mode) =>
             hud.Context.PendingOrder = hud.Context.PendingOrder == mode ? OrderMode.Default : mode;
@@ -140,13 +141,28 @@ namespace Rts.Client.Ui
             style.visibility = own || units ? Visibility.Visible : Visibility.Hidden;
             orders.Show(units);
             builder.Show(own);
-            if (units) { captureCell.Show(hud.SelectionCanCapture()); }
+            if (units)
+            {
+                capture.Show(hud.SelectionCanCapture());
+                bool opens = hud.SelectionOpensWormholes(out float ready);
+                wormhole.Show(opens);
+                if (opens)
+                {
+                    wormhole.Blocked = hud.WhyNotWormhole(ready) != null;
+                    wormholeBar.Show(ready < 1f);
+                    wormholeBar.Value = ready;
+                }
+            }
             RefreshModes();
             if (!own) { return; }
 
             FactionInfo e = hud.Game.Economy;
             for (int i = 0; i < train.Length; i++)
             {
+                if (train[i] == null) { continue; }
+                bool here = hud.Data.CanBuild(view.Info.Kind, (UnitType)i);
+                train[i].Show(here);
+                if (!here) { continue; }
                 Cost cost = hud.Data.Units[i].Cost;
                 train[i].Show(hud.Pictures.Unit((UnitType)i, hud.Faction), Icons.Of((UnitType)i));
                 train[i].Afford(e.Metal >= cost.Metal, e.Energy >= cost.Energy, hud.WhyNotTrain(view, (UnitType)i) != null);
@@ -158,7 +174,6 @@ namespace Rts.Client.Ui
             {
                 shownUpgrade = state;
                 upgradeBar.Show(state == 1);
-                upgrade.Name = state == 1 ? "Cancel" : state == 2 ? "Top tier" : "Upgrade";
                 upgrade.On = state == 1;
             }
             upgradeBar.Value = view.Info.UpgradeProgress;
@@ -173,7 +188,19 @@ namespace Rts.Client.Ui
             attack.On = mode == OrderMode.AttackMove;
             patrol.On = mode == OrderMode.Patrol;
             capture.On = mode == OrderMode.Capture;
+            wormhole.On = mode == OrderMode.Wormhole;
             rally.On = mode == OrderMode.Rally;
+        }
+
+        private void FillWormhole(Tip t)
+        {
+            t.Title = "Wormhole";
+            t.Key = KeyName(Key.W);
+            if (!hud.SelectionOpensWormholes(out float ready)) { return; }
+            TextBuffer text = hud.Text.Clear().Add(Mathf.CeilToInt(hud.Game.Economy.WormholePrice)).Add(" void energy");
+            if (ready < 1f) { text.Add(", ready in ").AddClock(Mathf.CeilToInt((1f - ready) * hud.Data.WormholeCooldown)); }
+            t.Body = text.ToString();
+            t.Problem = hud.WhyNotWormhole(ready);
         }
 
         private void FillUpgrade(Tip t)
@@ -184,18 +211,16 @@ namespace Rts.Client.Ui
             {
                 t.Title = "Cancel upgrade";
                 t.Key = KeyName(Key.U);
-                t.Body = "Refunds the full cost.";
                 return;
             }
-            if (view.Info.Tier >= hud.Data.BaseTiers.Length) { t.Title = "Highest tier"; t.Body = "This base can't grow any further."; return; }
+            if (view.Info.Tier >= hud.Data.BaseTiers.Length) { t.Title = "Highest tier"; return; }
             BaseTierDef next = hud.Data.BaseTiers[view.Info.Tier];
-            t.Title = "Upgrade to tier " + (view.Info.Tier + 1);
+            t.Title = "Tier " + (view.Info.Tier + 1);
             t.Key = KeyName(Key.U);
             t.HasCost = true;
             t.Cost = now.UpgradeCost;
             t.Seconds = now.UpgradeTime;
-            t.Body = hud.Text.Clear().Add("A larger station. +").Add(next.Population - now.Population)
-                .Add(" population, and its structures can grow up to level ").Add(next.MaxStructureLevel).Add('.').ToString();
+            t.Body = hud.Text.Clear().Add('+').Add(next.Population - now.Population).Add(" population, structures to level ").Add(next.MaxStructureLevel).ToString();
             t.Problem = hud.WhyNotUpgrade(view);
         }
 
@@ -203,9 +228,9 @@ namespace Rts.Client.Ui
         public void HandleKeys(Keyboard keys)
         {
             if (!hud.OwnsSelectedBase(out _) || keys.ctrlKey.isPressed || keys.altKey.isPressed) { return; }
-            for (int i = 0; i < train.Length && i < TrainKeys.Length; i++)
+            for (int i = 0; i < train.Length; i++)
             {
-                if (keys[TrainKeys[i]].wasPressedThisFrame) { train[i].Press(keys.shiftKey.isPressed); }
+                if (train[i] != null && trainKeys[i] != Key.None && train[i].IsShown() && keys[trainKeys[i]].wasPressedThisFrame) { train[i].Press(keys.shiftKey.isPressed); }
             }
             if (keys.uKey.wasPressedThisFrame) { upgrade.Press(); }
         }
@@ -236,7 +261,7 @@ namespace Rts.Client.Ui
                 {
                     t.Title = "Group " + group;
                     t.Key = group.ToString();
-                    t.Body = hud.Selection.GroupSize(group) == 0 ? $"Empty. Press Ctrl+{group} to store the selection here." : "Double-click to go there.";
+                    if (hud.Selection.GroupSize(group) == 0) { t.Body = "Ctrl+" + group; }
                 });
                 Add(tabs[group]);
             }

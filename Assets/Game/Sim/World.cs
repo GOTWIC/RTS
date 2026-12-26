@@ -21,6 +21,7 @@ namespace Rts.Sim
         public const int TurretSlots = 6;
         public const int ProductionSlots = 5;
         public const int StructureCount = 6;
+        public const int BaseKindCount = 4;
         /// <summary>Limited by the bits in <see cref="BaseInfo.Levels"/>.</summary>
         public const int MaxStructureLevels = 7;
 
@@ -63,6 +64,7 @@ namespace Rts.Sim
         private Vec2[] _bSpawnDirection;
         private ushort[] _bOwner;
         private int[] _bTier; // 0-based
+        private byte[] _bKind;
         private float[] _bUpgrade; // Seconds done, -1 when not upgrading
         private byte[] _bHasRally;
         private Vec2[] _bRally;
@@ -113,6 +115,7 @@ namespace Rts.Sim
         private readonly int[] _fAlliance; // 0 for none
         private readonly double[] _fMetal;
         private readonly double[] _fEnergy;
+        private readonly double[] _fVoid;
         private readonly FactionStats[] _fStats;
         private readonly FactionTotals[] _fTotals;
 
@@ -191,6 +194,20 @@ namespace Rts.Sim
             _dying = new int[units];
             _dyingBy = new ushort[units];
             _commandStamp = new int[units];
+            _uDisabledUntil = new int[units];
+            _uVisibleUntil = new int[units];
+            _uShield = new float[units];
+            _uShieldDownUntil = new int[units];
+            _uShieldHit = new int[units];
+            _uCarrier = new EntityId[units];
+            _uAboard = new byte[units];
+            _uAway = new byte[units];
+            _uHangarWork = new float[units];
+            _uTarget2 = new EntityId[units];
+            _uNextFire2 = new int[units];
+            _uReadyAt = new int[units];
+            _cover = new int[units];
+            Array.Fill(_cover, -1);
 
             int projectiles = config.MaxProjectiles;
             _projectiles = new SlotPool(EntityKind.Projectile, projectiles);
@@ -211,6 +228,7 @@ namespace Rts.Sim
             _fAlliance = new int[factions];
             _fMetal = new double[factions];
             _fEnergy = new double[factions];
+            _fVoid = new double[factions];
             _fStats = new FactionStats[factions];
             _fTotals = new FactionTotals[factions];
 
@@ -261,12 +279,15 @@ namespace Rts.Sim
             UpdateEconomy();
             UpdateBases();
             // From here to MoveUnits the grid holds where everything was at the end of the last tick.
+            UpdateShipShields();
             UpdateUnits();
             UpdateTurrets();
             UpdateProjectiles();
             RemoveDead();
             UpdateCaptures();
             MoveUnits();
+            UpdateHangars();
+            UpdateWormholes();
 
             _gridDirty = true;
             _projectileGridDirty = true;
@@ -331,6 +352,7 @@ namespace Rts.Sim
             _uStuckFrom[i] = _uPos[i];
             _uStuckStrikes[i] = 0;
             _uDetour[i] = 0;
+            ResetSpecials(i, type);
 
             ref FactionTotals totals = ref _fTotals[faction];
             totals.Units++;
@@ -346,14 +368,19 @@ namespace Rts.Sim
             return i;
         }
 
-        private void RemoveUnit(int i, int killer)
+        private void RemoveUnit(int i, int killer, bool landed = false)
         {
             int faction = _uFaction[i], type = _uType[i];
-            Emit(new SimEvent
+            if (!landed)
             {
-                Type = SimEventType.UnitDied, Faction = (ushort)faction, OtherFaction = (ushort)killer,
-                Source = _units.IdOf(i), Position = _uPos[i], Item = type
-            });
+                Emit(new SimEvent
+                {
+                    Type = SimEventType.UnitDied, Faction = (ushort)faction, OtherFaction = (ushort)killer,
+                    Source = _units.IdOf(i), Position = _uPos[i], Item = type
+                });
+            }
+            int carrier = _unitStats[type].IsCraft ? _units.Resolve(_uCarrier[i]) : -1;
+            if (carrier >= 0) _uAway[carrier]--;
             ref FactionTotals totals = ref _fTotals[faction];
             totals.Units--;
             totals.Population -= _unitStats[type].Population;
@@ -421,6 +448,14 @@ namespace Rts.Sim
             if (!SimMath.IsFinite(metal) || !SimMath.IsFinite(energy)) return false;
             _fMetal[faction] = MathF.Max(0f, metal);
             _fEnergy[faction] = MathF.Max(0f, energy);
+            return true;
+        }
+
+        /// <summary>Server only: overwrites a faction's stored void energy. More than its void bases hold is lost at the next tick.</summary>
+        public bool SetVoid(int faction, float amount)
+        {
+            if (faction <= Neutral || faction > _factionCapacity || !SimMath.IsFinite(amount)) return false;
+            _fVoid[faction] = MathF.Max(0f, amount);
             return true;
         }
 

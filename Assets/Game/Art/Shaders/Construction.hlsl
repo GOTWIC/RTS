@@ -26,4 +26,7 @@ float BuildEdge(float3 positionOS, float built, float lowest, float highest)
     float height = saturate((positionOS.y - lowest) / max(highest - lowest, 0.001));
     return built * 1.1 - height - 0.1 * Noise(positionOS * 4.0);
 }
+
+// Where a cloak is through first. It covers everything at 1.
+float CloakEdge(float3 positionOS) { return 0.03 + 0.94 * (Noise(positionOS * 1.6) * 0.7 + Noise(positionOS * 6.0) * 0.3); }
 #endif

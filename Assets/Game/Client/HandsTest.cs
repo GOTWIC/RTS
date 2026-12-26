@@ -38,9 +38,9 @@ namespace Rts.Client
             Check(Find("Interface size") != null || FindClass("window--settings") != null, "the settings open");
             yield return Tap(Key.Escape);
             Check(FindClass("window--settings") == null, "Esc closes the settings");
-            yield return ClickText("Play against AIs");
-            Check(Find("Start match") != null, "the match setup opens");
-            yield return ClickText("Start match");
+            yield return ClickText("Play");
+            Check(Find("Start") != null, "the match setup opens");
+            yield return ClickText("Start");
             yield return Until(() => app.Match != null && app.Match.Game.IsReady && Own(app.Match) > 3 && Home(app.Match) != null, 25f, "a match starts from the menu");
             if (failed) { yield return Picture("hands_failed"); yield break; }
             MatchView match = app.Match;
@@ -153,10 +153,10 @@ namespace Rts.Client
             yield return Tap(Key.Escape);
             yield return Tap(Key.Escape);
             Check(FindClass("window--menu") != null && match.Paused, "Esc opens the menu and pauses");
-            yield return ClickText("Leave match");
-            yield return ClickText("Leave match");
-            yield return Until(() => app.Match == null && Find("Continue saved match") != null, 10f, "leaving goes back to the menu");
-            yield return ClickText("Continue saved match");
+            yield return ClickText("Leave");
+            yield return ClickText("Leave");
+            yield return Until(() => app.Match == null && Find("Continue") != null, 10f, "leaving goes back to the menu");
+            yield return ClickText("Continue");
             yield return Until(() => app.Match != null && app.Match.Game.IsReady && Own(app.Match) > 3, 25f, "the saved match continues");
         }
 

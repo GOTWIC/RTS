@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Rts.Session;
 using Rts.Sim;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -68,27 +69,27 @@ namespace Rts.Client.Ui
         private sealed class Stat : VisualElement
         {
             public readonly Label Value;
-            private readonly Label caption;
+            public readonly IconView Icon;
 
-            public Stat(Icon icon, string title)
+            public Stat(Icon icon)
             {
                 AddToClassList("fact");
-                caption = Ui.Text(title, "fact__name");
                 Value = Ui.Text("", "fact__value number");
-                this.With(new IconView(icon), caption, Value);
+                this.With(Icon = new IconView(icon), Value);
             }
-
-            public string Name { set { if (caption.text != value) { caption.text = value; } } }
         }
 
         private readonly HudState hud;
         private readonly Portrait portrait = new Portrait("portrait--large");
-        private readonly Label title, role, health, order, strong, weak;
+        private readonly Label title, role, health, order;
         private readonly Bar bar = new Bar("bar--health");
         private readonly RelationMark mark = new RelationMark();
         private readonly Stat damage, range, speed, armour, vision, population;
-        private readonly VisualElement strongRow, weakRow;
-        private int shownType = -1, shownHp = -1, shownOrder = -1;
+        // What only some ships have: craft aboard, a shield, the wormhole
+        private readonly Label extra = Ui.Text("", "number unitcard__health");
+        private readonly Bar extraBar = new Bar("bar--health");
+        private readonly VisualElement extraRow;
+        private int shownType = -1, shownHp = -1, shownOrder = -1, shownExtra = -1;
 
         public UnitCard(HudState hud)
         {
@@ -98,33 +99,35 @@ namespace Rts.Client.Ui
             role = Ui.Text("", "subtitle");
             health = Ui.Text("", "number unitcard__health");
             order = Ui.Text("", "unitcard__order");
-            strong = Ui.Text("", "matchup__value");
-            weak = Ui.Text("", "matchup__value");
-            strongRow = Ui.Box("matchup").With(Ui.Text("Strong against", "matchup__name"), strong);
-            weakRow = Ui.Box("matchup").With(Ui.Text("Weak against", "matchup__name"), weak);
+            extraRow = Ui.Box("unitcard__hull unitcard__hull--extra").With(extraBar, extra);
 
-            damage = new Stat(Icon.Damage, "Damage");
-            range = new Stat(Icon.Range, "Range");
-            speed = new Stat(Icon.Speed, "Speed");
-            armour = new Stat(Icon.Armour, "Armour");
-            vision = new Stat(Icon.Vision, "Vision");
-            population = new Stat(Icon.Population, "Population");
+            damage = new Stat(Icon.Damage);
+            range = new Stat(Icon.Range);
+            speed = new Stat(Icon.Speed);
+            armour = new Stat(Icon.Armour);
+            vision = new Stat(Icon.Vision);
+            population = new Stat(Icon.Population);
             damage.Tip(FillDamage);
-            range.Tip(t => { t.Title = "Range"; t.Body = shownType >= 0 && Unit.Weapon != null && Unit.Weapon.MinRange > 0f
-                ? $"Can't hit anything closer than {Unit.Weapon.MinRange:0}. Fires {Unit.Weapon.FireArcDegrees:0} degrees around its bow." : Unit.Weapon != null
-                ? $"Measured to the edge of the target. Fires {Unit.Weapon.FireArcDegrees:0} degrees around its bow." : "Measured to the edge of the target."; });
-            speed.Tip("Speed", "Distance per second. A group moves at the pace of its slowest ship.");
+            range.Tip(t =>
+            {
+                t.Title = "Range";
+                WeaponDef weapon = shownType >= 0 ? Unit.Weapon : null;
+                if (weapon == null) { return; }
+                TextBuffer text = hud.Text.Clear().AddShort(weapon.FireArcDegrees, 0).Add(" degrees");
+                if (weapon.MinRange > 0f) { text.Add(", from ").AddShort(weapon.MinRange, 0); }
+                t.Body = text.ToString();
+            });
+            speed.Tip("Speed");
             armour.Tip(FillArmour);
-            vision.Tip("Vision", "How far it sees through the fog.");
-            population.Tip("Population", "Its share of the population limit.");
+            vision.Tip("Vision");
+            population.Tip("Population");
 
             this.With(portrait,
                 Ui.Box("unitcard__main").With(
                     Ui.Box("unitcard__head").With(mark, title, role),
                     Ui.Box("unitcard__hull").With(bar, health),
-                    order,
-                    Ui.Box("grow"),
-                    strongRow, weakRow),
+                    extraRow,
+                    order),
                 Ui.Box("divider"),
                 Ui.Box("unitcard__facts").With(damage, range, speed, armour, vision, population));
         }
@@ -146,51 +149,49 @@ namespace Rts.Client.Ui
                 bar.Tone = Bar.HealthTone(unit.Hp);
                 hud.Text.Clear().Add(hp).Add(" / ").Add(Mathf.RoundToInt(Unit.MaxHp)).To(health);
             }
-            int doing = unit.Flags & 15;
+            ShowExtra(unit);
+            int doing = unit.Flags & 127;
             if (doing == shownOrder) { return; }
             shownOrder = doing;
-            var type = (OrderType)(doing & 7);
-            bool busy = (doing & 8) != 0;
-            string word = Words.Name(type);
-            if (busy && type != OrderType.Attack) { word += Unit.RepairPerSecond > 0f ? ", repairing" : ", firing"; }
-            order.text = word;
+            var type = UnitBits.OrderOf((byte)doing);
+            bool busy = UnitBits.HasTarget((byte)doing);
+            order.text = UnitBits.IsDisabled(unit.Flags) ? "Disabled" : busy ? Unit.RepairPerSecond > 0f ? "Repairing" : "Firing" : Words.Name(type) + (UnitBits.IsCloaked(unit.Flags) ? ", cloaked" : "");
             order.EnableInClassList("unitcard__order--busy", busy);
         }
 
         private void ShowType()
         {
-            shownHp = shownOrder = -1;
+            shownHp = shownOrder = shownExtra = -1;
             UnitDef unit = Unit;
             TextBuffer text = hud.Text;
             title.text = unit.Name;
-            role.text = Words.Role((UnitType)shownType);
+            string kind = Words.Name(unit.Class);
+            role.text = (kind == unit.Name ? "" : kind + "  ") + Words.Name(unit.Size);
+            extraRow.Show(unit.Hangar != null || unit.Shield != null || unit.OpensWormholes);
+            damage.Icon.Icon = unit.RepairPerSecond > 0f ? Icon.Repair : unit.Hangar != null ? Icon.Craft : Icon.Damage;
+            damage.Show(unit.Weapon != null || unit.RepairPerSecond > 0f || unit.Hangar != null);
+            range.Show(damage.IsShown() || unit.Shield != null || unit.JamRadius > 0f);
             if (unit.Weapon != null)
             {
-                damage.Name = "Damage";
-                text.Clear().AddShort(unit.Weapon.Damage / unit.Weapon.Cooldown, 1).Add(" /s").To(damage.Value);
+                float perSecond = unit.Weapon.Damage / unit.Weapon.Cooldown + (unit.Secondary != null ? unit.Secondary.Damage / unit.Secondary.Cooldown : 0f);
+                text.Clear().AddShort(perSecond, 1).Add(" /s").To(damage.Value);
                 text.Clear().AddShort(unit.Weapon.Range, 0).To(range.Value);
             }
             else if (unit.RepairPerSecond > 0f)
             {
-                damage.Name = "Repair";
                 text.Clear().AddShort(unit.RepairPerSecond, 1).Add(" /s").To(damage.Value);
                 text.Clear().AddShort(unit.RepairRange, 0).To(range.Value);
             }
-            else
+            else if (unit.Hangar != null)
             {
-                damage.Name = "Damage";
-                damage.Value.text = "Unarmed";
-                range.Value.text = "None";
+                text.Clear().Add(unit.Hangar.Capacity).To(damage.Value);
+                text.Clear().AddShort(unit.Hangar.Range, 0).To(range.Value);
             }
+            else if (range.IsShown()) { text.Clear().AddShort(unit.Shield != null ? unit.Shield.Radius : unit.JamRadius, 0).To(range.Value); }
             text.Clear().AddShort(unit.Speed, 0).To(speed.Value);
             armour.Value.text = Words.Name(unit.Armour);
             text.Clear().AddShort(unit.Vision, 0).To(vision.Value);
             text.Clear().Add(unit.Population).To(population.Value);
-
-            strong.text = Against(unit, true);
-            weak.text = Against(unit, false);
-            strongRow.Show(strong.text.Length > 0);
-            weakRow.Show(weak.text.Length > 0);
         }
 
         // Read from the damage table, so it stays true when the balance changes
@@ -208,27 +209,46 @@ namespace Rts.Client.Ui
             return result;
         }
 
+        private void ShowExtra(in UnitView unit)
+        {
+            if (unit.Extra == shownExtra || !extraRow.IsShown()) { return; }
+            shownExtra = unit.Extra;
+            hud.Text.Clear();
+            if (Unit.Hangar != null)
+            {
+                int total = UnitBits.CraftTotal(unit.Extra);
+                extraBar.Value = total / (float)Unit.Hangar.Capacity;
+                hud.Text.Add(total).Add(" / ").Add(Unit.Hangar.Capacity);
+            }
+            else if (Unit.Shield != null)
+            {
+                extraBar.Value = UnitBits.Shield(unit.Extra);
+                hud.Text.Add(Mathf.CeilToInt(extraBar.Value * Unit.Shield.Hp)).Add(" / ").Add((int)Unit.Shield.Hp);
+            }
+            else
+            {
+                extraBar.Value = UnitBits.Readiness(unit.Extra);
+                hud.Text.AddClock(Mathf.CeilToInt((1f - extraBar.Value) * hud.Data.WormholeCooldown));
+            }
+            hud.Text.To(extra);
+        }
+
         private void FillDamage(Tip t)
         {
             if (shownType < 0) { return; }
             WeaponDef weapon = Unit.Weapon;
-            if (weapon == null)
-            {
-                t.Title = Unit.RepairPerSecond > 0f ? "Repair" : "Unarmed";
-                t.Body = Unit.RepairPerSecond > 0f ? "Hull points restored per second." : Words.About((UnitType)shownType);
-                return;
-            }
+            if (weapon == null) { t.Title = Unit.RepairPerSecond > 0f ? "Repair" : Unit.Hangar != null ? hud.Data.Units[(int)Unit.Hangar.Craft].Name : "Unarmed"; return; }
             t.Title = "Damage";
-            TextBuffer text = hud.Text.Clear().AddShort(weapon.Damage, 1).Add(" per shot, one every ").AddShort(weapon.Cooldown, 2).Add(" s.");
-            if (weapon.SplashRadius > 0f) { text.Add(" Also hits everything within ").AddShort(weapon.SplashRadius, 0).Add('.'); }
-            t.Body = text.ToString();
+            TextBuffer text = hud.Text.Clear().AddShort(weapon.Damage, 1).Add(" every ").AddShort(weapon.Cooldown, 2).Add(" s");
+            if (weapon.SplashRadius > 0f) { text.Add(", splash ").AddShort(weapon.SplashRadius, 0); }
+            string good = Against(Unit, true), bad = Against(Unit, false);
+            t.Body = text.ToString() + (good.Length > 0 ? "\n+ " + good : "") + (bad.Length > 0 ? "\n- " + bad : "");
         }
 
         private void FillArmour(Tip t)
         {
             if (shownType < 0) { return; }
             t.Title = Words.Name(Unit.Armour) + " armour";
-            t.Body = "Decides which weapons hurt it most.";
         }
     }
 
@@ -290,24 +310,22 @@ namespace Rts.Client.Ui
         private sealed class Tile : UiButton
         {
             public readonly List<float> Hulls = new List<float>();
-            public readonly Label Count = Ui.Text("", "tile__count number"), Name = Ui.Text("", "tile__name");
+            public readonly Label Count = Ui.Text("", "tile__count number");
             public readonly HullChart Chart = new HullChart();
             public readonly PictureView Picture = new PictureView("tile__picture", "tile__icon");
             public int Shown = -1;
 
-            public Tile(string name) : base("tile")
+            public Tile() : base("tile")
             {
-                Name.text = name;
-                this.With(Picture, Ui.Box("tile__shade"), Ui.Box("tile__head").With(Name, Count), Ui.Box("grow"), Chart);
+                this.With(Picture, Ui.Box("tile__shade"), Ui.Box("tile__head").With(Ui.Box("grow"), Count), Ui.Box("grow"), Chart);
             }
         }
 
         private readonly HudState hud;
         private readonly Tile[] tiles;
-        private readonly Label total, population, hull, orders;
-        private readonly int[] orderCount = new int[8];
+        private readonly Label total, population;
         private readonly List<uint> picked = new List<uint>();
-        private int shownTotal = -1, shownPopulation = -1, shownHull = -1, shownOrders = -1;
+        private int shownTotal = -1, shownPopulation = -1;
 
         public FleetView(HudState hud)
         {
@@ -315,19 +333,17 @@ namespace Rts.Client.Ui
             this.AddClasses("fleet");
             total = Ui.Text("", "title");
             population = Ui.Text("", "fleet__fact number");
-            hull = Ui.Text("", "fleet__fact number");
-            orders = Ui.Text("", "fleet__orders number");
             VisualElement row = Ui.Box("fleet__tiles");
             tiles = new Tile[hud.Data.Units.Length];
             for (int i = 0; i < tiles.Length; i++)
             {
                 int type = i;
-                tiles[i] = new Tile(hud.Data.Units[i].Name);
+                tiles[i] = new Tile();
                 tiles[i].Clicked += c => { if (!c.Right) { Pick(type, c.Shift); } };
-                tiles[i].Tip(t => { t.Title = hud.Data.Units[type].Name; t.Body = "Click to select only these. Shift-click to leave them out."; });
+                tiles[i].Tip(t => { t.Title = hud.Data.Units[type].Name; });
                 row.Add(tiles[i]);
             }
-            this.With(Ui.Box("fleet__head").With(total, population, hull, Ui.Box("grow"), orders), row);
+            this.With(Ui.Box("fleet__head").With(total, new IconView(Icon.Population, "fleet__icon"), population), row);
         }
 
         private void Pick(int type, bool remove)
@@ -343,20 +359,15 @@ namespace Rts.Client.Ui
         public void Refresh()
         {
             foreach (Tile tile in tiles) { tile.Hulls.Clear(); }
-            System.Array.Clear(orderCount, 0, orderCount.Length);
             int count = 0, used = 0;
-            float hp = 0f, maxHp = 0f;
             IReadOnlyList<uint> selected = hud.Selection.Units;
             for (int i = 0; i < selected.Count; i++)
             {
                 if (!hud.Context.Units.TryGet(selected[i], out UnitView unit) || unit.Type >= tiles.Length) { continue; }
                 UnitDef def = hud.Data.Units[unit.Type];
                 tiles[unit.Type].Hulls.Add(unit.Hp);
-                orderCount[unit.Flags & 7]++;
                 count++;
                 used += def.Population;
-                hp += unit.Hp * def.MaxHp;
-                maxHp += def.MaxHp;
             }
 
             TextBuffer text = hud.Text;
@@ -370,26 +381,8 @@ namespace Rts.Client.Ui
                 tile.Hulls.Sort(Descending);
                 tile.Chart.Set(tile.Hulls);
             }
-            if (count != shownTotal) { shownTotal = count; text.Clear().Add(count).Add(" ").Add(Words.Plural(count, "ship")).To(total); }
-            if (used != shownPopulation) { shownPopulation = used; text.Clear().Add("Population ").Add(used).To(population); }
-            int percent = maxHp > 0f ? Mathf.CeilToInt(hp / maxHp * 100f) : 0;
-            if (percent != shownHull) { shownHull = percent; text.Clear().Add("Hull ").Add(percent).Add('%').To(hull); }
-
-            int hash = 17;
-            foreach (int n in orderCount) { hash = hash * 1031 + n; }
-            if (hash == shownOrders) { return; }
-            shownOrders = hash;
-            text.Clear();
-            for (int shown = 0; shown < 2; shown++)
-            {
-                int best = 0;
-                for (int i = 1; i < orderCount.Length; i++) { if (orderCount[i] > orderCount[best]) { best = i; } }
-                if (orderCount[best] == 0) { break; }
-                if (shown > 0) { text.Add(", "); }
-                text.Add(orderCount[best]).Add(' ').Add(Words.Doing((OrderType)best));
-                orderCount[best] = 0;
-            }
-            text.To(orders);
+            if (count != shownTotal) { shownTotal = count; text.Clear().Add(count).To(total); }
+            if (used != shownPopulation) { shownPopulation = used; text.Clear().Add(used).To(population); }
         }
 
         private static readonly System.Comparison<float> Descending = (a, b) => b.CompareTo(a);

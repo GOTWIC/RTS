@@ -21,9 +21,11 @@ namespace Rts.Sim
         public int Tier;
         /// <summary>Faction that starts here, or 0 for a neutral base with a garrison.</summary>
         public int Faction;
+        public BaseKind Kind;
 
-        public BaseSpawn(Vec2 position, int tier = 1, int faction = 0)
+        public BaseSpawn(Vec2 position, int tier = 1, int faction = 0, BaseKind kind = BaseKind.Standard)
         {
+            Kind = kind;
             Position = position;
             Tier = tier;
             Faction = faction;

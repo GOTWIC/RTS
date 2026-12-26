@@ -8,7 +8,8 @@ namespace Rts.Sim
         UnitDied,
         /// <summary>Source: shooter. Target: what it aims at. Position: muzzle. TargetPosition: aim point. Item: weapon index.</summary>
         ShotFired,
-        /// <summary>Target: what was hit. Source: shooter. Faction: victim. OtherFaction: shooter's side. Value: damage dealt.</summary>
+        /// <summary>Target: what was hit. Source: shooter. Faction: victim. OtherFaction: shooter's side. Value: damage dealt.
+        /// Item: damage that a shield took instead.</summary>
         Hit,
         /// <summary>A splash weapon went off. Faction: shooter's side. Value: radius. Item: weapon index.</summary>
         Explosion,
@@ -41,10 +42,14 @@ namespace Rts.Sim
         Repairing,
         /// <summary>Source: the base. Faction: owner. Item: structure type. Value: new level.</summary>
         StructureUpgraded,
-        /// <summary>Source: the base. Faction: owner. OtherFaction: who broke it. The shield is off for a while.</summary>
+        /// <summary>Source: the base or shield ship. Faction: owner. OtherFaction: who broke it. The shield is off for a while.</summary>
         ShieldDown,
-        /// <summary>Source: the base. Faction: owner. The shield works again.</summary>
-        ShieldUp
+        /// <summary>Source: the base or shield ship. Faction: owner. The shield works again.</summary>
+        ShieldUp,
+        /// <summary>Faction: who opened it. Position and TargetPosition: its two ends. Value: seconds it stays open.</summary>
+        WormholeOpened,
+        /// <summary>Source: the unit. Faction: owner. Position: where it went in. TargetPosition: where it came out.</summary>
+        UnitWarped
     }
 
     /// <summary>

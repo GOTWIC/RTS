@@ -194,7 +194,6 @@ namespace Rts.Client.Ui
                     if (alert == null) { return; }
                     t.Title = alert.Title;
                     t.Key = alert == queue.Latest ? "Space" : null;
-                    t.Body = alert.HasPlace ? "Click to go there. Right-click to dismiss." : alert.Kind == AlertKind.ClanNews ? "Click to answer. Right-click to dismiss." : "Right-click to dismiss.";
                 });
                 Add(card);
             }
@@ -221,7 +220,7 @@ namespace Rts.Client.Ui
                 {
                     if (!clan.InvitedMe) { continue; }
                     waiting.Add(-clan.Id);
-                    if (!known.Contains(-clan.Id)) { Add(AlertKind.ClanNews, -clan.Id, clan.Name + " invites you to join"); }
+                    if (!known.Contains(-clan.Id)) { Add(AlertKind.ClanNews, -clan.Id, clan.Name + " invites you"); }
                 }
             }
             else
@@ -229,7 +228,7 @@ namespace Rts.Client.Ui
                 foreach (int faction in mine.Requests)
                 {
                     waiting.Add(faction);
-                    if (!known.Contains(faction)) { Add(AlertKind.ClanNews, faction, hud.NameOf(faction) + " asks to join your clan"); }
+                    if (!known.Contains(faction)) { Add(AlertKind.ClanNews, faction, hud.NameOf(faction) + " wants to join"); }
                 }
             }
             known.Clear();
@@ -287,7 +286,7 @@ namespace Rts.Client.Ui
                 {
                     Add(AlertKind.BaseCaptured, e.Source.Index, hud.NameOf(e.Faction) + " took " + Words.BaseName(e.Source.Index) + " from " + hud.NameOf(e.OtherFaction), HudState.ToWorld(e.Position));
                 }
-                else if (e.Type == SimEventType.FactionEliminated) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left the match" : " is out")); }
+                else if (e.Type == SimEventType.FactionEliminated) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left" : " is out")); }
                 return;
             }
             switch (e.Type)
@@ -299,7 +298,7 @@ namespace Rts.Client.Ui
                         int index = e.Target.Index / World.TurretSlots;
                         if (index >= hud.Bases.Length) { return; }
                         Vector3 at = HudState.ToWorld(hud.Bases[index].Info.Position);
-                        Add(AlertKind.BaseAttacked, index, Words.BaseName(index) + " is under attack", at);
+                        Add(AlertKind.BaseAttacked, index, Words.BaseName(index) + " under attack", at);
                         ping(at, new Color(0.95f, 0.45f, 0.38f));
                     }
                     else { ping(HudState.ToWorld(e.Position), new Color(0.95f, 0.70f, 0.38f)); }
@@ -311,41 +310,42 @@ namespace Rts.Client.Ui
                     if (side == Relation.Ally) { return; }
                     bool own = side == Relation.Own;
                     Add(own ? AlertKind.BaseThreatened : AlertKind.BaseOpen, index,
-                        Words.BaseName(index) + (own ? " has no turrets left" : " can be captured"), HudState.ToWorld(e.Position));
+                        Words.BaseName(index) + (own ? " defenceless" : " open to capture"), HudState.ToWorld(e.Position));
                     break;
                 }
                 case SimEventType.BaseCaptured:
                 {
                     string name = Words.BaseName(e.Source.Index);
                     Vector3 at = HudState.ToWorld(e.Position);
-                    if (e.Faction == me) { Add(AlertKind.BaseCaptured, e.Source.Index, name + " is yours", at); }
-                    else if (e.OtherFaction == me) { Add(AlertKind.BaseLost, e.Source.Index, name + " was taken by " + hud.NameOf(e.Faction), at); }
+                    if (e.Faction == me) { Add(AlertKind.BaseCaptured, e.Source.Index, name + " captured", at); }
+                    else if (e.OtherFaction == me) { Add(AlertKind.BaseLost, e.Source.Index, name + " lost", at); }
                     break;
                 }
                 case SimEventType.ProductionComplete:
                     if (e.Faction == me && e.Item >= 0 && e.Item < hud.Data.Units.Length)
                     {
-                        Add(AlertKind.UnitReady, e.Item, hud.Data.Units[e.Item].Name + " ready", HudState.ToWorld(e.Position));
+                        Add(AlertKind.UnitReady, e.Item, hud.Data.Units[e.Item].Name, HudState.ToWorld(e.Position));
                     }
                     break;
                 case SimEventType.BaseUpgraded:
-                    if (e.Faction == me) { Add(AlertKind.UpgradeDone, e.Source.Index, Words.BaseName(e.Source.Index) + " reached tier " + e.Item, HudState.ToWorld(e.Position)); }
+                    if (e.Faction == me) { Add(AlertKind.UpgradeDone, e.Source.Index, Words.BaseName(e.Source.Index) + " tier " + e.Item, HudState.ToWorld(e.Position)); }
                     break;
                 case SimEventType.StructureUpgraded:
                     if (e.Faction == me)
                     {
-                        string what = Words.Name((StructureType)e.Item) + (e.Value <= 1f ? " built at " : " level " + (int)e.Value + " at ");
+                        string what = Words.Name((StructureType)e.Item) + " " + Mathf.Max(1, (int)e.Value) + ", ";
                         Add(AlertKind.StructureDone, e.Source.Index * World.StructureCount + e.Item, what + Words.BaseName(e.Source.Index), HudState.ToWorld(e.Position));
                     }
                     break;
                 case SimEventType.ShieldDown:
-                    if (e.Faction == me) { Add(AlertKind.ShieldBroken, e.Source.Index, "Shield down at " + Words.BaseName(e.Source.Index), HudState.ToWorld(e.Position)); }
+                    // Shield ships report theirs too
+                    if (e.Faction == me && e.Source.Kind == EntityKind.Base) { Add(AlertKind.ShieldBroken, e.Source.Index, "Shield down, " + Words.BaseName(e.Source.Index), HudState.ToWorld(e.Position)); }
                     break;
                 case SimEventType.FactionEliminated:
-                    if (e.Faction != me) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left the match" : " is out")); }
+                    if (e.Faction != me) { Add(AlertKind.PlayerOut, e.Faction, hud.NameOf(e.Faction) + (e.Item == 1 ? " left" : " is out")); }
                     break;
                 case SimEventType.AllianceChanged:
-                    if (e.Faction == me) { Add(AlertKind.Alliance, 0, e.Item == 0 ? "You are no longer in a clan" : "You are in a clan now"); }
+                    if (e.Faction == me) { Add(AlertKind.Alliance, 0, e.Item == 0 ? "Left the clan" : "Joined a clan"); }
                     break;
                 case SimEventType.OrderRejected:
                     string why = Words.Rejection(e.Reason);

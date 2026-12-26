@@ -23,6 +23,7 @@ MonoBehaviour:
   - {fileID: 4800000, guid: b3cb30b6435cc4746ae645b462faff50, type: 3}
   - {fileID: 4800000, guid: 1af14e0cf31eb2549b6023f47ab72623, type: 3}
   - {fileID: 4800000, guid: 4f6b3643fbc29a7439e901ab5500127d, type: 3}
+  - {fileID: 4800000, guid: 2376ec2087e69b240b32c99273451cbb, type: 3}
   EffectNoise: {fileID: 11700000, guid: 078d95f786abd47489535e5e79cc73a4, type: 2}
   PlanetJupiter: {fileID: 2800000, guid: 2fda1dbf0e0c0104ba206620b64c9bd3, type: 3}
   PlanetMars: {fileID: 2800000, guid: 27a5d5ce627cc9548b25acfc4c5aec2c, type: 3}

@@ -13,10 +13,12 @@ namespace Rts.Protocol
         public byte Heading;
         public byte Hp;
         public byte Flags;
+        /// <summary>What only some kinds have, such as the state of a shield.</summary>
+        public byte Extra;
 
         public bool Equals(EntityState o) =>
             Id == o.Id && Kind == o.Kind && Owner == o.Owner && X == o.X && Z == o.Z &&
-            Heading == o.Heading && Hp == o.Hp && Flags == o.Flags;
+            Heading == o.Heading && Hp == o.Hp && Flags == o.Flags && Extra == o.Extra;
 
         public override bool Equals(object obj) => obj is EntityState other && Equals(other);
         public override int GetHashCode() => (int)Id;

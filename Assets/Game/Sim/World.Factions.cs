@@ -76,6 +76,7 @@ namespace Rts.Sim
             _fAlliance[faction] = 0;
             _fMetal[faction] = _data.StartResources.Metal;
             _fEnergy[faction] = _data.StartResources.Energy;
+            _fVoid[faction] = 0;
             _fStats[faction] = default;
             ForgetVision(faction);
             Emit(new SimEvent { Type = SimEventType.FactionJoined, Faction = (ushort)faction });
@@ -94,7 +95,9 @@ namespace Rts.Sim
             if (!withUnits || _config.SkipStartUnits) return;
 
             Vec2 forward = _bSpawnDirection[b], side = new Vec2(forward.Z, -forward.X);
-            float spacing = _largestUnitRadius * 2.5f;
+            float spacing = OrdinaryRadius;
+            foreach (UnitType type in _data.StartUnits) spacing = MathF.Max(spacing, _unitRadius[(int)type]);
+            spacing *= 2.5f;
             for (int k = 0; k < _data.StartUnits.Length; k++)
             {
                 Vec2 offset = side * ((k % 4 - 1.5f) * spacing) + forward * (k / 4 * spacing);
@@ -104,7 +107,7 @@ namespace Rts.Sim
 
         private void PlaceGarrison(int b)
         {
-            TurretType[] garrison = _data.BaseTiers[_bTier[b]].NeutralGarrison;
+            TurretType[] garrison = _data.GarrisonOf((BaseKind)_bKind[b], _bTier[b] + 1);
             for (int s = 0; s < garrison.Length; s++)
             {
                 int t = b * TurretSlots + s * TurretSlots / garrison.Length;
@@ -129,7 +132,7 @@ namespace Rts.Sim
             if (id == 0) return false;
 
             if (baseIndex == -1) baseIndex = MostRemoteNeutralBase();
-            if (!IsBaseIndex(baseIndex) || _bOwner[baseIndex] != Neutral) return false;
+            if (!IsBaseIndex(baseIndex) || _bOwner[baseIndex] != Neutral || _bKind[baseIndex] != (byte)BaseKind.Standard) return false;
 
             // Shots of the faction that had this id before must not count for the new one.
             for (int p = 0; p < _projectiles.High; p++)
@@ -150,7 +153,7 @@ namespace Rts.Sim
             float bestDistance = -1f;
             for (int b = 0; b < _baseCount; b++)
             {
-                if (_bOwner[b] != Neutral) continue;
+                if (_bOwner[b] != Neutral || _bKind[b] != (byte)BaseKind.Standard) continue;
                 float nearest = float.MaxValue;
                 for (int o = 0; o < _baseCount; o++)
                     if (_bOwner[o] != Neutral) nearest = MathF.Min(nearest, Vec2.DistanceSquared(_bPos[b], _bPos[o]));
@@ -221,7 +224,8 @@ namespace Rts.Sim
             ref FactionTotals totals = ref _fTotals[faction];
             totals.Bases = totals.Homes = 0;
             totals.MetalPerSecond = totals.EnergyPerSecond = 0f;
-            totals.MetalStorage = totals.EnergyStorage = 0;
+            totals.VoidPerSecond = 0f;
+            totals.MetalStorage = totals.EnergyStorage = totals.VoidStorage = totals.VoidBases = 0;
             totals.PopulationCap = totals.PopulationQueued = 0;
             for (int b = 0; b < _baseCount; b++)
             {
@@ -236,7 +240,11 @@ namespace Rts.Sim
                     totals.EnergyPerSecond += level.EnergyPerSecond;
                     totals.MetalStorage += level.MetalStorage;
                     totals.EnergyStorage += level.EnergyStorage;
+                    if (_bKind[b] != (byte)BaseKind.Void) continue;
+                    totals.VoidPerSecond += level.VoidPerSecond;
+                    totals.VoidStorage += level.VoidStorage;
                 }
+                if (_bKind[b] == (byte)BaseKind.Void) totals.VoidBases++;
                 totals.PopulationCap += tier.Population;
                 for (int k = 0; k < _bQueueCount[b]; k++)
                     totals.PopulationQueued += _unitStats[_bQueue[b * ProductionSlots + k]].Population;
@@ -252,6 +260,8 @@ namespace Rts.Sim
                 ref readonly FactionTotals totals = ref _fTotals[f];
                 _fStats[f].MetalEarned += Earn(ref _fMetal[f], totals.MetalPerSecond * _dt, totals.MetalStorage);
                 _fStats[f].EnergyEarned += Earn(ref _fEnergy[f], totals.EnergyPerSecond * _dt, totals.EnergyStorage);
+                // Nothing but a void base can hold void energy, so what no longer fits is gone.
+                _fVoid[f] = Math.Min(_fVoid[f] + totals.VoidPerSecond * _dt, totals.VoidStorage);
             }
         }
 

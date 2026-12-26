@@ -23,7 +23,9 @@ namespace Rts.Client.Ui
         Menu, Players, Chat, Close, Warning, Check, Info, ChevronRight, ChevronDown, ChevronLeft, Plus, Minus,
         Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help, Clan,
         // Structures
-        Storage, Shield, Shipyard, Radar
+        Storage, Shield, Shipyard, Radar,
+        // Special ships and bases
+        VoidEnergy, Wormhole, Craft, Dreadnought, Carrier, Jammer, Stealth
     }
 
     /// <summary>
@@ -50,7 +52,31 @@ namespace Rts.Client.Ui
 
         private static readonly Dictionary<Icon, Shape[]> cache = new Dictionary<Icon, Shape[]>();
 
-        public static Icon Of(UnitType type) => (int)type < 6 ? Icon.Scout + (int)type : Icon.Fighter;
+        public static Icon Of(UnitType type)
+        {
+            switch (type)
+            {
+                case UnitType.HeavyFighter: return Icon.Fighter;
+                case UnitType.Interceptor: return Icon.Craft;
+                case UnitType.Dreadnought:
+                case UnitType.SuperDreadnought: return Icon.Dreadnought;
+                case UnitType.Carrier:
+                case UnitType.HeavyCarrier: return Icon.Carrier;
+                case UnitType.Wormhole: return Icon.Wormhole;
+                case UnitType.VoidFighter: return Icon.Fighter;
+                case UnitType.VoidArtillery: return Icon.Artillery;
+                case UnitType.VoidDestroyer: return Icon.Frigate;
+                case UnitType.Jammer: return Icon.Jammer;
+                case UnitType.RadarShip: return Icon.Radar;
+                case UnitType.ShieldShip: return Icon.Shield;
+                case UnitType.Stealth: return Icon.Stealth;
+                default: return (int)type < 6 ? Icon.Scout + (int)type : Icon.Fighter;
+            }
+        }
+
+        public static Icon Of(BaseKind kind) =>
+            kind == BaseKind.Capital ? Icon.Dreadnought : kind == BaseKind.Void ? Icon.VoidEnergy : kind == BaseKind.Support ? Icon.Support : Icon.Station;
+
         public static Icon Of(TurretType type) => (int)type < 3 ? Icon.Missile + (int)type : Icon.Laser;
 
         public static Icon Of(StructureType type)
@@ -94,6 +120,15 @@ namespace Rts.Client.Ui
                 // A crane over a hull
                 case Icon.Shipyard: return "s:M5 21.6 V3.6 H20.4 M5 8.6 L10 3.6|s.6:M16.6 3.6 V9.4|f:M9.4 12 H19.6 L22.4 15 L19.6 18 H9.4 Z|s:M2 21.6 H22";
                 case Icon.Radar: return "s:M4.6 5.4 C3 12.4 9.6 18.8 16.6 17.4 Z|s:M10.6 11.4 L15.4 6.6|f:O 16.4 5.6 1.8|s:M9.6 17 L7.4 21.6 H15.4 L13.4 17.6|s.5:M19.4 2.4 C22 5 22 8 20.4 10";
+
+                // A dark star with a broken ring
+                case Icon.VoidEnergy: return "f:M12 5 L14 10 L19 12 L14 14 L12 19 L10 14 L5 12 L10 10 Z|s:A 12 12 9.4 20 160|s:A 12 12 9.4 200 340";
+                case Icon.Wormhole: return "s:O 12 12 9.4|s.6:O 12 12 6|f:O 12 12 2.6";
+                case Icon.Craft: return "f:M12 4 L14 11 L20 17 L13.6 16.4 L12 20 L10.4 16.4 L4 17 L10 11 Z";
+                case Icon.Dreadnought: return "f:M12 1 L15 5 V9 L17.6 11 V19 L15 23 H9 L6.4 19 V11 L9 9 V5 Z M12 6 L10.6 8 L12 10 L13.4 8 Z M12 12 L10.6 14 L12 16 L13.4 14 Z|f:M4.8 12 L2.8 13.6 V18 L4.8 17 Z|f:M19.2 12 L21.2 13.6 V18 L19.2 17 Z";
+                case Icon.Carrier: return "f:M7 2 H15 V7 H19 V18 L16 22 H8 L5 18 V5 Z M10 5 V19 H12.6 V5 Z";
+                case Icon.Jammer: return "f:O 12 12 2.4|s:M7.4 7.4 C4.8 10 4.8 14 7.4 16.6 M16.6 7.4 C19.2 10 19.2 14 16.6 16.6|s.6:M4 4 C-0.4 8.4 -0.4 15.6 4 20 M20 4 C24.4 8.4 24.4 15.6 20 20|s:M4 20 L20 4";
+                case Icon.Stealth: return "f:M12 3 L22 18 L16.4 16.6 L14 20 L12 17.4 L10 20 L7.6 16.6 L2 18 Z M12 8.4 L10 13 H14 Z";
 
                 case Icon.Metal: return "f:M7.6 5 H16.4 L21.4 18.4 H2.6 Z M9.3 7.4 L6.1 16 H17.9 L14.7 7.4 Z|f.45:M9.3 7.4 H14.7 L17.9 16 H6.1 Z|s:M2.6 21 H21.4";
                 case Icon.Energy: return "f:M14.4 1.8 L4.6 13.6 H11 L9.4 22.2 L19.4 10 H12.8 Z";

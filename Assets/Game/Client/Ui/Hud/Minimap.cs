@@ -225,6 +225,15 @@ namespace Rts.Client.Ui
                     int layer = side == Relation.Neutral ? 0 : side == Relation.Own ? 2 : 1;
                     if (layer != pass) { continue; }
                     Vector2 at = MapSpace.ToMap(info.Position.X, info.Position.Z, Half, r);
+                    if (info.Kind != BaseKind.Standard)
+                    {
+                        p.strokeColor = BaseLayout.ColorOf(info.Kind);
+                        p.lineWidth = 1.6f;
+                        p.BeginPath();
+                        p.Arc(at, info.IsExplored ? 7.4f : 4.4f, 0f, 360f);
+                        p.ClosePath();
+                        p.Stroke();
+                    }
                     if (!info.IsExplored)
                     {
                         p.fillColor = new Color(0.62f, 0.68f, 0.74f, 0.35f);

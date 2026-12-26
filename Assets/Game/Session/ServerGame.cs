@@ -71,7 +71,7 @@ namespace Rts.Session
             public int Viewer => Spectates ? World.ServerView : Player.Faction;
             public readonly SnapshotEncoder Snapshots = new SnapshotEncoder();
             public ulong[] BaseHashes;
-            public ulong EconomyHash;
+            public ulong EconomyHash, WormholeHash;
             public uint Sequence;
             public float CommandBudget = CommandBurst;
             public float ChatBudget = ChatBurst;
@@ -476,7 +476,7 @@ namespace Rts.Session
                 int tick = World.Tick + offset++;
                 SendEvents(client);
                 if (tick % settings.BaseInterval == 0) { SendBases(client); }
-                if (tick % settings.EconomyInterval == 0) { SendEconomy(client); }
+                if (tick % settings.EconomyInterval == 0) { SendEconomy(client); SendWormholes(client); }
                 if (tick % settings.SnapshotInterval == 0) { SendSnapshot(client); }
             }
         }
@@ -539,6 +539,7 @@ namespace Rts.Session
             {
                 World.TryGetBase(World.ServerView, i, out BaseInfo info);
                 Wire.WritePosition(writer, quantizer, info.Position);
+                writer.Write((uint)info.Kind, 3);
             }
             End(client.Connection, Delivery.Reliable);
         }
@@ -631,6 +632,30 @@ namespace Rts.Session
             Send(client.Connection, data, Delivery.Reliable);
         }
 
+        private void SendWormholes(Client client)
+        {
+            Begin(ServerMessage.Wormholes);
+            for (int i = 0; i < World.MaxWormholes; i++)
+            {
+                if (!World.TryGetWormhole(client.Viewer, i, out WormholeInfo hole)) { continue; }
+                writer.WriteBool(true);
+                writer.Write((uint)i, 6);
+                writer.WriteVar((uint)hole.Faction);
+                writer.WriteVar((uint)hole.EndTick);
+                writer.WriteBool(hole.SeesNear);
+                if (hole.SeesNear) { Wire.WritePosition(writer, quantizer, hole.Near); }
+                writer.WriteBool(hole.SeesFar);
+                if (hole.SeesFar) { Wire.WritePosition(writer, quantizer, hole.Far); }
+            }
+            writer.WriteBool(false);
+            ArraySegment<byte> data = writer.Finish();
+            // Nothing yet, nothing to tell
+            ulong hash = data.Count <= 2 ? 0UL : Hash(data);
+            if (hash == client.WormholeHash) { return; }
+            client.WormholeHash = hash;
+            Send(client.Connection, data, Delivery.Reliable);
+        }
+
         private void SendSnapshot(Client client)
         {
             int faction = client.Viewer;
@@ -655,8 +680,8 @@ namespace Rts.Session
             Z = quantizer.Position(u.Position.Z),
             Heading = Quantizer.Angle(MathF.Atan2(u.Facing.X, u.Facing.Z)),
             Hp = Quantizer.Fraction(u.Hp / u.MaxHp),
-            // The owner's interface shows what each of their units is doing
-            Flags = u.HasOrders ? (byte)((int)u.Order | (u.Target.IsNone ? 0 : 8)) : (byte)0
+            Flags = UnitBits.Flags(u),
+            Extra = UnitBits.Extra(World.Data.Units[(int)u.Type], u)
         };
 
         private void Begin(ServerMessage type)

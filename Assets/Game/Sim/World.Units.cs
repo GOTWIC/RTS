@@ -19,7 +19,14 @@ namespace Rts.Sim
                 if (alive[i] == 0) continue;
                 _goals[i].Active = false;
                 _look[i] = default;
+                if (IsDisabled(i)) continue;
                 ref readonly UnitRuntime stats = ref _unitStats[_uType[i]];
+                if (stats.IsCraft)
+                {
+                    DoCraft(i, stats);
+                    continue;
+                }
+                if (stats.HasSecondary) FireSecondary(i, stats);
                 switch (_uOrder[i].Type)
                 {
                     case OrderType.Idle: DoIdle(i, stats); break;
@@ -30,6 +37,7 @@ namespace Rts.Sim
                     case OrderType.HoldPosition: DoHold(i, stats); break;
                     case OrderType.Capture: DoCapture(i); break;
                     case OrderType.Follow: DoFollow(i, stats); break;
+                    case OrderType.Enter: DoEnter(i, stats); break;
                 }
             }
         }
@@ -151,7 +159,7 @@ namespace Rts.Sim
                 // The target is dead or hidden. The unit must not know which, so it looks where it last saw it.
                 bool isBase = order.Target.Kind == EntityKind.Base;
                 if (!isBase && IsVisible(faction, order.Position)) FinishOrder(i);
-                else if (GoTo(i, stats, order.Position, stats.Speed, isBase ? _data.BaseRadius + stats.Radius + 6f : 0f)) FinishOrder(i);
+                else if (GoTo(i, stats, order.Position, stats.Speed, isBase ? _obstacleRadius[order.Target.Index] + stats.Radius + 6f : 0f)) FinishOrder(i);
                 return;
             }
 
@@ -205,7 +213,7 @@ namespace Rts.Sim
                     return;
                 }
                 position = _bPos[b];
-                stop = _data.BaseRadius + stats.Radius + 12f;
+                stop = _obstacleRadius[b] + stats.Radius + 12f;
             }
             else
             {
@@ -300,6 +308,11 @@ namespace Rts.Sim
         private bool Engage(int i, in UnitRuntime stats, bool chase)
         {
             if (stats.EngageRange <= 0f) return false;
+            if (HoldsFire(i, stats))
+            {
+                _uTarget[i] = EntityId.None;
+                return false;
+            }
             float searchRange = chase ? stats.AcquireRange : stats.EngageRange;
             EntityId target = _uTarget[i];
             Vec2 position = default;
@@ -308,7 +321,7 @@ namespace Rts.Sim
 
             if (!target.IsNone)
             {
-                bool usable = stats.HasWeapon
+                bool usable = stats.HasWeapon || stats.HangarSize > 0
                     ? IsHostileVisible(_uFaction[i], target, out position, out radius)
                     : NeedsRepair(_uFaction[i], target, out position, out radius);
                 distance = Vec2.Distance(position, _uPos[i]) - radius;
@@ -337,7 +350,7 @@ namespace Rts.Sim
             {
                 TurnToFire(i, position);
                 if (stats.HasWeapon) TryFire(i, stats, target, position);
-                else Repair(i, stats, target, position);
+                else if (stats.CanRepair) Repair(i, stats, target, position);
             }
             else if (chase)
             {
@@ -364,8 +377,10 @@ namespace Rts.Sim
         private EntityId Acquire(int i, in UnitRuntime stats, float range)
         {
             if (stats.HasWeapon)
-                return AcquireEnemy(_uFaction[i], _uPos[i], range, stats.MinRange, _weapons[_uType[i]].DamageRow,
-                    _uFacing[i], _weapons[_uType[i]].ArcCos);
+                return AcquireEnemy(_uFaction[i], _uPos[i], range, stats.MinRange, _uType[i], _uFacing[i], _weapons[_uType[i]].ArcCos);
+            // A carrier looks for what its craft are good at
+            if (stats.HangarSize > 0)
+                return AcquireEnemy(_uFaction[i], _uPos[i], range, 0f, (int)_data.Units[_uType[i]].Hangar.Craft);
             return stats.CanRepair ? AcquireRepair(i, range) : EntityId.None;
         }
 
@@ -469,9 +484,13 @@ namespace Rts.Sim
             int weapon = _uType[i];
             Vec2 toTarget = (targetPosition - _uPos[i]).NormalizedOr(_uFacing[i]);
             if (Vec2.Dot(toTarget, _uFacing[i]) < _weapons[weapon].ArcCos) return;
+            float voidCost = _weapons[weapon].VoidCost;
+            if (voidCost > 0f && _fVoid[_uFaction[i]] < voidCost) return;
             Vec2 muzzle = _uPos[i] + toTarget * stats.Radius;
-            if (Fire(weapon, _uFaction[i], _units.IdOf(i), muzzle, target, targetPosition))
-                _uNextFire[i] = _tick + _weapons[weapon].CooldownTicks;
+            if (!Fire(weapon, _uFaction[i], _units.IdOf(i), muzzle, target, targetPosition)) return;
+            _uNextFire[i] = _tick + _weapons[weapon].CooldownTicks;
+            _fVoid[_uFaction[i]] -= voidCost;
+            if (stats.CloakTicks > 0) _uVisibleUntil[i] = _tick + stats.CloakTicks;
         }
     }
 }

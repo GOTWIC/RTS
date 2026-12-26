@@ -12,6 +12,17 @@ namespace Rts.Sim
         public Vec2 Facing;
         public float Hp;
         public float MaxHp;
+        /// <summary>Hit by a weapon that switches ships off for a while.</summary>
+        public bool IsDisabled;
+        /// <summary>Hidden from enemies at the moment. Only its own side ever reads this.</summary>
+        public bool IsCloaked;
+        /// <summary>Shield ships: what is left of the shield, 0 to 1. 0 while it is broken.</summary>
+        public float ShieldShare;
+        /// <summary>Carriers: craft in the hangar, and those outside.</summary>
+        public int CraftAboard;
+        public int CraftAway;
+        /// <summary>Wormhole ships: 1 when the next wormhole can be opened, less while they recover.</summary>
+        public float Readiness;
 
         /// <summary>True when the fields below were filled in.</summary>
         public bool HasOrders;
@@ -61,6 +72,8 @@ namespace Rts.Sim
         public int Index;
         public EntityId Id;
         public Vec2 Position;
+        /// <summary>Known to everyone, like the position.</summary>
+        public BaseKind Kind;
         /// <summary>The viewer has seen this base at some point. If false, everything below is unset.</summary>
         public bool IsExplored;
         /// <summary>The viewer sees it now. If false, Owner and Tier are what it last saw.</summary>
@@ -137,6 +150,18 @@ namespace Rts.Sim
         }
     }
 
+    public struct WormholeInfo
+    {
+        public int Index;
+        public int Faction;
+        public int EndTick;
+        /// <summary>Whether the viewer sees that end. If not, its position is unset.</summary>
+        public bool SeesNear;
+        public bool SeesFar;
+        public Vec2 Near;
+        public Vec2 Far;
+    }
+
     public struct FactionStats
     {
         public int UnitsBuilt;
@@ -166,10 +191,16 @@ namespace Rts.Sim
         public int Alliance;
         public float Metal;
         public float Energy;
+        /// <summary>Void energy. Only void bases make and store it.</summary>
+        public float Void;
         public float MetalPerSecond;
         public float EnergyPerSecond;
+        public float VoidPerSecond;
         public int MetalStorage;
         public int EnergyStorage;
+        public int VoidStorage;
+        /// <summary>What opening a wormhole costs in void energy.</summary>
+        public float WormholePrice;
         public int Population;
         /// <summary>Population of units still in production queues; it already counts against the cap.</summary>
         public int PopulationQueued;

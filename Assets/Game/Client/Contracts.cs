@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Rts.Client
 {
     /// <summary>What the next click on the map means.</summary>
-    public enum OrderMode : byte { Default, Move, AttackMove, Patrol, Capture, Rally }
+    public enum OrderMode : byte { Default, Move, AttackMove, Patrol, Capture, Rally, Wormhole }
 
     /// <summary>Everything the in-match interface reads and controls. The match view implements it.</summary>
     public interface IGameContext

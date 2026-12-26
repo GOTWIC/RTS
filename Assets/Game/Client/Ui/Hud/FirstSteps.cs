@@ -35,13 +35,13 @@ namespace Rts.Client.Ui
             this.AddClasses("panel steps");
             steps = new[]
             {
-                new Step { Text = "Select your ships", How = "Drag a box around them.", Done = () => hud.Selection.Units.Count > 1 },
-                new Step { Text = "Send them somewhere", How = "Right-click on the map. Press A first to attack on the way.", Done = HasMovingShip },
-                new Step { Text = "Build a frigate", How = "Click your base, then the frigate at the bottom right.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && Builds(b, UnitType.Frigate)) },
-                new Step { Text = "Add a turret to your base", How = "Click your base, then a free turret slot.", Done = HasNewTurret },
-                new Step { Text = "Upgrade a structure", How = "Click your base, then the refinery or another part of it.", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && (b.Info.StructuresUpgrading != 0 || b.Info.IsUpgrading)) },
-                new Step { Text = "Disarm a neutral base", How = "Send several warships. All its turrets have to go.", Done = () => OwnsMore() || AnyBase(b => b.Info.IsVisible && b.Info.Owner != hud.Faction && b.Info.IsConquerable) },
-                new Step { Text = "Capture it", How = "Bring a conqueror, right-click the base and keep enemies away.", Done = OwnsMore }
+                new Step { Text = "Select ships", How = "Drag", Done = () => hud.Selection.Units.Count > 1 },
+                new Step { Text = "Move", How = "Right-click", Done = HasMovingShip },
+                new Step { Text = "Build a frigate", How = "Click your base", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && Builds(b, UnitType.Frigate)) },
+                new Step { Text = "Build a turret", How = "Free slot of your base", Done = HasNewTurret },
+                new Step { Text = "Upgrade a structure", How = "Bottom row of your base", Done = () => AnyBase(b => b.IsOwnedBy(hud.Faction) && (b.Info.StructuresUpgrading != 0 || b.Info.IsUpgrading)) },
+                new Step { Text = "Destroy a neutral base's turrets", How = "Right-click it", Done = () => OwnsMore() || AnyBase(b => b.Info.IsVisible && b.Info.Owner != hud.Faction && b.Info.IsConquerable) },
+                new Step { Text = "Capture it", How = "With a conqueror", Done = OwnsMore }
             };
             VisualElement list = Ui.Box("steps__list");
             foreach (Step step in steps)
@@ -52,8 +52,8 @@ namespace Rts.Client.Ui
                 list.Add(step.Row);
             }
             UiButton close = UiButton.WithIcon(Icon.Close, "steps__close", Finish);
-            close.Tip("Hide", "You can bring this list back in the settings.");
-            this.With(Ui.Box("steps__head").With(Ui.Text("First steps", "heading"), Ui.Box("grow"), close), list);
+            close.Tip("Hide");
+            this.With(Ui.Box("steps__head").With(Ui.Box("grow"), close), list);
             GameSettings.Changed += ShowOrHide;
             ShowOrHide();
         }

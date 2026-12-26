@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Rts.Protocol;
 using Rts.Sim;
 
 namespace Rts.Session.Tests
@@ -124,6 +125,59 @@ namespace Rts.Session.Tests
             Assert.Greater((after.Position - before.Position).Length, 60f);
             Assert.AreEqual(own.Length + 1, UnitsOf(net.Server.World, a.Faction).Length);
             AssertSameUnits(net, a);
+        }
+
+        [Test]
+        public void ClientsKnowSpecialBasesAndWhatTheirShipsDo()
+        {
+            WorldConfig config = Loopback.Config();
+            config.MapHalfSize = 1200f;
+            config.Data.WormholeTime = 5f;
+            config.Map = new MapDefinition
+            {
+                Bases = new[]
+                {
+                    new BaseSpawn(new Vec2(-800f, -800f), 1, 1), new BaseSpawn(new Vec2(800f, 800f), 1, 2), new BaseSpawn(Vec2.Zero, 2, 0, BaseKind.Void),
+                    new BaseSpawn(new Vec2(-800f, 800f), 2, 0, BaseKind.Capital), new BaseSpawn(new Vec2(800f, -800f), 1, 0, BaseKind.Support)
+                }
+            };
+            var net = new Loopback(null, config);
+            ClientGame a = net.Join("Ann", "token-ann-1", out _), b = net.Join("Bob", "token-bob-1", out _);
+            World world = net.Server.World;
+            CollectionAssert.AreEqual(new[] { BaseKind.Standard, BaseKind.Standard, BaseKind.Void, BaseKind.Capital, BaseKind.Support }, b.Bases.Select(v => v.Info.Kind));
+            net.Run(10);
+            Assert.AreEqual(0, a.Economy.VoidStorage);
+
+            world.SetBaseOwner(2, a.Faction);
+            world.SetVoid(a.Faction, 1e6f);
+            EntityId ship = world.SpawnUnit(UnitType.Wormhole, a.Faction, new Vec2(0f, -160f)), carrier = world.SpawnUnit(UnitType.Carrier, a.Faction, new Vec2(200f, 0f)),
+                shield = world.SpawnUnit(UnitType.ShieldShip, a.Faction, new Vec2(-200f, 0f)), hidden = world.SpawnUnit(UnitType.Stealth, a.Faction, new Vec2(0f, 200f));
+            world.SpawnUnit(UnitType.Scout, b.Faction, new Vec2(0f, 280f));
+            net.Run(10);
+            Assert.AreEqual(BaseKind.Void, a.Bases[2].Info.Kind);
+            Assert.Greater(a.Economy.VoidStorage, 0);
+            Assert.AreEqual(world.WormholePrice(a.Faction), a.Economy.WormholePrice, 0.01f);
+            EntityState StateOf(ClientGame game, EntityId id) => game.Frames[game.Frames.Count - 1].Units.Single(u => u.Id == id.Value);
+            Assert.AreEqual(12, UnitBits.CraftTotal(StateOf(a, carrier).Extra));
+            Assert.AreEqual(1f, UnitBits.Shield(StateOf(a, shield).Extra));
+            Assert.AreEqual(1f, UnitBits.Readiness(StateOf(a, ship).Extra));
+            Assert.IsTrue(UnitBits.IsCloaked(StateOf(a, hidden).Flags));
+            Assert.IsFalse(b.Frames[b.Frames.Count - 1].Units.Any(u => u.Id == hidden.Value));
+
+            SimEvent? opened = null;
+            a.EventArrived += e => { if (e.Type == SimEventType.WormholeOpened) { opened = e; } };
+            var goal = new Vec2(-700f, -550f);
+            a.SendCommand(Command.OpenWormhole(new[] { ship }, 1, goal));
+            net.Deliver();
+            net.Run(6);
+            Assert.AreEqual(1, a.Wormholes.Count);
+            Assert.IsTrue(a.Wormholes[0].SeesNear && a.Wormholes[0].SeesFar);
+            Assert.Less(Vec2.Distance(a.Wormholes[0].Far, goal), 60f);
+            Assert.Less(Vec2.Distance(opened.Value.TargetPosition, a.Wormholes[0].Far), 1f);
+            Assert.Less(UnitBits.Readiness(StateOf(a, ship).Extra), 0.1f);
+            net.Run(110);
+            Assert.AreEqual(0, a.Wormholes.Count);
+            Assert.AreEqual(0, a.BadMessages + b.BadMessages + net.Server.BadMessages);
         }
 
         [Test]

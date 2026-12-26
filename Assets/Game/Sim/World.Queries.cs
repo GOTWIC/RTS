@@ -21,7 +21,7 @@ namespace Rts.Sim
         {
             info = default;
             int i = _units.Resolve(id);
-            if (i < 0 || !CanSee(viewer, _uFaction[i], _uPos[i])) return false;
+            if (i < 0 || !CanSeeUnit(viewer, i)) return false;
             int type = _uType[i];
             info.Id = id;
             info.Type = (UnitType)type;
@@ -30,7 +30,18 @@ namespace Rts.Sim
             info.Facing = _uFacing[i];
             info.Velocity = _uFacing[i] * _uSpeed[i];
             info.Hp = _uHp[i];
-            info.MaxHp = _unitStats[type].MaxHp;
+            ref readonly UnitRuntime stats = ref _unitStats[type];
+            info.MaxHp = stats.MaxHp;
+            info.IsDisabled = IsDisabled(i);
+            info.IsCloaked = IsCloaked(i);
+            if (stats.ShieldHp > 0f && !info.IsDisabled) info.ShieldShare = _uShield[i] / stats.ShieldHp;
+            info.CraftAboard = _uAboard[i];
+            info.CraftAway = _uAway[i];
+            if (stats.OpensWormholes)
+            {
+                float cooldown = MathF.Max(1f, _data.WormholeCooldown * _config.TickRate);
+                info.Readiness = SimMath.Clamp(1f - (_uReadyAt[i] - _tick) / cooldown, 0f, 1f);
+            }
             if (!OwnsOrServer(viewer, _uFaction[i])) return true;
             info.HasOrders = true;
             info.Order = _uOrder[i].Type;
@@ -72,7 +83,7 @@ namespace Rts.Sim
                     Vec2 p = grid.Positions[k];
                     if (!area.Contains(p) || !(Vec2.DistanceSquared(p, center) <= radius2)) continue;
                     int owner = grid.Factions[k];
-                    if (!Passes(filter, viewer, owner) || !CanSee(viewer, owner, p)) continue;
+                    if (!Passes(filter, viewer, owner) || !CanSee(viewer, owner, p) || !CanSeeUnit(viewer, grid.Items[k])) continue;
                     if (count == results.Length) return count;
                     results[count++] = _units.IdOf(grid.Items[k]);
                 }
@@ -181,6 +192,7 @@ namespace Rts.Sim
             info.Index = b;
             info.Id = EntityId.ForBase(b);
             info.Position = _bPos[b];
+            info.Kind = (BaseKind)_bKind[b];
             if (viewer != ServerView && !IsFactionId(viewer)) return true;
 
             info.IsVisible = CanSee(viewer, owner, _bPos[b]);
@@ -287,6 +299,10 @@ namespace Rts.Sim
             info.Alliance = _fAlliance[faction];
             info.Metal = (float)_fMetal[faction];
             info.Energy = (float)_fEnergy[faction];
+            info.Void = (float)_fVoid[faction];
+            info.VoidPerSecond = totals.VoidPerSecond;
+            info.VoidStorage = totals.VoidStorage;
+            info.WormholePrice = WormholePrice(faction);
             info.MetalPerSecond = totals.MetalPerSecond;
             info.EnergyPerSecond = totals.EnergyPerSecond;
             info.MetalStorage = totals.MetalStorage;
@@ -323,10 +339,21 @@ namespace Rts.Sim
                     return viewer == e.Faction;
                 case SimEventType.BaseCaptured:
                     return CanSee(viewer, e.Faction, e.Position) || AreAllied(viewer, e.OtherFaction);
+                case SimEventType.WormholeOpened:
+                case SimEventType.UnitWarped:
+                {
+                    // Whoever sees only one end does not learn where the other one is.
+                    bool near = CanSee(viewer, e.Faction, e.Position), far = CanSee(viewer, e.Faction, e.TargetPosition);
+                    if (!near) e.Position = e.TargetPosition;
+                    if (!far) e.TargetPosition = e.Position;
+                    return near || far;
+                }
+                case SimEventType.UnitSpawned:
+                    return CanSee(viewer, e.Faction, e.Position) && !IsHiddenByCloak(viewer, e.Source);
                 case SimEventType.ShotFired:
                 case SimEventType.Repairing:
                     if (!CanSee(viewer, e.Faction, e.Position)) return false;
-                    if (!IsVisible(viewer, e.TargetPosition) && !AreAllied(viewer, e.Faction))
+                    if (!AreAllied(viewer, e.Faction) && (!IsVisible(viewer, e.TargetPosition) || IsHiddenByCloak(viewer, e.Target)))
                     {
                         e.Target = EntityId.None;
                         e.TargetPosition = e.Position;
@@ -335,6 +362,7 @@ namespace Rts.Sim
                 case SimEventType.Hit:
                 case SimEventType.Explosion:
                     if (!CanSee(viewer, e.Faction, e.Position)) return false;
+                    if (IsHiddenByCloak(viewer, e.Target)) return false;
                     if (!IsShooterVisible(viewer, e)) e.Source = EntityId.None;
                     return true;
                 default:
@@ -342,11 +370,17 @@ namespace Rts.Sim
             }
         }
 
+        private bool IsHiddenByCloak(int viewer, EntityId id)
+        {
+            int i = _units.Resolve(id);
+            return i >= 0 && IsCloaked(i) && !AreAllied(viewer, _uFaction[i]);
+        }
+
         private bool IsShooterVisible(int viewer, in SimEvent e)
         {
             if (AreAllied(viewer, e.Type == SimEventType.Hit ? e.OtherFaction : e.Faction)) return true;
             int i = _units.Resolve(e.Source);
-            if (i >= 0) return IsVisible(viewer, _uPos[i]);
+            if (i >= 0) return CanSeeUnit(viewer, i);
             int t = ResolveTurret(e.Source);
             return t >= 0 && IsVisible(viewer, _tPos[t]);
         }

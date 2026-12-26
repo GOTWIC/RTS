@@ -14,7 +14,7 @@ namespace Rts.Client
     {
         private const float DragPixels = 7f, PickPixels = 16f, DoubleClick = 0.32f;
 
-        private static readonly Color MoveColor = new Color(0.45f, 1f, 0.55f), AttackColor = new Color(1f, 0.32f, 0.22f), CaptureColor = new Color(1f, 0.82f, 0.3f), PatrolColor = new Color(0.45f, 0.75f, 1f);
+        private static readonly Color MoveColor = new Color(0.45f, 1f, 0.55f), AttackColor = new Color(1f, 0.32f, 0.22f), CaptureColor = new Color(1f, 0.82f, 0.3f), PatrolColor = new Color(0.45f, 0.75f, 1f), WormholeColor = new Color(0.62f, 0.42f, 1f);
 
         private readonly MatchView match;
         private readonly Camera camera;
@@ -113,6 +113,7 @@ namespace Rts.Client
             if (keys.mKey.wasPressedThisFrame) { match.PendingOrder = OrderMode.Move; }
             if (keys.pKey.wasPressedThisFrame) { match.PendingOrder = OrderMode.Patrol; }
             if (keys.cKey.wasPressedThisFrame && Has(UnitType.Conqueror)) { match.PendingOrder = OrderMode.Capture; }
+            if (keys.wKey.wasPressedThisFrame && Has(UnitType.Wormhole)) { match.PendingOrder = OrderMode.Wormhole; }
             if (keys.sKey.wasPressedThisFrame) { match.StopSelected(); }
             if (keys.hKey.wasPressedThisFrame) { match.HoldSelected(); }
         }
@@ -153,9 +154,9 @@ namespace Rts.Client
 
         private int BaseAt(Vector3 ground)
         {
-            float radius = match.Data.BaseRadius + 8f;
             foreach (BaseView view in Game.Bases)
             {
+                float radius = match.Data.RadiusOf(view.Info.Kind) + 8f;
                 float dx = view.Info.Position.X - ground.x, dz = view.Info.Position.Z - ground.z;
                 if (dx * dx + dz * dz < radius * radius) { return view.Info.Index; }
             }
@@ -170,16 +171,18 @@ namespace Rts.Client
                 lastClicked = unit.Id;
                 lastClick = Time.unscaledTime;
                 bool own = unit.Owner == Game.Faction;
-                if (twice && own)
+                if (twice && own && !IsCraft(unit))
                 {
                     // Everything of this type on screen
                     SelectWhere(new Rect(0, 0, Screen.width, Screen.height), shift, unit.Type);
                     return;
                 }
-                if (own && shift) { Selection.Toggle(unit.Id); }
+                if (own && shift && !IsCraft(unit)) { Selection.Toggle(unit.Id); }
                 else
                 {
                     picked.Clear();
+                    // Nobody commands the craft of a carrier
+                    if (IsCraft(unit)) { Selection.Clear(); return; }
                     picked.Add(unit.Id);
                     Selection.Set(picked);
                 }
@@ -190,6 +193,24 @@ namespace Rts.Client
             else if (!shift) { Selection.Clear(); }
         }
 
+        private bool IsCraft(in UnitView unit) => unit.Type < match.Data.Units.Length && match.Data.Units[unit.Type].IsCraft;
+
+        /// <summary>The end of a wormhole at a point on the map.</summary>
+        private bool TryGetWormhole(Vector3 ground, out Vec2 end)
+        {
+            float reach = match.Data.WormholeRadius * 1.2f;
+            var at = new Vec2(ground.x, ground.z);
+            foreach (WormholeInfo hole in Game.Wormholes)
+            {
+                end = hole.Near;
+                if (hole.SeesNear && Vec2.Distance(at, end) < reach) { return true; }
+                end = hole.Far;
+                if (hole.SeesFar && Vec2.Distance(at, end) < reach) { return true; }
+            }
+            end = default;
+            return false;
+        }
+
         private void SelectBox(Rect box, bool add) => SelectWhere(box, add, -1);
 
         private void SelectWhere(Rect box, bool add, int type)
@@ -197,7 +218,7 @@ namespace Rts.Client
             picked.Clear();
             foreach (UnitView unit in match.Units.Units)
             {
-                if (unit.Owner != Game.Faction || type >= 0 && unit.Type != type) { continue; }
+                if (unit.Owner != Game.Faction || type >= 0 && unit.Type != type || IsCraft(unit)) { continue; }
                 Vector3 screen = camera.WorldToScreenPoint(unit.Position);
                 if (screen.z > 0f && box.Contains((Vector2)screen)) { picked.Add(unit.Id); }
             }
@@ -239,6 +260,12 @@ namespace Rts.Client
 
             int count = OwnSelected();
             if (count == 0) { return; }
+            if (TryGetWormhole(ground, out Vec2 end))
+            {
+                match.Send(Command.Move(ids, count, end, queue));
+                Confirm(new Vector3(end.X, 0f, end.Z), WormholeColor, "OrderMove", 30f);
+                return;
+            }
             if (HoveredUnit != 0 && match.Units.TryGet(HoveredUnit, out UnitView unit))
             {
                 var target = new EntityId(unit.Id);
@@ -278,7 +305,7 @@ namespace Rts.Client
             Vector3 place = new Vector3(info.Position.X, 0f, info.Position.Z);
             if (fighters > 0) { match.Send(Command.AttackMove(ids, fighters, info.Position, queue)); }
             if (conquerors > 0) { match.Send(Command.Capture(some, conquerors, index, queue)); }
-            Confirm(place, conquerors > 0 ? CaptureColor : AttackColor, "OrderAttack", 72f);
+            Confirm(place, conquerors > 0 ? CaptureColor : AttackColor, "OrderAttack", match.Data.RadiusOf(info.Kind) + 14f);
         }
 
         private void TargetedOrder(Vector2 pointer, bool queue)
@@ -311,6 +338,10 @@ namespace Rts.Client
                 case OrderMode.Patrol:
                     match.Send(Command.Patrol(ids, count, place, queue));
                     Confirm(ground, PatrolColor, "OrderMove");
+                    break;
+                case OrderMode.Wormhole:
+                    match.Send(Command.OpenWormhole(ids, count, place));
+                    Confirm(ground, WormholeColor, "OrderMove", 40f);
                     break;
                 case OrderMode.Capture:
                     int target = HoveredBase >= 0 ? HoveredBase : BaseAt(ground);

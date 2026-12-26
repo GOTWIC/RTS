@@ -39,6 +39,8 @@ namespace Rts.Client.Editor
             public string Textures;
             public int[] Budget;
             public Color Tint = Color.white;
+            /// <summary>Unit whose model is used at another size while there is none of its own.</summary>
+            public string StandIn;
             /// <summary>Property of TurretMovement that points at the part that turns.</summary>
             public string AimProperty;
         }
@@ -51,7 +53,21 @@ namespace Rts.Client.Editor
             new Source { Name = "Frigate", Path = Prefabs + "Unit2.prefab", Size = 11f, Budget = ShipBudget },
             new Source { Name = "Artillery", Path = Prefabs + "Unit2.prefab", Size = 10.5f, Budget = ShipBudget, Tint = new Color(1f, 0.82f, 0.7f) },
             new Source { Name = "Conqueror", Path = Prefabs + "Unit3.prefab", Size = 10f, Budget = ShipBudget },
-            new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 6.5f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) }
+            new Source { Name = "Support", Path = Prefabs + "Unit3.prefab", Size = 6.5f, Budget = ShipBudget, Tint = new Color(0.8f, 1f, 0.9f) },
+            new Source { Name = "HeavyFighter", Size = 7.5f, Budget = ShipBudget, StandIn = "Fighter" },
+            new Source { Name = "Interceptor", Size = 3.6f, Budget = ShipBudget, StandIn = "Scout" },
+            new Source { Name = "Dreadnought", Size = 44f, Budget = ShipBudget, StandIn = "Frigate" },
+            new Source { Name = "SuperDreadnought", Size = 48f, Budget = ShipBudget, StandIn = "Artillery" },
+            new Source { Name = "Carrier", Size = 50f, Budget = ShipBudget, StandIn = "Conqueror" },
+            new Source { Name = "CarrierHeavy", Size = 46f, Budget = ShipBudget, StandIn = "Conqueror" },
+            new Source { Name = "Wormhole", Size = 13f, Budget = ShipBudget, StandIn = "Support" },
+            new Source { Name = "VoidFighter", Size = 6f, Budget = ShipBudget, StandIn = "Fighter" },
+            new Source { Name = "VoidArtillery", Size = 12f, Budget = ShipBudget, StandIn = "Artillery" },
+            new Source { Name = "VoidDestroyer", Size = 17f, Budget = ShipBudget, StandIn = "Frigate" },
+            new Source { Name = "Jammer", Size = 4.6f, Budget = ShipBudget, StandIn = "Scout" },
+            new Source { Name = "RadarShip", Size = 4.6f, Budget = ShipBudget, StandIn = "Scout" },
+            new Source { Name = "ShieldShip", Size = 8.5f, Budget = ShipBudget, StandIn = "Support" },
+            new Source { Name = "Stealth", Size = 8.5f, Budget = ShipBudget, StandIn = "Fighter" }
         };
 
         private static readonly Source[] Turrets =
@@ -100,12 +116,15 @@ namespace Rts.Client.Editor
             bool created = set == null;
             if (created) { set = ScriptableObject.CreateInstance<ModelSet>(); }
 
-            set.Units = Units.Select(One).ToArray();
+            set.Units = new ModelVariants[Units.Length];
+            for (int i = 0; i < Units.Length; i++) { set.Units[i] = One(Units[i]) ?? StandIn(Units[i], set.Units[Array.FindIndex(Units, u => u.Name == Units[i].StandIn)]); }
             set.Turrets = Turrets.Select(One).ToArray();
             set.Stations = Stations.Select(One).ToArray();
             set.Missiles = One(Missile);
             set.Structures = Structures.Select(Levels).ToArray();
-            set.Ring = Deck();
+            set.Ring = Deck("Station_Ring", RingScale);
+            set.SpecialStations = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name, 1f)).ToArray();
+            set.SpecialRings = SpecialStations.Select(name => name == null ? new ModelVariants() : Deck(name + "Ring", 1f)).ToArray();
             set.Asteroids = AsteroidBuilder.Build(Output);
 
             if (created) { AssetDatabase.CreateAsset(set, AssetPath); }
@@ -120,6 +139,8 @@ namespace Rts.Client.Editor
             ("Struct_Refinery", 2.5f), ("Struct_Reactor", 2.5f), ("Struct_Storage", 2.5f), ("Struct_Shield", 2.5f), ("Struct_Shipyard", 2.5f), ("Struct_Radar", 2.5f)
         };
         private const float RingScale = 2.5f;
+        // Indexed by base kind
+        private static readonly string[] SpecialStations = { null, "Station_Capital", "Station_Void", "Station_Support" };
 
         /// <summary>Every level of a structure is a model of its own; they share their textures.</summary>
         private static ModelVariants Levels((string Name, float Scale) structure)
@@ -133,11 +154,30 @@ namespace Rts.Client.Editor
             return new ModelVariants { Designs = levels.ToArray() };
         }
 
-        private static ModelVariants Deck()
+        private static ModelVariants Deck(string name, float scale)
         {
-            string path = Finished + "Station_Ring.fbx";
-            if (!File.Exists(path)) { Debug.LogWarning("no model for the ring"); return new ModelVariants(); }
-            return new ModelVariants { Designs = new[] { Import(new Source { Name = "Station_Ring", Size = 110f, Scale = RingScale }, path) } };
+            string path = Finished + name + ".fbx";
+            if (!File.Exists(path)) { Debug.LogWarning("no model for " + name); return new ModelVariants(); }
+            return new ModelVariants { Designs = new[] { Import(new Source { Name = name, Size = 110f, Scale = scale }, path) } };
+        }
+
+        /// <summary>The model of another ship at the size this one will have.</summary>
+        private static ModelVariants StandIn(Source source, ModelVariants other)
+        {
+            Debug.LogWarning("no model for " + source.Name);
+            return new ModelVariants
+            {
+                Designs = other.Designs.Select(m =>
+                {
+                    float longest = m.Parts.Max(p => Mathf.Max(p.Lods[0].bounds.size.x, p.Lods[0].bounds.size.z)), scale = source.Size / longest;
+                    Vector3[] Scaled(Vector3[] points) => points.Select(p => p * scale).ToArray();
+                    return new Model
+                    {
+                        Name = source.Name, Radius = m.Radius * scale, Muzzles = Scaled(m.Muzzles), Engines = Scaled(m.Engines), Grips = Scaled(m.Grips),
+                        Parts = m.Parts.Select(p => new ModelPart { Name = p.Name, Motion = p.Motion, SpinSpeed = p.SpinSpeed, Local = Matrix4x4.Scale(Vector3.one * scale) * p.Local, Lods = p.Lods, Materials = p.Materials }).ToArray()
+                    };
+                }).ToArray()
+            };
         }
 
         /// <summary>Our own finished designs replace the placeholder. Several of them alternate between the players.</summary>
@@ -149,6 +189,7 @@ namespace Rts.Client.Editor
                 string path = $"{Finished}{source.FinishedName}{suffix}.fbx";
                 if (source.FinishedName != null && File.Exists(path) && File.Exists(path.Replace(".fbx", "_Mask.png"))) { designs.Add(Import(source, path)); }
             }
+            if (designs.Count == 0 && source.StandIn != null) { return null; }
             if (designs.Count == 0) { designs.Add(Convert(source)); }
             return new ModelVariants { Designs = designs.ToArray() };
         }
@@ -203,7 +244,7 @@ namespace Rts.Client.Editor
                 {
                     Name = name, Parts = parts.ToArray(), Radius = Mathf.Max(bounds.extents.magnitude, new Vector3(bounds.center.x, 0f, bounds.center.z).magnitude) * scale,
                     Muzzles = muzzles.Length > 0 ? muzzles : new[] { new Vector3(0f, 0f, source.Size * 0.45f) }, Engines = engines, Grips = grips,
-                    Smoke = Points("Smoke"), Weld = Points("Weld"), Core = Points("Core")
+                    Bays = Points("Bay"), Smoke = Points("Smoke"), Weld = Points("Weld"), Core = Points("Core")
                 };
             }
             finally { Object.DestroyImmediate(instance); }

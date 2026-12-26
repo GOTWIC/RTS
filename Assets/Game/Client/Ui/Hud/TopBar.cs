@@ -10,7 +10,7 @@ namespace Rts.Client.Ui
     {
         private sealed class Resource : VisualElement
         {
-            private readonly Label stored, storage, income, state;
+            private readonly Label stored, storage, income;
             private readonly Bar bar;
             private int shownStored = -1, shownStorage = -1, shownIncome = int.MinValue, shownState = -1;
 
@@ -20,10 +20,9 @@ namespace Rts.Client.Ui
                 stored = Ui.Text("", "resource__stored number");
                 storage = Ui.Text("", "resource__storage number");
                 income = Ui.Text("", "resource__income number");
-                state = Ui.Text("", "resource__state");
                 bar = new Bar("resource__bar") { Tone = tone };
                 this.With(
-                    Ui.Box("resource__row").With(new IconView(icon), stored, storage, Ui.Box("grow"), income, state),
+                    Ui.Box("resource__row").With(new IconView(icon), stored, storage, Ui.Box("grow"), income),
                     bar);
             }
 
@@ -38,16 +37,13 @@ namespace Rts.Client.Ui
                 int level = capacity > 0 && amount >= capacity - 0.5f ? 2 : amount < 10f ? 1 : 0;
                 if (level == shownState) { return; }
                 shownState = level;
-                state.text = level == 2 ? "Full" : level == 1 ? "Empty" : "";
-                state.Show(level != 0);
-                income.Show(level != 2);
                 EnableInClassList("resource--full", level == 2);
                 EnableInClassList("resource--empty", level == 1);
             }
         }
 
         private readonly HudState hud;
-        private readonly Resource metal, energy;
+        private readonly Resource metal, energy, voidEnergy;
         private readonly Label population, populationCap, queued, bases, clock, mode, connection;
         private readonly VisualElement populationBox, connectionBox, resources;
         private readonly IconView connectionIcon;
@@ -68,6 +64,9 @@ namespace Rts.Client.Ui
             energy = new Resource(Icon.Energy, "energy");
             energy.Tip(t => FillResource(t, "Energy", hud.Game.Economy.EnergyPerSecond, hud.Game.Economy.Energy, hud.Game.Economy.EnergyStorage));
 
+            voidEnergy = new Resource(Icon.VoidEnergy, "void");
+            voidEnergy.Tip(t => FillResource(t, "Void energy", hud.Game.Economy.VoidPerSecond, hud.Game.Economy.Void, hud.Game.Economy.VoidStorage));
+
             population = Ui.Text("", "stat__value number");
             queued = Ui.Text("", "stat__queued number");
             populationCap = Ui.Text("", "stat__cap number");
@@ -76,7 +75,7 @@ namespace Rts.Client.Ui
 
             bases = Ui.Text("", "stat__value number");
             VisualElement basesBox = new VisualElement().AddClasses("stat").With(new IconView(Icon.Station), bases);
-            basesBox.Tip(t => { t.Title = "Bases"; t.Body = "Each base adds income, storage and population. Your home base can't be taken."; });
+            basesBox.Tip("Bases");
 
             clock = Ui.Text("0:00", "topbar__clock number");
             mode = Ui.Text("", "topbar__mode");
@@ -89,14 +88,9 @@ namespace Rts.Client.Ui
             connectionBox.Tip(FillConnection);
 
             players = UiButton.WithIcon(Icon.Players, "topbar__button", togglePlayers);
-            players.Tip("Players", "Show or hide the player list.");
+            players.Tip("Players", null, "Tab");
             UiButton clans = UiButton.WithIcon(Icon.Clan, "topbar__button", toggleClans);
-            clans.Tip(t =>
-            {
-                t.Title = "Clans";
-                t.Key = "L";
-                t.Body = shownWaiting <= 0 ? "Create, join or lead a clan." : hud.Game.MyClan == null ? "A clan invites you." : "Someone asks to join your clan.";
-            });
+            clans.Tip("Clans", null, "L");
             clanBadge = Ui.Text("", "badge number");
             clans.Add(clanBadge);
             clanBadge.Show(false);
@@ -105,7 +99,7 @@ namespace Rts.Client.Ui
             UiButton menu = UiButton.WithIcon(Icon.Menu, "topbar__button", openMenu);
             menu.Tip("Menu", null, "Esc");
 
-            resources = Ui.Box("topbar__side").With(metal, energy, populationBox, basesBox);
+            resources = Ui.Box("topbar__side").With(metal, energy, voidEnergy, populationBox, basesBox);
             this.With(resources, middle, Ui.Box("topbar__side topbar__side--right").With(connectionBox, players, clans, help, menu));
         }
 
@@ -120,6 +114,9 @@ namespace Rts.Client.Ui
             TextBuffer text = hud.Text;
             metal.Set(hud, e.Metal, e.MetalStorage, e.MetalPerSecond);
             energy.Set(hud, e.Energy, e.EnergyStorage, e.EnergyPerSecond);
+            // Only void bases make and store it
+            voidEnergy.Show(e.VoidStorage > 0);
+            if (e.VoidStorage > 0) { voidEnergy.Set(hud, e.Void, e.VoidStorage, e.VoidPerSecond); }
 
             if (e.Population != shownPopulation) { shownPopulation = e.Population; text.Clear().Add(e.Population).To(population); }
             if (e.PopulationQueued != shownQueued)
@@ -136,8 +133,8 @@ namespace Rts.Client.Ui
             if (seconds != shownSeconds)
             {
                 int leader = hud.Game.GoalLeader;
-                if (leader != 0) { mode.text = (leader == hud.Faction ? "You win in " : hud.NameOf(leader) + " wins in ") + hud.Game.GoalSeconds / 60 + ":" + (hud.Game.GoalSeconds % 60).ToString("00"); }
-                else if (shownSeconds < 0 || shownLeader != 0) { mode.text = hud.Faction > 0 ? Words.Name(hud.Game.Mode) : "Watching"; }
+                if (leader != 0) { mode.text = (leader == hud.Faction ? "You  " : hud.NameOf(leader) + "  ") + hud.Game.GoalSeconds / 60 + ":" + (hud.Game.GoalSeconds % 60).ToString("00"); }
+                else if (shownSeconds < 0 || shownLeader != 0) { mode.text = ""; }
                 if (leader != shownLeader) { mode.EnableInClassList("topbar__mode--goal", leader != 0); shownLeader = leader; }
                 shownSeconds = seconds;
                 text.Clear().AddClock(seconds).To(clock);
@@ -165,7 +162,7 @@ namespace Rts.Client.Ui
             shownLink = state;
             connectionBox.Show(state != 0);
             connectionIcon.Icon = state == 1 ? Icon.Pause : Icon.Warning;
-            connection.text = state == 1 ? "Paused" : state == 2 ? "Slow connection" : "No connection";
+            connection.text = state == 1 ? "Paused" : state == 2 ? "Slow" : "Offline";
             connectionBox.EnableInClassList("link--slow", state == 2);
             connectionBox.EnableInClassList("link--lost", state == 3);
         }
@@ -174,31 +171,24 @@ namespace Rts.Client.Ui
         {
             switch (shownLink)
             {
-                case 1: t.Title = "Paused"; t.Body = "Close the menu to continue."; break;
-                case 2: t.Title = "Slow connection"; t.Body = "News from the server arrives late."; break;
-                case 3: t.Title = "No connection"; t.Body = "Nothing has arrived for a while. Your bases stay yours while you reconnect."; break;
+                case 1: t.Title = "Paused"; break;
+                case 2: t.Title = "Slow connection"; break;
+                case 3: t.Title = "No connection"; break;
             }
         }
 
         private void FillResource(Tip t, string name, float perSecond, float stored, int storage)
         {
             t.Title = name;
-            TextBuffer text = hud.Text;
-            text.Clear().Add('+').AddFixed(perSecond, 1).Add(" per second from your bases. ");
-            if (stored >= storage - 0.5f) { t.Problem = "Storage is full. Anything more is lost until you spend some."; }
-            else if (perSecond > 0f) { text.Add("Full in ").AddClock(Mathf.CeilToInt((storage - stored) / perSecond)).Add('.'); }
-            t.Body = text.ToString();
+            if (stored >= storage - 0.5f) { t.Problem = "Full"; }
+            else if (perSecond > 0f) { t.Body = hud.Text.Clear().Add("Full in ").AddClock(Mathf.CeilToInt((storage - stored) / perSecond)).ToString(); }
         }
 
         private void FillPopulation(Tip t)
         {
             FactionInfo e = hud.Game.Economy;
             t.Title = "Population";
-            TextBuffer text = hud.Text.Clear().Add(e.UnitCount).Add(" ").Add(Words.Plural(e.UnitCount, "ship"))
-                .Add(e.UnitCount == 1 ? " uses " : " use ").Add(e.Population).Add(" of ").Add(e.PopulationCap).Add('.');
-            if (e.PopulationQueued > 0) { text.Add(" Another ").Add(e.PopulationQueued).Add(" in production."); }
-            t.Body = text.ToString();
-            if (e.Population + e.PopulationQueued >= e.PopulationCap) { t.Problem = "At the limit. Take or upgrade bases to raise it."; }
+            if (e.Population + e.PopulationQueued >= e.PopulationCap) { t.Problem = "Full"; }
         }
     }
 }

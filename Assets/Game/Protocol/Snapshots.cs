@@ -132,6 +132,8 @@ namespace Rts.Protocol
             writer.Write(s.Heading, 8);
             writer.Write(s.Hp, 8);
             writer.Write(s.Flags, 8);
+            writer.WriteBool(s.Extra != 0);
+            if (s.Extra != 0) { writer.Write(s.Extra, 8); }
         }
 
         private void WriteChange(in EntityState a, in EntityState b)
@@ -152,12 +154,14 @@ namespace Rts.Protocol
             if (a.Heading != b.Heading) { writer.WriteSignedVar((sbyte)(b.Heading - a.Heading)); }
 
             // These rarely change, so they share one bit
-            bool rare = a.Hp != b.Hp || a.Flags != b.Flags || a.Owner != b.Owner || a.Kind != b.Kind;
+            bool rare = a.Hp != b.Hp || a.Flags != b.Flags || a.Extra != b.Extra || a.Owner != b.Owner || a.Kind != b.Kind;
             writer.WriteBool(rare);
             if (!rare) { return; }
             writer.Write(b.Hp, 8);
             writer.WriteBool(a.Flags != b.Flags);
             if (a.Flags != b.Flags) { writer.Write(b.Flags, 8); }
+            writer.WriteBool(a.Extra != b.Extra);
+            if (a.Extra != b.Extra) { writer.Write(b.Extra, 8); }
             bool identity = a.Owner != b.Owner || a.Kind != b.Kind;
             writer.WriteBool(identity);
             if (identity) { writer.WriteVar(b.Owner); writer.Write(b.Kind, 8); }
@@ -257,7 +261,8 @@ namespace Rts.Protocol
                     Z = (ushort)reader.Read(16),
                     Heading = (byte)reader.Read(8),
                     Hp = (byte)reader.Read(8),
-                    Flags = (byte)reader.Read(8)
+                    Flags = (byte)reader.Read(8),
+                    Extra = reader.ReadBool() ? (byte)reader.Read(8) : (byte)0
                 };
                 if (reader.Failed) { return false; }
                 added.Add(state);
@@ -277,6 +282,7 @@ namespace Rts.Protocol
             if (!reader.ReadBool()) { return; }
             s.Hp = (byte)reader.Read(8);
             if (reader.ReadBool()) { s.Flags = (byte)reader.Read(8); }
+            if (reader.ReadBool()) { s.Extra = (byte)reader.Read(8); }
             if (reader.ReadBool()) { s.Owner = (ushort)reader.ReadVar(); s.Kind = (byte)reader.Read(8); }
         }
 

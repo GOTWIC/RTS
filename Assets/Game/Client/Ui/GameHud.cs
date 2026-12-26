@@ -193,11 +193,12 @@ namespace Rts.Client.Ui
             modeBox.Show(mode != OrderMode.Default);
             switch (mode)
             {
-                case OrderMode.Move: modeText.text = "Move: click where to go"; break;
-                case OrderMode.AttackMove: modeText.text = "Attack: click a target or a place"; break;
-                case OrderMode.Patrol: modeText.text = "Patrol: click where to go and return from"; break;
-                case OrderMode.Capture: modeText.text = "Capture: click a base without turrets"; break;
-                case OrderMode.Rally: modeText.text = "Rally point: click where new ships should go"; break;
+                case OrderMode.Move: modeText.text = "Move"; break;
+                case OrderMode.AttackMove: modeText.text = "Attack"; break;
+                case OrderMode.Patrol: modeText.text = "Patrol"; break;
+                case OrderMode.Capture: modeText.text = "Capture"; break;
+                case OrderMode.Rally: modeText.text = "Rally point"; break;
+                case OrderMode.Wormhole: modeText.text = "Wormhole"; break;
             }
         }
 

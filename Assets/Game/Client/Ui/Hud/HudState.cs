@@ -137,21 +137,21 @@ namespace Rts.Client.Ui
         public string WhyNotAfford(Cost cost)
         {
             bool metal = Game.Economy.Metal < cost.Metal, energy = Game.Economy.Energy < cost.Energy;
-            return metal && energy ? "Not enough metal and energy" : metal ? "Not enough metal" : energy ? "Not enough energy" : null;
+            return metal && energy ? "Metal and energy missing" : metal ? "Metal missing" : energy ? "Energy missing" : null;
         }
 
         public string WhyNotTrain(BaseView view, UnitType type)
         {
             UnitDef unit = Data.Units[(int)type];
-            if (view.Info.QueueLength >= BaseView.QueueSlots) { return "Production queue is full"; }
+            if (view.Info.QueueLength >= BaseView.QueueSlots) { return "Queue full"; }
             FactionInfo e = Game.Economy;
-            if (e.Population + e.PopulationQueued + unit.Population > e.PopulationCap) { return "Population limit reached. Take or upgrade bases."; }
+            if (e.Population + e.PopulationQueued + unit.Population > e.PopulationCap) { return "Population full"; }
             return WhyNotAfford(unit.Cost);
         }
 
         public string WhyNotUpgrade(BaseView view)
         {
-            if (view.Info.Tier >= Data.BaseTiers.Length) { return "Already at the highest tier"; }
+            if (view.Info.Tier >= Data.BaseTiers.Length) { return "Highest tier"; }
             return view.Info.IsUpgrading ? null : WhyNotAfford(Data.BaseTiers[Mathf.Max(0, view.Info.Tier - 1)].UpgradeCost);
         }
 
@@ -159,8 +159,8 @@ namespace Rts.Client.Ui
         {
             int level = view.Info.LevelOf(type);
             if (view.Info.IsUpgradingStructure(type)) { return null; }
-            if (level >= Data.Structures[(int)type].Levels.Length) { return "Already at the highest level"; }
-            if (level >= Data.LevelLimit(type, view.Info.Tier)) { return "Upgrade the base to tier " + (view.Info.Tier + 1) + " first"; }
+            if (level >= Data.Structures[(int)type].Levels.Length) { return "Highest level"; }
+            if (level >= Data.LevelLimit(type, view.Info.Tier)) { return "Needs tier " + (view.Info.Tier + 1); }
             return WhyNotAfford(Data.Level(type, level).UpgradeCost);
         }
 
@@ -213,10 +213,11 @@ namespace Rts.Client.Ui
                 case OrderMode.Patrol: Context.Send(Command.Patrol(ids, count, position, queued)); break;
                 case OrderMode.Capture:
                     int target = NearestBase(world, 200f);
-                    if (target < 0) { Refuse("Point at a base to capture it"); return; }
+                    if (target < 0) { Refuse("No base there"); return; }
                     Context.Send(Command.Capture(ids, count, target, queued));
                     break;
                 case OrderMode.Rally: break;
+                case OrderMode.Wormhole: Context.Send(Command.OpenWormhole(ids, count, position)); break;
                 default: Context.Send(Command.Move(ids, count, position, queued)); break;
             }
         }
@@ -241,6 +242,26 @@ namespace Rts.Client.Ui
                 if (Context.Units.TryGet(id, out UnitView unit) && unit.Type < Data.Units.Length && Data.Units[unit.Type].CanCapture) { return true; }
             }
             return false;
+        }
+
+        /// <summary>The selected wormhole ship that is ready first. False when none is selected.</summary>
+        /// <param name="readiness">1 when it can open a wormhole now.</param>
+        public bool SelectionOpensWormholes(out float readiness)
+        {
+            readiness = -1f;
+            foreach (uint id in Selection.Units)
+            {
+                if (Context.Units.TryGet(id, out UnitView unit) && unit.Owner == Faction && unit.Type < Data.Units.Length && Data.Units[unit.Type].OpensWormholes) { readiness = Mathf.Max(readiness, UnitBits.Readiness(unit.Extra)); }
+            }
+            return readiness >= 0f;
+        }
+
+        /// <summary>Null when a wormhole can be opened now, otherwise what is in the way.</summary>
+        public string WhyNotWormhole(float readiness)
+        {
+            if (Game.Economy.WormholePrice <= 0f) { return "No void base"; }
+            if (readiness < 1f) { return "Not ready"; }
+            return Game.Economy.Void < Game.Economy.WormholePrice ? "Void energy missing" : null;
         }
 
         public void LookAt(Vector3 position)

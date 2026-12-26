@@ -223,6 +223,8 @@
 .commands { padding: 7px; }
 /* A little wider than three buttons: at odd scales the buttons are rounded up to whole pixels */
 .commands__grid { flex-direction: row; flex-wrap: wrap; width: 256px; }
+/* Five ships in a row, special ones in the next */
+.commands__grid--wide { width: 420px; }
 .order { width: 80px; height: 76px; margin: 2px; align-items: center; justify-content: center; }
 .order__icon { width: 30px; height: 30px; margin-bottom: 14px; }
 .order--priced .order__icon { margin-bottom: 14px; }
@@ -277,6 +279,7 @@
 .fleet { flex-grow: 1; }
 .fleet__head { flex-direction: row; align-items: flex-end; height: 30px; margin-top: -4px; margin-bottom: 10px; }
 .fleet__fact { color: var(--text-dim); margin-left: 18px; padding-bottom: 2px; }
+.fleet__icon { width: 17px; height: 17px; margin-left: 18px; margin-bottom: 6px; color: var(--text-dim); }
 .fleet__orders { color: var(--text-faint); padding-bottom: 2px; }
 .fleet__tiles { flex-direction: row; flex-grow: 1; }
 .tile { width: 120px; margin-right: 8px; padding: 6px 9px 9px 9px; overflow: hidden; }
@@ -594,7 +597,7 @@
 /* First steps */
 .side--left { position: absolute; left: 14px; top: 60px; width: 300px; }
 .steps { padding: 8px 8px 10px 12px; }
-.steps__head { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.steps__head { position: absolute; right: 8px; top: 6px; }
 .steps__head .heading { margin-bottom: 0; color: var(--text); font-size: var(--size-body); }
 .steps__close { width: 24px; height: 24px; background-color: rgba(0, 0, 0, 0); border-width: 0; }
 .steps__row { flex-direction: row; align-items: flex-start; padding: 3px 0; }
@@ -607,3 +610,10 @@
 .steps__row--next .steps__mark { border-color: var(--accent); }
 .steps__row--done .steps__text { color: var(--text-faint); }
 .steps__row--done .steps__mark .icon { visibility: visible; color: var(--good); }
+
+.base__incomes { flex-direction: row; margin-top: 5px; }
+.base__incomes .amount { margin-right: 14px; }
+.unitcard__hull--extra { margin-top: 7px; }
+.unitcard__hull--extra .bar { height: 5px; }
+.void .icon { color: rgb(178, 132, 255); }
+.void .bar__fill { background-color: rgb(150, 98, 246); }

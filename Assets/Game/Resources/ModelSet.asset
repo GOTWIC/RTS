@@ -51,6 +51,7 @@ MonoBehaviour:
       - {x: 0, y: -0.03566206, z: -1.5611975}
       - {x: -0.35646385, y: -0.03566206, z: -1.0478896}
       - {x: 0.35646385, y: -0.03566206, z: -1.0478896}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -90,6 +91,7 @@ MonoBehaviour:
       Engines:
       - {x: -0.2313084, y: -0.0075512594, z: -1.3241774}
       - {x: 0.2313084, y: -0.0075512594, z: -1.3241774}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -131,6 +133,7 @@ MonoBehaviour:
       Engines:
       - {x: -0.325784, y: -0.039476965, z: -2.2803519}
       - {x: 0.325784, y: -0.039476965, z: -2.2803519}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -172,6 +175,7 @@ MonoBehaviour:
       - {x: -0.51785713, y: -0.03130744, z: -2.1364102}
       - {x: 0.51785713, y: -0.03130744, z: -2.1364102}
       - {x: 0, y: -0.03130744, z: -2.1364102}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -216,6 +220,7 @@ MonoBehaviour:
       - {x: -1.2195653, y: -0.03498657, z: -4.7969103}
       - {x: 1.2195653, y: -0.03498657, z: -4.7969103}
       - {x: 0, y: -0.03498657, z: -4.856693}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -260,6 +265,7 @@ MonoBehaviour:
       - {x: 2.9252746, y: -0.05377248, z: -4.6077957}
       - {x: -0.5076923, y: -0.10212412, z: -4.970433}
       - {x: 0.5076923, y: -0.10212412, z: -4.970433}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -300,6 +306,7 @@ MonoBehaviour:
       Engines:
       - {x: -0.49249533, y: -0.17603642, z: -4.513686}
       - {x: 0.49249533, y: -0.17603642, z: -4.513686}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -340,6 +347,7 @@ MonoBehaviour:
       - {x: -0.6973434, y: -0.20505582, z: -4.165761}
       - {x: 0.6973434, y: -0.20505582, z: -4.165761}
       - {x: 0, y: -0.20505582, z: -4.165761}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -385,6 +393,7 @@ MonoBehaviour:
       - {x: 1.5281796, y: -0.042864602, z: -4.189137}
       - {x: -0.52976894, y: -0.042864602, z: -4.189137}
       - {x: 0.52976894, y: -0.042864602, z: -4.189137}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -429,6 +438,7 @@ MonoBehaviour:
       - {x: 2.5476058, y: -0.014873155, z: -4.2856426}
       - {x: -0.49802816, y: -0.06276048, z: -3.682262}
       - {x: 0.49802816, y: -0.06276048, z: -3.682262}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -470,6 +480,7 @@ MonoBehaviour:
       Engines:
       - {x: -0.4822948, y: -0.0420663, z: -2.847584}
       - {x: 0.4822948, y: -0.0420663, z: -2.847584}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -512,6 +523,1201 @@ MonoBehaviour:
       - {x: -0.25821787, y: -0.02753639, z: -2.716109}
       - {x: 0.25821787, y: -0.02753639, z: -2.716109}
       - {x: 0.7746537, y: -0.02753639, z: -2.716109}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: HeavyFighter
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.3636364
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.3636364
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.3636364
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fdafdec09c08554448d0c80764310138, type: 2}
+        - {fileID: 4300000, guid: 8dd5a0912daf36e4e8a6c11f049a48f1, type: 2}
+        - {fileID: 4300000, guid: 2249bb48f51f5ee41b31c0bbbaf2881c, type: 2}
+        - {fileID: 4300000, guid: 2181975607a74474eb1508ee22b60786, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 569dca2523853364da817ce42b52895b, type: 2}
+      Radius: 5.2168484
+      Muzzles:
+      - {x: -1.7247387, y: -0.0015674159, z: 4.494959}
+      - {x: 1.7247387, y: -0.0015674159, z: 4.494959}
+      Grips: []
+      Engines:
+      - {x: -0.4442509, y: -0.053832226, z: -3.1095707}
+      - {x: 0.4442509, y: -0.053832226, z: -3.1095707}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: HeavyFighter
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.3636363
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.3636363
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.3636363
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0a940e18375dad642a0d12818d534c1a, type: 2}
+        - {fileID: 4300000, guid: c0ea56dfe20e96546a2d1637eba9abdc, type: 2}
+        - {fileID: 4300000, guid: 8030453fc57c92a41b546bc469c91e06, type: 2}
+        - {fileID: 4300000, guid: 7d0b16722d96f144785f9869f8076874, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: a60c8479fcfb818459c749713eb477e3, type: 2}
+      Radius: 5.1114945
+      Muzzles:
+      - {x: -0.974026, y: -0.018341314, z: 3.612687}
+      - {x: 0.974026, y: -0.018341314, z: 3.612687}
+      Grips: []
+      Engines:
+      - {x: -0.7061688, y: -0.04269196, z: -2.9132864}
+      - {x: 0.7061688, y: -0.04269196, z: -2.9132864}
+      - {x: 0, y: -0.04269196, z: -2.9132864}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Interceptor
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 0.96
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 0.96
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 0.96
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: a5e323a07540f1e458690d6bde44d3ca, type: 2}
+        - {fileID: 4300000, guid: 76d4609f5e92bd344bf9b152d5dbfa49, type: 2}
+        - {fileID: 4300000, guid: 101c5a76b5a8f72409603e2fab423267, type: 2}
+        - {fileID: 4300000, guid: 4d1140c0146981c4389dc321c038229e, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d00e95ec3169fc14594d1c10c9c382e8, type: 2}
+      Radius: 2.330734
+      Muzzles:
+      - {x: 0, y: -0.04792379, z: 2.128626}
+      Grips: []
+      Engines:
+      - {x: 0, y: -0.034235574, z: -1.4987496}
+      - {x: -0.3422053, y: -0.034235574, z: -1.0059739}
+      - {x: 0.3422053, y: -0.034235574, z: -1.0059739}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Interceptor
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 0.96
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 0.96
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 0.96
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9c9b053c7bdf5ce47a96a1e34cc34a67, type: 2}
+        - {fileID: 4300000, guid: ff9070cbfe1a7804ebc2ffa0e6bfea39, type: 2}
+        - {fileID: 4300000, guid: 30b49c0dd652fbc4392a0ac567fe52bc, type: 2}
+        - {fileID: 4300000, guid: 227d3fc2c6543ba45a8dff1c4d0460c9, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7ee4cd4a8b12bab4fb172bbec0597c3f, type: 2}
+      Radius: 2.324546
+      Muzzles:
+      - {x: 0, y: -0.01397818, z: 2.3489761}
+      Grips: []
+      Engines:
+      - {x: -0.22205606, y: -0.0072492086, z: -1.2712103}
+      - {x: 0.22205606, y: -0.0072492086, z: -1.2712103}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Dreadnought
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 11885308471460c4f9fdb9826891e44f, type: 2}
+        - {fileID: 4300000, guid: 3f421be7022474740a22bbbf7c332957, type: 2}
+        - {fileID: 4300000, guid: c8d422780471a354f8009f3d0bb325f3, type: 2}
+        - {fileID: 4300000, guid: bcfa8a182037cce46b39c57c087b304f, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7648dd12b2067de45b016685b22e7df1, type: 2}
+      Radius: 27.714159
+      Muzzles:
+      - {x: 0, y: 3.0165756, z: 15.821058}
+      - {x: 0, y: 3.1122277, z: 7.021057}
+      - {x: -10.713044, y: 2.203532, z: 5.299318}
+      - {x: 10.713044, y: 2.203532, z: 5.299318}
+      Grips: []
+      Engines:
+      - {x: -4.878261, y: -0.13994628, z: -19.187641}
+      - {x: 4.878261, y: -0.13994628, z: -19.187641}
+      - {x: 0, y: -0.13994628, z: -19.426771}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Dreadnought
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4.0000005
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4.0000005
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4.0000005
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 7976e860e1c28c94b94c7e38120a012e, type: 2}
+        - {fileID: 4300000, guid: aad72b955764dad4a80e0d65ccfc8044, type: 2}
+        - {fileID: 4300000, guid: 144207ec5ed87f4419bccf7a84ac0fe8, type: 2}
+        - {fileID: 4300000, guid: f0169c23f3117784299397d8a10b22c3, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: b2e12d1451c2ec7468c918bcb7eccd89, type: 2}
+      Radius: 26.946564
+      Muzzles:
+      - {x: 0, y: 3.3629324, z: 17.15563}
+      - {x: 0, y: 3.7013938, z: 9.612772}
+      - {x: -11.701099, y: 3.0728226, z: 1.6831017}
+      - {x: 11.701099, y: 3.0728226, z: 1.6831017}
+      Grips: []
+      Engines:
+      - {x: -11.701099, y: -0.21508995, z: -18.431185}
+      - {x: 11.701099, y: -0.21508995, z: -18.431185}
+      - {x: -2.0307693, y: -0.40849653, z: -19.881735}
+      - {x: 2.0307693, y: -0.40849653, z: -19.881735}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: SuperDreadnought
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4.571429
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4.571429
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4.571429
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 671febe8cfacd2e4196e800fc113b33c, type: 2}
+        - {fileID: 4300000, guid: 88cf22a8f7ef50746974e144c5ab8bed, type: 2}
+        - {fileID: 4300000, guid: f8ab2f9f3a3ce9849988f7e34580ddac, type: 2}
+        - {fileID: 4300000, guid: c35ebf85cd0535445866bed87497e2ee, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 6dbd522888c1bcd45aea32a6da22e4c8, type: 2}
+      Radius: 26.813005
+      Muzzles:
+      - {x: 0, y: 1.1314725, z: 27.456066}
+      Grips: []
+      Engines:
+      - {x: -2.2514074, y: -0.8047379, z: -20.633995}
+      - {x: 2.2514074, y: -0.8047379, z: -20.633995}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: SuperDreadnought
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4.571429
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4.571429
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4.571429
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: b048bc55935a8764b89ce8256d71b5ab, type: 2}
+        - {fileID: 4300000, guid: 2766476c6332aa6468300472e7907316, type: 2}
+        - {fileID: 4300000, guid: 172907a3518101942bcff4df998ff9a5, type: 2}
+        - {fileID: 4300000, guid: 24f8a47670e7dbb4080ce2e68f172a7a, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: abaa17239bceb9c4c84c65f071e568a4, type: 2}
+      Radius: 27.972668
+      Muzzles:
+      - {x: 0, y: 2.5692434, z: 29.320843}
+      Grips: []
+      Engines:
+      - {x: -3.1878557, y: -0.9373981, z: -19.04348}
+      - {x: 3.1878557, y: -0.9373981, z: -19.04348}
+      - {x: 0, y: -0.9373981, z: -19.04348}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Carrier
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 5
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 5
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 5
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 4499b3c6efc72a04591229912fa08bc6, type: 2}
+        - {fileID: 4300000, guid: 5ea6557bf3c6924488594553929fdbc5, type: 2}
+        - {fileID: 4300000, guid: b44b2f88c994dd744ba51fb8ee186c60, type: 2}
+        - {fileID: 4300000, guid: 1b3f889c4ba47754795ded0678a7b116, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 79efafc6f063177468e4d0e5270db793, type: 2}
+      Radius: 31.555853
+      Muzzles:
+      - {x: -10.085985, y: 3.8608227, z: -3.5244372}
+      - {x: 10.085985, y: 3.8608227, z: -3.5244372}
+      Grips:
+      - {x: -5.705204, y: -0.11244437, z: 27.803247}
+      - {x: 5.705204, y: -0.11244437, z: 27.803247}
+      Engines:
+      - {x: -7.640898, y: -0.21432301, z: -20.945684}
+      - {x: 7.640898, y: -0.21432301, z: -20.945684}
+      - {x: -2.6488447, y: -0.21432301, z: -20.945684}
+      - {x: 2.6488447, y: -0.21432301, z: -20.945684}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Carrier
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 5
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 5
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 5
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: ad641fd7dcc6f224d8e3860570755280, type: 2}
+        - {fileID: 4300000, guid: 9f993f159f6c884488d6a338101f3923, type: 2}
+        - {fileID: 4300000, guid: eaa1b8f79c1ab6f4f983d6df37ec9dfc, type: 2}
+        - {fileID: 4300000, guid: e337a232872773c4aa8c767e41cf7563, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 86ea32a69d690cb49a4b9e2f120f0ff5, type: 2}
+      Radius: 30.610619
+      Muzzles:
+      - {x: -4.692958, y: 3.3735218, z: 5.8675623}
+      - {x: 4.692958, y: 3.3735218, z: 5.8675623}
+      Grips:
+      - {x: -4.2140846, y: -0.17014042, z: 28.374607}
+      - {x: 4.2140846, y: -0.17014042, z: 28.374607}
+      Engines:
+      - {x: -12.738029, y: -0.07436578, z: -21.428213}
+      - {x: 12.738029, y: -0.07436578, z: -21.428213}
+      - {x: -2.490141, y: -0.3138024, z: -18.41131}
+      - {x: 2.490141, y: -0.3138024, z: -18.41131}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: CarrierHeavy
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4.6
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4.6
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4.6
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 4499b3c6efc72a04591229912fa08bc6, type: 2}
+        - {fileID: 4300000, guid: 5ea6557bf3c6924488594553929fdbc5, type: 2}
+        - {fileID: 4300000, guid: b44b2f88c994dd744ba51fb8ee186c60, type: 2}
+        - {fileID: 4300000, guid: 1b3f889c4ba47754795ded0678a7b116, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 79efafc6f063177468e4d0e5270db793, type: 2}
+      Radius: 29.031384
+      Muzzles:
+      - {x: -9.279106, y: 3.5519567, z: -3.2424822}
+      - {x: 9.279106, y: 3.5519567, z: -3.2424822}
+      Grips:
+      - {x: -5.2487874, y: -0.103448816, z: 25.578987}
+      - {x: 5.2487874, y: -0.103448816, z: 25.578987}
+      Engines:
+      - {x: -7.0296264, y: -0.19717717, z: -19.27003}
+      - {x: 7.0296264, y: -0.19717717, z: -19.27003}
+      - {x: -2.436937, y: -0.19717717, z: -19.27003}
+      - {x: 2.436937, y: -0.19717717, z: -19.27003}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: CarrierHeavy
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 4.6
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 4.6
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 4.6
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: ad641fd7dcc6f224d8e3860570755280, type: 2}
+        - {fileID: 4300000, guid: 9f993f159f6c884488d6a338101f3923, type: 2}
+        - {fileID: 4300000, guid: eaa1b8f79c1ab6f4f983d6df37ec9dfc, type: 2}
+        - {fileID: 4300000, guid: e337a232872773c4aa8c767e41cf7563, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 86ea32a69d690cb49a4b9e2f120f0ff5, type: 2}
+      Radius: 28.161768
+      Muzzles:
+      - {x: -4.317521, y: 3.10364, z: 5.398157}
+      - {x: 4.317521, y: 3.10364, z: 5.398157}
+      Grips:
+      - {x: -3.876958, y: -0.15652917, z: 26.10464}
+      - {x: 3.876958, y: -0.15652917, z: 26.10464}
+      Engines:
+      - {x: -11.7189865, y: -0.06841651, z: -19.713955}
+      - {x: 11.7189865, y: -0.06841651, z: -19.713955}
+      - {x: -2.2909296, y: -0.2886982, z: -16.938404}
+      - {x: 2.2909296, y: -0.2886982, z: -16.938404}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Wormhole
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 2
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 2
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 2
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: f119a98911b18964b88ff7ca59faba18, type: 2}
+        - {fileID: 4300000, guid: 6a36fa66b07a3ee4997f10be48c8884a, type: 2}
+        - {fileID: 4300000, guid: d89e4559aa0e7f846a7103e45ec67fcc, type: 2}
+        - {fileID: 4300000, guid: da835f1b674e57648b3391bdf7dafd00, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 9451d2dd42fc22a47ab81fed6e09d390, type: 2}
+      Radius: 7.601999
+      Muzzles:
+      - {x: -1.1500877, y: 0.36106265, z: 6.9928966}
+      - {x: 1.1500877, y: 0.36106265, z: 6.9928966}
+      Grips: []
+      Engines:
+      - {x: -0.9645896, y: -0.0841326, z: -5.695168}
+      - {x: 0.9645896, y: -0.0841326, z: -5.695168}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Wormhole
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 2
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 2
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 2
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 62d036b1c9a5ee64898c3d86ab5cf3a7, type: 2}
+        - {fileID: 4300000, guid: 7645ae4dcd2426f4ea7cea1ee4bff438, type: 2}
+        - {fileID: 4300000, guid: 119e21da87418a34486c2a6b585a2be2, type: 2}
+        - {fileID: 4300000, guid: 86b758fdf73377f40bc55f3b4089867c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 461a2edf715854c47ad6233b49f487b9, type: 2}
+      Radius: 7.40326
+      Muzzles:
+      - {x: -1.1575284, y: 0.03396787, z: 6.036217}
+      - {x: 1.1575284, y: 0.03396787, z: 6.036217}
+      Grips: []
+      Engines:
+      - {x: -1.5493073, y: -0.05507278, z: -5.432218}
+      - {x: -0.51643574, y: -0.05507278, z: -5.432218}
+      - {x: 0.51643574, y: -0.05507278, z: -5.432218}
+      - {x: 1.5493073, y: -0.05507278, z: -5.432218}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: VoidFighter
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.0909091
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.0909091
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.0909091
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fdafdec09c08554448d0c80764310138, type: 2}
+        - {fileID: 4300000, guid: 8dd5a0912daf36e4e8a6c11f049a48f1, type: 2}
+        - {fileID: 4300000, guid: 2249bb48f51f5ee41b31c0bbbaf2881c, type: 2}
+        - {fileID: 4300000, guid: 2181975607a74474eb1508ee22b60786, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 569dca2523853364da817ce42b52895b, type: 2}
+      Radius: 4.173479
+      Muzzles:
+      - {x: -1.379791, y: -0.0012539327, z: 3.595967}
+      - {x: 1.379791, y: -0.0012539327, z: 3.595967}
+      Grips: []
+      Engines:
+      - {x: -0.35540074, y: -0.043065783, z: -2.4876566}
+      - {x: 0.35540074, y: -0.043065783, z: -2.4876566}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: VoidFighter
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.090909
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.090909
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.090909
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0a940e18375dad642a0d12818d534c1a, type: 2}
+        - {fileID: 4300000, guid: c0ea56dfe20e96546a2d1637eba9abdc, type: 2}
+        - {fileID: 4300000, guid: 8030453fc57c92a41b546bc469c91e06, type: 2}
+        - {fileID: 4300000, guid: 7d0b16722d96f144785f9869f8076874, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: a60c8479fcfb818459c749713eb477e3, type: 2}
+      Radius: 4.0891957
+      Muzzles:
+      - {x: -0.7792208, y: -0.0146730505, z: 2.8901498}
+      - {x: 0.7792208, y: -0.0146730505, z: 2.8901498}
+      Grips: []
+      Engines:
+      - {x: -0.564935, y: -0.03415357, z: -2.330629}
+      - {x: 0.564935, y: -0.03415357, z: -2.330629}
+      - {x: 0, y: -0.03415357, z: -2.330629}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: VoidArtillery
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.1428572
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.1428572
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.1428572
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 671febe8cfacd2e4196e800fc113b33c, type: 2}
+        - {fileID: 4300000, guid: 88cf22a8f7ef50746974e144c5ab8bed, type: 2}
+        - {fileID: 4300000, guid: f8ab2f9f3a3ce9849988f7e34580ddac, type: 2}
+        - {fileID: 4300000, guid: c35ebf85cd0535445866bed87497e2ee, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 6dbd522888c1bcd45aea32a6da22e4c8, type: 2}
+      Radius: 6.7032514
+      Muzzles:
+      - {x: 0, y: 0.28286812, z: 6.8640165}
+      Grips: []
+      Engines:
+      - {x: -0.56285185, y: -0.20118448, z: -5.158499}
+      - {x: 0.56285185, y: -0.20118448, z: -5.158499}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: VoidArtillery
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.1428572
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.1428572
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.1428572
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: b048bc55935a8764b89ce8256d71b5ab, type: 2}
+        - {fileID: 4300000, guid: 2766476c6332aa6468300472e7907316, type: 2}
+        - {fileID: 4300000, guid: 172907a3518101942bcff4df998ff9a5, type: 2}
+        - {fileID: 4300000, guid: 24f8a47670e7dbb4080ce2e68f172a7a, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: abaa17239bceb9c4c84c65f071e568a4, type: 2}
+      Radius: 6.993167
+      Muzzles:
+      - {x: 0, y: 0.64231086, z: 7.3302107}
+      Grips: []
+      Engines:
+      - {x: -0.79696393, y: -0.23434952, z: -4.76087}
+      - {x: 0.79696393, y: -0.23434952, z: -4.76087}
+      - {x: 0, y: -0.23434952, z: -4.76087}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: VoidDestroyer
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.5454545
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.5454545
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.5454545
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 11885308471460c4f9fdb9826891e44f, type: 2}
+        - {fileID: 4300000, guid: 3f421be7022474740a22bbbf7c332957, type: 2}
+        - {fileID: 4300000, guid: c8d422780471a354f8009f3d0bb325f3, type: 2}
+        - {fileID: 4300000, guid: bcfa8a182037cce46b39c57c087b304f, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7648dd12b2067de45b016685b22e7df1, type: 2}
+      Radius: 10.707743
+      Muzzles:
+      - {x: 0, y: 1.165495, z: 6.1126814}
+      - {x: 0, y: 1.2024516, z: 2.712681}
+      - {x: -4.1391306, y: 0.8513646, z: 2.0474637}
+      - {x: 4.1391306, y: 0.8513646, z: 2.0474637}
+      Grips: []
+      Engines:
+      - {x: -1.8847827, y: -0.054070152, z: -7.4134064}
+      - {x: 1.8847827, y: -0.054070152, z: -7.4134064}
+      - {x: 0, y: -0.054070152, z: -7.505798}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: VoidDestroyer
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.5454546
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.5454546
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.5454546
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 7976e860e1c28c94b94c7e38120a012e, type: 2}
+        - {fileID: 4300000, guid: aad72b955764dad4a80e0d65ccfc8044, type: 2}
+        - {fileID: 4300000, guid: 144207ec5ed87f4419bccf7a84ac0fe8, type: 2}
+        - {fileID: 4300000, guid: f0169c23f3117784299397d8a10b22c3, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: b2e12d1451c2ec7468c918bcb7eccd89, type: 2}
+      Radius: 10.411171
+      Muzzles:
+      - {x: 0, y: 1.2993147, z: 6.628311}
+      - {x: 0, y: 1.4300839, z: 3.7140253}
+      - {x: -4.5208793, y: 1.1872268, z: 0.65028924}
+      - {x: 4.5208793, y: 1.1872268, z: 0.65028924}
+      Grips: []
+      Engines:
+      - {x: -4.5208793, y: -0.08310293, z: -7.121139}
+      - {x: 4.5208793, y: -0.08310293, z: -7.121139}
+      - {x: -0.7846154, y: -0.15782818, z: -7.681579}
+      - {x: 0.7846154, y: -0.15782818, z: -7.681579}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Jammer
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.2266667
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.2266667
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.2266667
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: a5e323a07540f1e458690d6bde44d3ca, type: 2}
+        - {fileID: 4300000, guid: 76d4609f5e92bd344bf9b152d5dbfa49, type: 2}
+        - {fileID: 4300000, guid: 101c5a76b5a8f72409603e2fab423267, type: 2}
+        - {fileID: 4300000, guid: 4d1140c0146981c4389dc321c038229e, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d00e95ec3169fc14594d1c10c9c382e8, type: 2}
+      Radius: 2.9781601
+      Muzzles:
+      - {x: 0, y: -0.061235957, z: 2.7199113}
+      Grips: []
+      Engines:
+      - {x: 0, y: -0.043745458, z: -1.915069}
+      - {x: -0.43726233, y: -0.043745458, z: -1.2854112}
+      - {x: 0.43726233, y: -0.043745458, z: -1.2854112}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Jammer
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.2266667
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.2266667
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.2266667
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9c9b053c7bdf5ce47a96a1e34cc34a67, type: 2}
+        - {fileID: 4300000, guid: ff9070cbfe1a7804ebc2ffa0e6bfea39, type: 2}
+        - {fileID: 4300000, guid: 30b49c0dd652fbc4392a0ac567fe52bc, type: 2}
+        - {fileID: 4300000, guid: 227d3fc2c6543ba45a8dff1c4d0460c9, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7ee4cd4a8b12bab4fb172bbec0597c3f, type: 2}
+      Radius: 2.9702535
+      Muzzles:
+      - {x: 0, y: -0.017861007, z: 3.0014699}
+      Grips: []
+      Engines:
+      - {x: -0.28373832, y: -0.009262878, z: -1.6243243}
+      - {x: 0.28373832, y: -0.009262878, z: -1.6243243}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: RadarShip
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.2266667
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.2266667
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.2266667
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: a5e323a07540f1e458690d6bde44d3ca, type: 2}
+        - {fileID: 4300000, guid: 76d4609f5e92bd344bf9b152d5dbfa49, type: 2}
+        - {fileID: 4300000, guid: 101c5a76b5a8f72409603e2fab423267, type: 2}
+        - {fileID: 4300000, guid: 4d1140c0146981c4389dc321c038229e, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d00e95ec3169fc14594d1c10c9c382e8, type: 2}
+      Radius: 2.9781601
+      Muzzles:
+      - {x: 0, y: -0.061235957, z: 2.7199113}
+      Grips: []
+      Engines:
+      - {x: 0, y: -0.043745458, z: -1.915069}
+      - {x: -0.43726233, y: -0.043745458, z: -1.2854112}
+      - {x: 0.43726233, y: -0.043745458, z: -1.2854112}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: RadarShip
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.2266667
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.2266667
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.2266667
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9c9b053c7bdf5ce47a96a1e34cc34a67, type: 2}
+        - {fileID: 4300000, guid: ff9070cbfe1a7804ebc2ffa0e6bfea39, type: 2}
+        - {fileID: 4300000, guid: 30b49c0dd652fbc4392a0ac567fe52bc, type: 2}
+        - {fileID: 4300000, guid: 227d3fc2c6543ba45a8dff1c4d0460c9, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7ee4cd4a8b12bab4fb172bbec0597c3f, type: 2}
+      Radius: 2.9702535
+      Muzzles:
+      - {x: 0, y: -0.017861007, z: 3.0014699}
+      Grips: []
+      Engines:
+      - {x: -0.28373832, y: -0.009262878, z: -1.6243243}
+      - {x: 0.28373832, y: -0.009262878, z: -1.6243243}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: ShieldShip
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.3076923
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.3076923
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.3076923
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: f119a98911b18964b88ff7ca59faba18, type: 2}
+        - {fileID: 4300000, guid: 6a36fa66b07a3ee4997f10be48c8884a, type: 2}
+        - {fileID: 4300000, guid: d89e4559aa0e7f846a7103e45ec67fcc, type: 2}
+        - {fileID: 4300000, guid: da835f1b674e57648b3391bdf7dafd00, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 9451d2dd42fc22a47ab81fed6e09d390, type: 2}
+      Radius: 4.9705377
+      Muzzles:
+      - {x: -0.7519804, y: 0.23607942, z: 4.5722785}
+      - {x: 0.7519804, y: 0.23607942, z: 4.5722785}
+      Grips: []
+      Engines:
+      - {x: -0.6306932, y: -0.055009775, z: -3.7237637}
+      - {x: 0.6306932, y: -0.055009775, z: -3.7237637}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: ShieldShip
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.3076923
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.3076923
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.3076923
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 62d036b1c9a5ee64898c3d86ab5cf3a7, type: 2}
+        - {fileID: 4300000, guid: 7645ae4dcd2426f4ea7cea1ee4bff438, type: 2}
+        - {fileID: 4300000, guid: 119e21da87418a34486c2a6b585a2be2, type: 2}
+        - {fileID: 4300000, guid: 86b758fdf73377f40bc55f3b4089867c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 461a2edf715854c47ad6233b49f487b9, type: 2}
+      Radius: 4.8405933
+      Muzzles:
+      - {x: -0.7568455, y: 0.022209762, z: 3.9467573}
+      - {x: 0.7568455, y: 0.022209762, z: 3.9467573}
+      Grips: []
+      Engines:
+      - {x: -1.0130086, y: -0.036009125, z: -3.5518348}
+      - {x: -0.33766952, y: -0.036009125, z: -3.5518348}
+      - {x: 0.33766952, y: -0.036009125, z: -3.5518348}
+      - {x: 1.0130086, y: -0.036009125, z: -3.5518348}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Stealth
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.5454545
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.5454545
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.5454545
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fdafdec09c08554448d0c80764310138, type: 2}
+        - {fileID: 4300000, guid: 8dd5a0912daf36e4e8a6c11f049a48f1, type: 2}
+        - {fileID: 4300000, guid: 2249bb48f51f5ee41b31c0bbbaf2881c, type: 2}
+        - {fileID: 4300000, guid: 2181975607a74474eb1508ee22b60786, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 569dca2523853364da817ce42b52895b, type: 2}
+      Radius: 5.912428
+      Muzzles:
+      - {x: -1.9547038, y: -0.0017764047, z: 5.0942864}
+      - {x: 1.9547038, y: -0.0017764047, z: 5.0942864}
+      Grips: []
+      Engines:
+      - {x: -0.50348437, y: -0.061009854, z: -3.5241802}
+      - {x: 0.50348437, y: -0.061009854, z: -3.5241802}
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Stealth
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1.5454544
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1.5454544
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1.5454544
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0a940e18375dad642a0d12818d534c1a, type: 2}
+        - {fileID: 4300000, guid: c0ea56dfe20e96546a2d1637eba9abdc, type: 2}
+        - {fileID: 4300000, guid: 8030453fc57c92a41b546bc469c91e06, type: 2}
+        - {fileID: 4300000, guid: 7d0b16722d96f144785f9869f8076874, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: a60c8479fcfb818459c749713eb477e3, type: 2}
+      Radius: 5.7930274
+      Muzzles:
+      - {x: -1.1038961, y: -0.020786822, z: 4.094379}
+      - {x: 1.1038961, y: -0.020786822, z: 4.094379}
+      Grips: []
+      Engines:
+      - {x: -0.80032456, y: -0.04838422, z: -3.3017247}
+      - {x: 0.80032456, y: -0.04838422, z: -3.3017247}
+      - {x: 0, y: -0.04838422, z: -3.3017247}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -583,6 +1789,7 @@ MonoBehaviour:
       - {x: 1.188561, y: 3.5300663, z: 1.7663852}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -648,6 +1855,7 @@ MonoBehaviour:
       - {x: 0, y: 2.1373599, z: 3.5809171}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -716,6 +1924,7 @@ MonoBehaviour:
       - {x: 0.1918601, y: 1.9411727, z: 2.5393248}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -755,6 +1964,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 24.3}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -793,6 +2003,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 27}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -831,13 +2042,613 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 28.349998}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
+  SpecialStations:
+  - Designs: []
+  - Designs: []
+  - Designs: []
+  - Designs: []
+  SpecialRings:
+  - Designs: []
+  - Designs: []
+  - Designs: []
+  - Designs: []
   Structures:
-  - Designs: []
-  - Designs: []
-  - Designs: []
+  - Designs:
+    - Name: Struct_Refinery_L1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0f61731883d0eb34f909ec994a97f5aa, type: 2}
+        - {fileID: 4300000, guid: 476f693bff0cd454fa1c259a878e0693, type: 2}
+        - {fileID: 4300000, guid: 04e9b2c9ca4491f46a44df1b4f2a1209, type: 2}
+        - {fileID: 4300000, guid: a7c4f25c94ba1a248821e7f909c84f55, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 4c4da9e94e80f0a41aa812960cf1219a, type: 2}
+      Radius: 6.687912
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke:
+      - {x: -1.375, y: 4.1625, z: -1.9}
+      Weld: []
+      Core: []
+    - Name: Struct_Refinery_L2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 2d6f86656bd012e4385cb0754c79bdf7, type: 2}
+        - {fileID: 4300000, guid: c9cfc2f2fe1574643827394a2c7a6ba8, type: 2}
+        - {fileID: 4300000, guid: b631011e0a5f3df4ab2511d2ac5dec03, type: 2}
+        - {fileID: 4300000, guid: d29eb1911f2964c4eb66baa93bd28854, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 2ca6c99a96e70bb43829699585a68e61, type: 2}
+      Radius: 8.25413
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke:
+      - {x: -3.1, y: 5.6625004, z: -1.9}
+      - {x: 0.099999994, y: 5.6625004, z: -1.9}
+      Weld: []
+      Core: []
+    - Name: Struct_Refinery_L3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: f1a4c65b5595fe24fbfd0e43031b1a18, type: 2}
+        - {fileID: 4300000, guid: 520c8495d105d2e419c6027f51e110f8, type: 2}
+        - {fileID: 4300000, guid: 09ebe6804c2509f4a9fc5bd5c7fd3295, type: 2}
+        - {fileID: 4300000, guid: 28dd2290d93d1134c95f97fde0440322, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: aba816f43ce44d84689b6c0987598b67, type: 2}
+      Radius: 9.522471
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke:
+      - {x: 2.6999998, y: 7.1625, z: -0.24999994}
+      - {x: -2.6999998, y: 7.1625, z: -0.2500001}
+      - {x: 2.55, y: 6.6625, z: -2.75}
+      Weld: []
+      Core: []
+    - Name: Struct_Refinery_L4
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: e488848d6decb964d968e0a527f8a944, type: 2}
+        - {fileID: 4300000, guid: 4175bb734d974944ba224984ca1da809, type: 2}
+        - {fileID: 4300000, guid: 5f7e069e1ae74b54891472df60ccf723, type: 2}
+        - {fileID: 4300000, guid: b3e7cf178c1ec204ab51576a47d3afa6, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 26e3dfed4a3895b4190dec05003f7e1c, type: 2}
+      Radius: 11.139627
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke:
+      - {x: 2.6999998, y: 7.1625, z: -0.24999994}
+      - {x: -2.6999998, y: 7.1625, z: -0.2500001}
+      - {x: 1.9499999, y: 8.6625, z: -5.9500003}
+      - {x: -1.9499999, y: 8.6625, z: -5.9500003}
+      Weld: []
+      Core: []
+    - Name: Struct_Refinery_L5
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: eae91acd4e7039945a27ab8816faf9a6, type: 2}
+        - {fileID: 4300000, guid: fc212ef52ce3f694aa398fd6a325fa5c, type: 2}
+        - {fileID: 4300000, guid: 838df3ae3a5ebeb4a8b4d41ed31fe382, type: 2}
+        - {fileID: 4300000, guid: 291301e19a48c0748a47a034194167f1, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: bf6188d8decc0574c8963d8b57871d9b, type: 2}
+      Radius: 12.675248
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke:
+      - {x: 2.6999998, y: 8.6625, z: -0.14999995}
+      - {x: -2.6999998, y: 8.6625, z: -0.1500001}
+      - {x: 1.55, y: 12.6625, z: -6.1000004}
+      - {x: -1.9499999, y: 12.6625, z: -5.9500003}
+      Weld: []
+      Core: []
+  - Designs:
+    - Name: Struct_Reactor_L1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: fcd571eab1cc7504280f6c655e7bd6cd, type: 2}
+        - {fileID: 4300000, guid: a152692312e0eca4683fe585b7c71076, type: 2}
+        - {fileID: 4300000, guid: 0343392695914524ea2c1ccb5b602e83, type: 2}
+        - {fileID: 4300000, guid: c560f13e29d3e3b45bad942a3991529f, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 67c41d21ea599d6489fe9e5ff091c44d, type: 2}
+      Radius: 6.7861753
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 2.75, z: 0}
+    - Name: Struct_Reactor_L2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 770a6bd0706568743bd8f49277015b3f, type: 2}
+        - {fileID: 4300000, guid: e9e4aab4e94cb0347a56710a23742d3f, type: 2}
+        - {fileID: 4300000, guid: bc339d447a14fdc4db8b234cb1fe0806, type: 2}
+        - {fileID: 4300000, guid: 4ad2342e785d9ac4ba6bab4908cf6dea, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 210fbe8c5936e364687e7c243afedc89, type: 2}
+      Radius: 8.564045
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 2.75, z: 0}
+    - Name: Struct_Reactor_L3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: ae19e8bef40918c4f90111c863120fa3, type: 2}
+        - {fileID: 4300000, guid: 57837ab802771534893d4c8c54a42c58, type: 2}
+        - {fileID: 4300000, guid: 4589851dadf4d65408613508a716a1d4, type: 2}
+        - {fileID: 4300000, guid: 2aa453cde59429944b9698018158049c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d80e43c6154293e44aac11edeac349b0, type: 2}
+      Radius: 10.038836
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 3.3000002, z: 0}
+    - Name: Struct_Reactor_L4
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 4e63bc147afca994f9e87377505ed8ab, type: 2}
+        - {fileID: 4300000, guid: ed7ead7e0c026f949b1f2c9eb74bb94c, type: 2}
+        - {fileID: 4300000, guid: e4f7703269d9afb48aa7af4c78c56507, type: 2}
+        - {fileID: 4300000, guid: 4f6a479859afab4419c9fd16b3ed8729, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 000c42b64f452934f8a8d89ce9dc1795, type: 2}
+      Radius: 10.49053
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 3.572, z: 0}
+    - Name: Struct_Reactor_L5
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 4686c6f78cbe2d449bcd27aff9c749ff, type: 2}
+        - {fileID: 4300000, guid: 14234e60c9e115a408635252c0b570ee, type: 2}
+        - {fileID: 4300000, guid: 8f4d60ebbc61e974f85cc5c14b0f2f80, type: 2}
+        - {fileID: 4300000, guid: 6cb28e97576df7f418b3cc85f812746c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: fd0d43d3a7f56c14d839c4b40ab4aa6c, type: 2}
+      Radius: 12.842918
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core:
+      - {x: 0, y: 4.39075, z: 0}
+  - Designs:
+    - Name: Struct_Storage_L1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 0eda85cd638b5944fb1394ac8fd043d0, type: 2}
+        - {fileID: 4300000, guid: 4976aa8f594052248a340006a3423065, type: 2}
+        - {fileID: 4300000, guid: 4b7379b6afa86284d944e966187ad089, type: 2}
+        - {fileID: 4300000, guid: d8c50f369479b9241a90a67f7e1e0fe8, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 4d5cb5acf96f59d408001e4a9102e266, type: 2}
+      Radius: 5.5611544
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Storage_L2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 7df157563c51c704e91a15b3b2fb022c, type: 2}
+        - {fileID: 4300000, guid: a9f1363baef181f40afbdf1df02bb0d8, type: 2}
+        - {fileID: 4300000, guid: 2dd1ab5c728b8dd468c62af147c287f8, type: 2}
+        - {fileID: 4300000, guid: 9c6a46f57dc62e1429bde1b2a8f40dd4, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: a1a91efcbdf0fba4b8ebe6a13bf78435, type: 2}
+      Radius: 7.665306
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Storage_L3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 9ac5d4cf4136a194c8e68e0ef63a5c4f, type: 2}
+        - {fileID: 4300000, guid: d2dae5548a5cb4549825e6e3597e5c03, type: 2}
+        - {fileID: 4300000, guid: b23aefcc65403b0468492a6799d0fd99, type: 2}
+        - {fileID: 4300000, guid: 663c888bf03f0024f9d2f3f872468a28, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 3ae26e5e500288f4a84345dc1edd27d2, type: 2}
+      Radius: 8.93257
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Storage_L4
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: ee826db10d2f9f2439582d495f7b89e3, type: 2}
+        - {fileID: 4300000, guid: 16eab9a9508eed24db6abf8d283e347b, type: 2}
+        - {fileID: 4300000, guid: b27e749e57b2c95478e506046404ac1a, type: 2}
+        - {fileID: 4300000, guid: 20d1f1c33bc163a4da9f9fd027d750aa, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 6e41debd3047d0e4e85d79bf37649f48, type: 2}
+      Radius: 11.096498
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Storage_L5
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 63f46a6480df4b64e816e16eae833bd2, type: 2}
+        - {fileID: 4300000, guid: b1381a7917c9031488e0f1afe7e3e895, type: 2}
+        - {fileID: 4300000, guid: 73906fa434729e642b5059e3cfba0257, type: 2}
+        - {fileID: 4300000, guid: 1ed7d5ae6ab1b6d419927fd8096e2d9d, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 2de96264ae6f781488a77e7dc627f220, type: 2}
+      Radius: 12.787209
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
   - Designs:
     - Name: Struct_Shield_L1
       Parts:
@@ -873,6 +2684,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core:
@@ -911,6 +2723,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core:
@@ -949,6 +2762,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core:
@@ -987,6 +2801,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core:
@@ -1025,6 +2840,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core:
@@ -1064,6 +2880,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: 0.75, y: 2.3500001, z: 0.875}
@@ -1102,6 +2919,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: 0.75, y: 2.3500001, z: 1.375}
@@ -1141,6 +2959,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: 0.75, y: 2.3500001, z: 2.375}
@@ -1181,6 +3000,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: 0.75, y: 2.3500001, z: 3.375}
@@ -1222,6 +3042,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 6.2999997}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: 1.075, y: 2.7, z: 3.875}
@@ -1231,7 +3052,332 @@ MonoBehaviour:
       - {x: 1.075, y: 2.7, z: 0.25}
       - {x: -1.075, y: 2.7, z: -0.50000006}
       Core: []
-  - Designs: []
+  - Designs:
+    - Name: Struct_Radar_L1
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: e0ea60d2c6098054aa50a33a35c4ff31, type: 2}
+        - {fileID: 4300000, guid: 2e705e0ff1645114285e6fa074c2130b, type: 2}
+        - {fileID: 4300000, guid: 2c16a15737b63c34e9d0ed7d7297e76f, type: 2}
+        - {fileID: 4300000, guid: 06290166e46d2734b9b7b186d285421f, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7b1eaaac6938bde41a168c4ef5877454, type: 2}
+      - Name: Head
+        Motion: 2
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 2.475
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 349d814be61a83b4e82349f9ae76659f, type: 2}
+        - {fileID: 4300000, guid: 410ab278a8c7b3a4cba94258e462c23a, type: 2}
+        - {fileID: 4300000, guid: f1943d179f67ded44bbe3cd7d33d391a, type: 2}
+        - {fileID: 4300000, guid: 3825c1e2c343c5c418bf118bf20e151a, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7b1eaaac6938bde41a168c4ef5877454, type: 2}
+      Radius: 4.7411113
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Radar_L2
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: ed62d0e91dbb7324e8e5639e12679d32, type: 2}
+        - {fileID: 4300000, guid: 77047cac574b4724f93300de33f78e53, type: 2}
+        - {fileID: 4300000, guid: d10e51c29593db44db797b19a59a75b0, type: 2}
+        - {fileID: 4300000, guid: 618e2d49844f77644b5971f1cfec78bd, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: c38c3a63ac926e54d833a27a67a3ee02, type: 2}
+      - Name: Head
+        Motion: 2
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 3.87
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: beeb129ce3b966c42a55707ee6d85978, type: 2}
+        - {fileID: 4300000, guid: 1663964ba2a9d3d468838496ab1cecf3, type: 2}
+        - {fileID: 4300000, guid: 766ecd37c47d7164c944dd18ed4447d4, type: 2}
+        - {fileID: 4300000, guid: 14759e51fe0ed2a4490525692325cd59, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: c38c3a63ac926e54d833a27a67a3ee02, type: 2}
+      Radius: 6.2599397
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Radar_L3
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 5f950366bc55a9940889c960224a2d4c, type: 2}
+        - {fileID: 4300000, guid: 6387ae57594695d4f809f2c1d252f3b2, type: 2}
+        - {fileID: 4300000, guid: 89a8f15ec39c1fe49af58ebae3f98d09, type: 2}
+        - {fileID: 4300000, guid: 1f96ce9880e99704d97f28fe64b8fc5c, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7797e7081186ae846bc68cf059786525, type: 2}
+      - Name: Head
+        Motion: 2
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 5.9175005
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: d8f30b68221fa424aaa37ede90653194, type: 2}
+        - {fileID: 4300000, guid: d53458a56ba1718418fbba17a49aa3b8, type: 2}
+        - {fileID: 4300000, guid: 3951db289ebcb5b42ae10a80dd5737a1, type: 2}
+        - {fileID: 4300000, guid: 8c9c4f6ceb77767478a8c03e1ca1e9dd, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7797e7081186ae846bc68cf059786525, type: 2}
+      Radius: 7.707303
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Radar_L4
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 2f5bb1db4a3a6e846bdb38b45f66fa29, type: 2}
+        - {fileID: 4300000, guid: 25093508c1cdf8d4ca099c4e280d44d9, type: 2}
+        - {fileID: 4300000, guid: 58544417ce06505458fc17a6f056b7b2, type: 2}
+        - {fileID: 4300000, guid: 78740af2133818c4eb3ceab04fc088e6, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7c2fcbe419097504ba6f087950495c77, type: 2}
+      - Name: Head
+        Motion: 2
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 7.42725
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 4d67688b851233f41a9fa9fd6d0d8698, type: 2}
+        - {fileID: 4300000, guid: 7709adc8660f4c446a7090e9ca5382f3, type: 2}
+        - {fileID: 4300000, guid: 663ce65ca07b7f14cb9c35a574ac1ef9, type: 2}
+        - {fileID: 4300000, guid: 49e793230291d62469807ffda30b9ee8, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: 7c2fcbe419097504ba6f087950495c77, type: 2}
+      Radius: 9.167575
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
+    - Name: Struct_Radar_L5
+      Parts:
+      - Name: Body
+        Motion: 0
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 0
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 3cc43a7e41d70874fa74e81051911cf0, type: 2}
+        - {fileID: 4300000, guid: 486aba2e9a2c7ab4ea29d3ce265a2abc, type: 2}
+        - {fileID: 4300000, guid: e8137215e2d9e6a4fb648a709c0da961, type: 2}
+        - {fileID: 4300000, guid: 7f5d0af628cb02a49b1bb73aebdc0c25, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d53eb1818e767c04e959c253dba52e5b, type: 2}
+      - Name: Head
+        Motion: 2
+        SpinSpeed: 26
+        Local:
+          e00: 1
+          e01: 0
+          e02: 0
+          e03: 0
+          e10: 0
+          e11: 1
+          e12: 0
+          e13: 9.072
+          e20: 0
+          e21: 0
+          e22: 1
+          e23: 0
+          e30: 0
+          e31: 0
+          e32: 0
+          e33: 1
+        Lods:
+        - {fileID: 4300000, guid: 02471b9c5b7a2304ea38146867bd55ce, type: 2}
+        - {fileID: 4300000, guid: e0ea5beeac651f14e91e132f8c563588, type: 2}
+        - {fileID: 4300000, guid: 34ab1a95f71873a49a28b43c97f14a4b, type: 2}
+        - {fileID: 4300000, guid: f50e518a01909b544b87e2ee90a4f3f5, type: 2}
+        Materials:
+        - {fileID: 2100000, guid: d53eb1818e767c04e959c253dba52e5b, type: 2}
+      Radius: 10.897417
+      Muzzles:
+      - {x: 0, y: 0, z: 6.2999997}
+      Grips: []
+      Engines: []
+      Bays: []
+      Smoke: []
+      Weld: []
+      Core: []
   Ring:
     Designs:
     - Name: Station_Ring
@@ -1268,6 +3414,7 @@ MonoBehaviour:
       - {x: 0, y: 0, z: 49.5}
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld:
       - {x: -19.896605, y: 3.8, z: 42.061928}
@@ -1309,6 +3456,7 @@ MonoBehaviour:
       Muzzles: []
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -1345,6 +3493,7 @@ MonoBehaviour:
       Muzzles: []
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -1381,6 +3530,7 @@ MonoBehaviour:
       Muzzles: []
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -1417,6 +3567,7 @@ MonoBehaviour:
       Muzzles: []
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -1453,6 +3604,7 @@ MonoBehaviour:
       Muzzles: []
       Grips: []
       Engines: []
+      Bays: []
       Smoke: []
       Weld: []
       Core: []
@@ -1491,6 +3643,7 @@ MonoBehaviour:
       Grips: []
       Engines:
       - {x: 0, y: 0, z: -1.104}
+      Bays: []
       Smoke: []
       Weld: []
       Core: []

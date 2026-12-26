@@ -27,6 +27,7 @@ internal static class Program
     {
         if (args.Length > 0 && args[0] == "versus") { Versus(args); return; }
         if (args.Length > 0 && args[0] == "alone") { Alone(args[1], args.Length > 2 ? int.Parse(args[2]) : 20); return; }
+        if (args.Length > 0 && args[0] == "special") { Special(); return; }
         if (args.Length > 0 && args[0] == "duel") { Duel(args.Length > 1 ? int.Parse(args[1]) : 1700); return; }
         ulong seed = args.Length > 1 ? ulong.Parse(args[1]) : 1;
         int players = args.Length > 2 ? int.Parse(args[2]) : 4;
@@ -44,6 +45,8 @@ internal static class Program
         }
 
         var rejected = new SortedDictionary<string, int>();
+        var built = new SortedDictionary<string, int>();
+        int wormholes = 0, warps = 0;
         var clock = Stopwatch.StartNew();
         double worst = 0;
         for (int tick = 0; tick < minutes * 60 * world.TickRate && !world.GetMatch().IsOver; tick++)
@@ -58,6 +61,17 @@ internal static class Program
                 {
                     string key = $"{(CommandType)e.Item} {e.Reason}";
                     rejected[key] = rejected.TryGetValue(key, out int n) ? n + 1 : 1;
+                }
+                if (e.Type == SimEventType.WormholeOpened) { wormholes++; }
+                if (e.Type == SimEventType.UnitWarped) { warps++; }
+                if (e.Type == SimEventType.ProductionComplete && world.Data.Units[e.Item].BuiltAt != BaseKind.Standard)
+                {
+                    string name = world.Data.Units[e.Item].Name;
+                    built[name] = built.TryGetValue(name, out int n) ? n + 1 : 1;
+                }
+                if (e.Type == SimEventType.BaseCaptured && world.TryGetBase(World.ServerView, e.Source.Index, out BaseInfo taken) && taken.Kind != BaseKind.Standard)
+                {
+                    Console.WriteLine($"  {world.Time / 60:0.0} min: faction {e.Faction} took a {taken.Kind} base from {e.OtherFaction}");
                 }
                 if (e.Type == SimEventType.UnitDied && args.Length > 5 && e.Faction == int.Parse(args[5]))
                 {
@@ -76,6 +90,7 @@ internal static class Program
         }
         MatchInfo match = world.GetMatch();
         Console.WriteLine($"{(match.IsOver ? "winner " + match.Winner : "no winner")} after {world.Time / 60:0.0} min; {clock.Elapsed.TotalSeconds:0.0} s, worst tick {worst:0.0} ms");
+        Console.WriteLine($"special: {string.Join(", ", built.Select(b => b.Key + " " + b.Value))}; {wormholes} wormholes, {warps} ships went through");
         Console.WriteLine("rejected: " + string.Join(", ", rejected.Select(r => r.Key + " " + r.Value)));
     }
 
@@ -132,8 +147,38 @@ internal static class Program
         }
     }
 
+    // Every special warship against a mixed standard army of the same price. Above 0 the special ship is ahead.
+    private static void Special()
+    {
+        var army = new[] { (UnitType.Fighter, 0.3f), (UnitType.Frigate, 0.45f), (UnitType.Artillery, 0.25f) };
+        var fighters = new[] { (UnitType.Fighter, 1f) };
+        var frigates = new[] { (UnitType.Frigate, 1f) };
+        var artillery = new[] { (UnitType.Artillery, 1f) };
+        var screened = new Dictionary<string, (UnitType, float)[]>
+        {
+            ["Dreadnought"] = new[] { (UnitType.Dreadnought, 1f) }, ["Super+escort"] = new[] { (UnitType.SuperDreadnought, 0.7f), (UnitType.Frigate, 0.3f) },
+            ["Carrier"] = new[] { (UnitType.Carrier, 1f) }, ["Heavy carrier"] = new[] { (UnitType.HeavyCarrier, 1f) },
+            ["Void fighter"] = new[] { (UnitType.VoidFighter, 1f) }, ["Void artillery"] = new[] { (UnitType.VoidArtillery, 1f) },
+            ["Void destroyer"] = new[] { (UnitType.VoidDestroyer, 1f) }, ["Stealth"] = new[] { (UnitType.Stealth, 1f) },
+            ["Mixed+shield"] = new[] { (UnitType.Fighter, 0.25f), (UnitType.Frigate, 0.4f), (UnitType.Artillery, 0.2f), (UnitType.ShieldShip, 0.15f) }
+        };
+        var lines = new string[screened.Count];
+        KeyValuePair<string, (UnitType, float)[]>[] all = screened.ToArray();
+        Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
+        {
+            float Mean((UnitType, float)[] other) => (Fight(all[k].Value, other, byPopulation ? 48 : 7500, 1, false) + Fight(all[k].Value, other, byPopulation ? 48 : 7500, 2, true)) * 50f;
+            lines[k] = $"{all[k].Key,-15} mixed {Mean(army),5:+0;-0}  fighters {Mean(fighters),5:+0;-0}  frigates {Mean(frigates),5:+0;-0}  artillery {Mean(artillery),5:+0;-0}";
+        });
+        foreach (string line in lines) { Console.WriteLine(line); }
+        if (byPopulation) { return; }
+        Console.WriteLine("of the same population:");
+        byPopulation = true;
+        Special();
+    }
+
     // Energy is scarcer than metal: a base earns about 2.5 times as much metal
-    private static float Price(UnitDef unit) => unit.Cost.Metal + 2.5f * unit.Cost.Energy;
+    private static bool byPopulation;
+    private static float Price(UnitDef unit) => byPopulation ? unit.Population : unit.Cost.Metal + 2.5f * unit.Cost.Energy;
 
     private static float Fight((UnitType Type, float Share)[] a, (UnitType Type, float Share)[] b, int budget, ulong seed, bool swap)
     {
@@ -142,8 +187,17 @@ internal static class Program
         var world = new World(new WorldConfig
         {
             Seed = seed, MapHalfSize = 1500f, FactionCount = 2, MaxUnits = 1024, SkipStartUnits = true, SkipGarrisons = true, Data = data,
-            Map = new MapDefinition { Bases = new[] { new BaseSpawn(new Vec2(-1400f, -1400f), 1, 1), new BaseSpawn(new Vec2(1400f, 1400f), 1, 2) } }
+            Map = new MapDefinition { Bases = new[] { new BaseSpawn(new Vec2(-1400f, -1400f), 1, 1), new BaseSpawn(new Vec2(1400f, 1400f), 1, 2),
+                new BaseSpawn(new Vec2(-1400f, 1400f), 1, 0, BaseKind.Void), new BaseSpawn(new Vec2(1400f, -1400f), 1, 0, BaseKind.Void) } }
         });
+        // Void ships need their energy: what two well developed void bases would have stored
+        for (int f = 1; f <= 2; f++)
+        {
+            world.SetBaseOwner(f + 1, f);
+            world.SetStructureLevel(f + 1, StructureType.Storage, 4);
+            world.SetStructureLevel(f + 1, StructureType.Reactor, 4);
+            world.SetVoid(f, 1000f);
+        }
         var random = new SimRandom(seed, 3);
         var start = new float[3];
         for (int f = 1; f <= 2; f++)
@@ -175,6 +229,7 @@ internal static class Program
                 for (int i = 0; i < n; i++)
                 {
                     world.TryGetUnit(World.ServerView, buffer[i], out UnitInfo u);
+                    if (data.Units[(int)u.Type].IsCraft) { continue; }
                     left[f] += Price(data.Units[(int)u.Type]) * u.Hp / u.MaxHp;
                     // Whoever wandered off comes back to the fight
                     if (u.Order == OrderType.Idle && tick > 20 * world.TickRate) { world.Submit(f, Command.AttackMove(new[] { u.Id }, 1, new Vec2(random.Range(-150f, 150f), random.Range(-90f, 90f)))); }

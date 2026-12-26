@@ -36,11 +36,48 @@ namespace Rts.Sim
         public float Scatter;
         /// <summary>Total width of the arc in front of the shooter in which it can fire. 360 for a full turret.</summary>
         public float FireArcDegrees = 360f;
+        /// <summary>Hits do not touch shields.</summary>
+        public bool IgnoresShields;
+        /// <summary>A ship that is hit cannot move, shoot or use what it carries for this long. See <see cref="GameData.DisableRest"/>.</summary>
+        public float DisableSeconds;
+        /// <summary>Void energy per shot. Without it the weapon stays silent.</summary>
+        public float VoidCost;
+        /// <summary>Smaller ships are left alone unless the shooter was ordered to attack them. For shots that are too good for them.</summary>
+        public ShipSize SmallestTarget;
+    }
+
+    /// <summary>Small craft that live on a ship. They fly out to fight, come back, and are replaced for free.</summary>
+    public sealed class HangarDef
+    {
+        public UnitType Craft;
+        /// <summary>At most 15.</summary>
+        public int Capacity = 6;
+        /// <summary>Seconds to replace a lost one.</summary>
+        public float BuildTime = 30f;
+        /// <summary>Seconds between two launches.</summary>
+        public float LaunchTime = 0.5f;
+        /// <summary>How far from the ship they fight.</summary>
+        public float Range = 240f;
+    }
+
+    /// <summary>A shield around a ship. Works like the one of a base, but for all ships of its side inside it.</summary>
+    public sealed class ShipShieldDef
+    {
+        public float Radius = 45f;
+        public float Reduction = 0.4f;
+        public float Hp = 800f;
+        public float Recharge = 15f;
     }
 
     public sealed class UnitDef
     {
         public string Name = "";
+        public ShipClass Class;
+        public ShipSize Size => SizeOf(Class);
+        /// <summary>The kind of base that builds it. <see cref="BaseKind.Standard"/> for all of them.</summary>
+        public BaseKind BuiltAt;
+        /// <summary>Belongs to a <see cref="HangarDef"/>: no base builds it and nobody can give it orders.</summary>
+        public bool IsCraft;
         public Cost Cost;
         /// <summary>Seconds at a tier 1 base.</summary>
         public float BuildTime = 10f;
@@ -55,6 +92,15 @@ namespace Rts.Sim
         public float AcquireRange = 140f;
         /// <summary>Null for unarmed units.</summary>
         public WeaponDef Weapon;
+        /// <summary>A second set of guns that picks its own targets and turns all around. Null for most ships.</summary>
+        public WeaponDef Secondary;
+        public HangarDef Hangar;
+        public ShipShieldDef Shield;
+        /// <summary>Enemies only see what is very close to them in this radius around the ship. 0 for none.</summary>
+        public float JamRadius;
+        /// <summary>Above 0, enemies cannot see the ship until it fires, and again this many seconds after its last shot.</summary>
+        public float CloakDelay;
+        public bool OpensWormholes;
         public float RepairPerSecond;
         public float RepairRange;
         public bool CanCapture;
@@ -63,6 +109,19 @@ namespace Rts.Sim
         public float TargetPriority = 1f;
         /// <summary>Lower ranks stand further forward in a formation.</summary>
         public int FormationRank;
+
+        public static ShipSize SizeOf(ShipClass shipClass)
+        {
+            switch (shipClass)
+            {
+                case ShipClass.LightCraft: return ShipSize.Small;
+                case ShipClass.HeavyCraft:
+                case ShipClass.Corvette: return ShipSize.Medium;
+                case ShipClass.Frigate:
+                case ShipClass.Destroyer: return ShipSize.Large;
+                default: return ShipSize.ExtraLarge;
+            }
+        }
     }
 
     public sealed class TurretDef
@@ -83,6 +142,10 @@ namespace Rts.Sim
         public float EnergyPerSecond;
         public int MetalStorage;
         public int EnergyStorage;
+        /// <summary>Only counts at void bases.</summary>
+        public float VoidPerSecond;
+        /// <summary>Only counts at void bases.</summary>
+        public int VoidStorage;
         /// <summary>Multiplier on unit and turret build speed. 0 for structures that have nothing to do with it.</summary>
         public float BuildSpeed;
         /// <summary>Share of the damage to turrets that the shield takes instead, 0 to 1.</summary>
@@ -127,6 +190,26 @@ namespace Rts.Sim
         public TurretType[] NeutralGarrison = Array.Empty<TurretType>();
     }
 
+    /// <summary>What sets a kind of base apart from the others, besides the ships that are only built there.</summary>
+    public sealed class BaseKindDef
+    {
+        public string Name = "";
+        // 0 for the same as a standard base
+        public float Radius;
+        public float RingRadius;
+        public float CaptureRadius;
+        /// <summary>Ships are built in the middle of the station instead of on a pad of the ring.</summary>
+        public bool HangarInside;
+        /// <summary>Lowest tier that neutral bases of this kind get on a generated map.</summary>
+        public int LowestTier = 1;
+        /// <summary>Share of the neutral bases on a generated map. There is at least one of each kind above 0.</summary>
+        public float MapShare;
+        /// <summary>Never close to where anyone starts.</summary>
+        public bool Remote;
+        /// <summary>Turrets while it is neutral. Null for those of its tier.</summary>
+        public TurretType[] NeutralGarrison;
+    }
+
     /// <summary>
     /// Every gameplay number. Fill it in code (or from ScriptableObjects on the Unity side) before creating a world,
     /// and do not change it afterwards: the world copies the values into flat tables at start-up.
@@ -134,7 +217,7 @@ namespace Rts.Sim
     public sealed class GameData
     {
         public const int ArmourClassCount = 4;
-        public const int DamageTypeCount = 5;
+        public const int DamageTypeCount = 6;
 
         /// <summary>Indexed by <see cref="UnitType"/>.</summary>
         public UnitDef[] Units = Array.Empty<UnitDef>();
@@ -144,6 +227,8 @@ namespace Rts.Sim
         public StructureDef[] Structures = Array.Empty<StructureDef>();
         /// <summary>Tier 1 is index 0.</summary>
         public BaseTierDef[] BaseTiers = Array.Empty<BaseTierDef>();
+        /// <summary>Indexed by <see cref="BaseKind"/>.</summary>
+        public BaseKindDef[] BaseKinds = Array.Empty<BaseKindDef>();
         /// <summary>Damage multiplier, [damage type, armour class].</summary>
         public float[,] DamageTable = new float[DamageTypeCount, ArmourClassCount];
 
@@ -181,7 +266,22 @@ namespace Rts.Sim
         /// <summary>Hard limit per faction, whatever its bases allow.</summary>
         public int MaxPopulation = 400;
 
+        // Wormholes
+        public float WormholeTime = 20f;
+        /// <summary>Seconds until the same ship can open the next one.</summary>
+        public float WormholeCooldown = 300f;
+        /// <summary>
+        /// Price in void energy, as a share of what one void base of the player stores. Above a half, so that every
+        /// void base is good for one wormhole.
+        /// </summary>
+        public float WormholeShare = 0.6f;
+        public float WormholeRadius = 16f;
+
         // Unit behaviour
+        /// <summary>How far ships see inside the area of a hostile jammer. Bases see this much further than their edge.</summary>
+        public float JammedVision = 110f;
+        /// <summary>Seconds after being disabled in which a ship cannot be disabled again, by <see cref="ShipSize"/>.</summary>
+        public float[] DisableRest = { 0f, 1f, 2f, 6f };
         /// <summary>How far an idle or attack-moving unit may be lured from where the fight started.</summary>
         public float LeashDistance = 180f;
 
@@ -193,7 +293,7 @@ namespace Rts.Sim
                 {
                     new UnitDef
                     {
-                        Name = "Scout", Cost = new Cost(40, 0), BuildTime = 5f, MaxHp = 60f, Armour = ArmourClass.Light,
+                        Name = "Scout", Class = ShipClass.LightCraft, Cost = new Cost(40, 0), BuildTime = 5f, MaxHp = 60f, Armour = ArmourClass.Light,
                         Speed = 75f, Acceleration = 90f, TurnRateDegrees = 300f, Radius = 1.5f, Vision = 380f,
                         AcquireRange = 90f, TargetPriority = 0.8f, FormationRank = 0,
                         Weapon = new WeaponDef
@@ -204,7 +304,7 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Fighter", Cost = new Cost(60, 0), BuildTime = 7f, MaxHp = 110f,
+                        Name = "Fighter", Class = ShipClass.LightCraft, Cost = new Cost(60, 0), BuildTime = 7f, MaxHp = 110f,
                         Armour = ArmourClass.Light, Speed = 52f, Acceleration = 60f, TurnRateDegrees = 240f,
                         Radius = 1.75f, Vision = 200f, AcquireRange = 130f, FormationRank = 1,
                         Weapon = new WeaponDef
@@ -215,7 +315,7 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Frigate", Cost = new Cost(140, 20), BuildTime = 14f, MaxHp = 400f,
+                        Name = "Frigate", Class = ShipClass.Frigate, Cost = new Cost(140, 20), BuildTime = 14f, MaxHp = 400f,
                         Armour = ArmourClass.Heavy, Speed = 34f, Acceleration = 25f, TurnRateDegrees = 100f,
                         Radius = 3f, Vision = 200f, AcquireRange = 140f, Population = 2, FormationRank = 0,
                         Weapon = new WeaponDef
@@ -226,7 +326,7 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Artillery", Cost = new Cost(170, 60), BuildTime = 18f, MaxHp = 150f,
+                        Name = "Artillery", Class = ShipClass.Frigate, Cost = new Cost(170, 60), BuildTime = 18f, MaxHp = 150f,
                         Armour = ArmourClass.Medium, Speed = 24f, Acceleration = 15f, TurnRateDegrees = 120f,
                         Radius = 3f, Vision = 170f, AcquireRange = 260f, Population = 3, TargetPriority = 1.3f,
                         FormationRank = 4,
@@ -239,17 +339,159 @@ namespace Rts.Sim
                     },
                     new UnitDef
                     {
-                        Name = "Conqueror", Cost = new Cost(220, 100), BuildTime = 25f, MaxHp = 450f,
+                        Name = "Conqueror", Class = ShipClass.Corvette, Cost = new Cost(220, 100), BuildTime = 25f, MaxHp = 450f,
                         Armour = ArmourClass.Heavy, Speed = 30f, Acceleration = 20f, TurnRateDegrees = 90f,
                         Radius = 3.5f, Vision = 180f, CanCapture = true, Population = 3, TargetPriority = 1.5f,
                         FormationRank = 3
                     },
                     new UnitDef
                     {
-                        Name = "Support", Cost = new Cost(90, 35), BuildTime = 13f, MaxHp = 220f,
+                        Name = "Support", Class = ShipClass.Corvette, BuiltAt = BaseKind.Support, Cost = new Cost(90, 35), BuildTime = 13f, MaxHp = 220f,
                         Armour = ArmourClass.Medium, Speed = 38f, Acceleration = 35f, TurnRateDegrees = 160f,
                         Radius = 2.5f, Vision = 200f, AcquireRange = 150f, RepairPerSecond = 26f, RepairRange = 90f,
                         Population = 2, TargetPriority = 1.3f, FormationRank = 2
+                    },
+                    // Craft of the carriers
+                    new UnitDef
+                    {
+                        Name = "Heavy fighter", Class = ShipClass.HeavyCraft, BuiltAt = BaseKind.Capital, IsCraft = true, MaxHp = 750f,
+                        Armour = ArmourClass.Medium, Speed = 55f, Acceleration = 55f, TurnRateDegrees = 170f, Radius = 2.2f,
+                        Vision = 180f, AcquireRange = 130f, Population = 0, TargetPriority = 0.8f,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 80f, Range = 85f,
+                            Cooldown = 0.6f, ProjectileSpeed = 190f, FireArcDegrees = 80f
+                        }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Interceptor", Class = ShipClass.LightCraft, BuiltAt = BaseKind.Capital, IsCraft = true, MaxHp = 260f,
+                        Armour = ArmourClass.Light, Speed = 80f, Acceleration = 95f, TurnRateDegrees = 280f, Radius = 1.4f,
+                        Vision = 180f, AcquireRange = 130f, Population = 0, TargetPriority = 0.8f,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 9f, Range = 70f,
+                            Cooldown = 0.15f, FireArcDegrees = 80f
+                        }
+                    },
+                    // Capital bases
+                    new UnitDef
+                    {
+                        Name = "Dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4200, 1700),
+                        BuildTime = 180f, MaxHp = 20000f, Armour = ArmourClass.Heavy, Speed = 14f, Acceleration = 4f,
+                        TurnRateDegrees = 14f, Radius = 12f, Vision = 260f, AcquireRange = 200f, Population = 20,
+                        TargetPriority = 0.9f, FormationRank = 0,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 90f, Range = 170f,
+                            Cooldown = 0.4f, ProjectileSpeed = 220f, SplashRadius = 5f, FireArcDegrees = 310f
+                        },
+                        Secondary = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 7f, Range = 115f, Cooldown = 0.1f
+                        }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Super dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4500, 2000),
+                        BuildTime = 240f, MaxHp = 16000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
+                        TurnRateDegrees = 10f, Radius = 12.5f, Vision = 260f, AcquireRange = 340f, Population = 24,
+                        TargetPriority = 1.1f, FormationRank = 4,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Siege, Damage = 5000f, Range = 340f, MinRange = 60f,
+                            Cooldown = 60f, ProjectileSpeed = 420f, SplashRadius = 40f, FireArcDegrees = 20f, SmallestTarget = ShipSize.Large
+                        }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3400, 1300),
+                        BuildTime = 160f, MaxHp = 22000f, Armour = ArmourClass.Heavy, Speed = 15f, Acceleration = 4f,
+                        TurnRateDegrees = 13f, Radius = 13f, Vision = 320f, AcquireRange = 280f, Population = 20, FormationRank = 3,
+                        Hangar = new HangarDef { Craft = UnitType.Interceptor, Capacity = 12, BuildTime = 30f, LaunchTime = 0.4f, Range = 260f }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
+                        BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
+                        TurnRateDegrees = 12f, Radius = 13f, Vision = 300f, AcquireRange = 280f, Population = 22, FormationRank = 3,
+                        Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f }
+                    },
+                    // Void bases. The three warships cost eight times as much as their ordinary counterparts and are twice as fast
+                    new UnitDef
+                    {
+                        Name = "Wormhole ship", Class = ShipClass.Corvette, BuiltAt = BaseKind.Void, Cost = new Cost(3600, 1600),
+                        BuildTime = 150f, MaxHp = 1200f, Armour = ArmourClass.Medium, Speed = 45f, Acceleration = 25f,
+                        TurnRateDegrees = 90f, Radius = 3.6f, Vision = 220f, Population = 8, TargetPriority = 1.3f, FormationRank = 3,
+                        OpensWormholes = true
+                    },
+                    new UnitDef
+                    {
+                        Name = "Void fighter", Class = ShipClass.LightCraft, BuiltAt = BaseKind.Void, Cost = new Cost(480, 0),
+                        BuildTime = 24f, MaxHp = 300f, Armour = ArmourClass.Light, Speed = 104f, Acceleration = 120f,
+                        TurnRateDegrees = 300f, Radius = 1.75f, Vision = 220f, AcquireRange = 140f, Population = 2, FormationRank = 1,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Void, Damage = 16f, Range = 80f, Cooldown = 0.5f,
+                            FireArcDegrees = 90f, IgnoresShields = true, DisableSeconds = 1.5f, VoidCost = 0.5f
+                        }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Void artillery", Class = ShipClass.Frigate, BuiltAt = BaseKind.Void, Cost = new Cost(1360, 480),
+                        BuildTime = 60f, MaxHp = 320f, Armour = ArmourClass.Medium, Speed = 48f, Acceleration = 30f,
+                        TurnRateDegrees = 120f, Radius = 3f, Vision = 180f, AcquireRange = 270f, Population = 5,
+                        TargetPriority = 1.3f, FormationRank = 4,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Void, Damage = 170f, Range = 270f, MinRange = 60f,
+                            Cooldown = 3f, ProjectileSpeed = 260f, SplashRadius = 14f, FireArcDegrees = 40f, IgnoresShields = true,
+                            DisableSeconds = 4f, VoidCost = 6f
+                        }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Void destroyer", Class = ShipClass.Destroyer, BuiltAt = BaseKind.Void, Cost = new Cost(2080, 480),
+                        BuildTime = 80f, MaxHp = 3000f, Armour = ArmourClass.Heavy, Speed = 60f, Acceleration = 40f,
+                        TurnRateDegrees = 90f, Radius = 4.5f, Vision = 240f, AcquireRange = 160f, Population = 8, FormationRank = 0,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Void, Damage = 75f, Range = 125f, Cooldown = 0.4f,
+                            ProjectileSpeed = 260f, FireArcDegrees = 300f, IgnoresShields = true, DisableSeconds = 2.5f, VoidCost = 1f
+                        }
+                    },
+                    // Support bases
+                    new UnitDef
+                    {
+                        Name = "Jammer", Class = ShipClass.LightCraft, BuiltAt = BaseKind.Support, Cost = new Cost(120, 90),
+                        BuildTime = 14f, MaxHp = 110f, Armour = ArmourClass.Light, Speed = 48f, Acceleration = 45f,
+                        TurnRateDegrees = 200f, Radius = 1.6f, Vision = 180f, Population = 2, TargetPriority = 1.4f, FormationRank = 3,
+                        JamRadius = 160f
+                    },
+                    new UnitDef
+                    {
+                        Name = "Radar ship", Class = ShipClass.LightCraft, BuiltAt = BaseKind.Support, Cost = new Cost(120, 70),
+                        BuildTime = 14f, MaxHp = 110f, Armour = ArmourClass.Light, Speed = 48f, Acceleration = 45f,
+                        TurnRateDegrees = 200f, Radius = 1.6f, Vision = 700f, Population = 2, TargetPriority = 1.2f, FormationRank = 3
+                    },
+                    new UnitDef
+                    {
+                        Name = "Shield ship", Class = ShipClass.HeavyCraft, BuiltAt = BaseKind.Support, Cost = new Cost(340, 220),
+                        BuildTime = 32f, MaxHp = 420f, Armour = ArmourClass.Medium, Speed = 34f, Acceleration = 25f,
+                        TurnRateDegrees = 120f, Radius = 2.6f, Vision = 180f, Population = 4, TargetPriority = 1.4f, FormationRank = 2,
+                        Shield = new ShipShieldDef { Radius = 48f, Reduction = 0.4f, Hp = 900f, Recharge = 15f }
+                    },
+                    new UnitDef
+                    {
+                        Name = "Stealth fighter", Class = ShipClass.HeavyCraft, BuiltAt = BaseKind.Support, Cost = new Cost(200, 160),
+                        BuildTime = 20f, MaxHp = 380f, Armour = ArmourClass.Medium, Speed = 50f, Acceleration = 50f,
+                        TurnRateDegrees = 180f, Radius = 2.4f, Vision = 200f, AcquireRange = 130f, Population = 3, FormationRank = 1,
+                        CloakDelay = 10f,
+                        Weapon = new WeaponDef
+                        {
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 60f, Range = 95f, Cooldown = 0.8f,
+                            ProjectileSpeed = 200f, FireArcDegrees = 80f
+                        }
                     }
                 },
                 Turrets = new[]
@@ -299,22 +541,22 @@ namespace Rts.Sim
                     {
                         Name = "Reactor", Levels = new[]
                         {
-                            new StructureLevelDef { EnergyPerSecond = 2.9f, UpgradeCost = new Cost(150, 40), UpgradeTime = 20f },
-                            new StructureLevelDef { EnergyPerSecond = 4f, UpgradeCost = new Cost(320, 100), UpgradeTime = 35f },
-                            new StructureLevelDef { EnergyPerSecond = 5.6f, UpgradeCost = new Cost(700, 240), UpgradeTime = 60f },
-                            new StructureLevelDef { EnergyPerSecond = 7.8f, UpgradeCost = new Cost(1400, 550), UpgradeTime = 100f },
-                            new StructureLevelDef { EnergyPerSecond = 11f }
+                            new StructureLevelDef { EnergyPerSecond = 2.9f, VoidPerSecond = 1.5f, UpgradeCost = new Cost(150, 40), UpgradeTime = 20f },
+                            new StructureLevelDef { EnergyPerSecond = 4f, VoidPerSecond = 2f, UpgradeCost = new Cost(320, 100), UpgradeTime = 35f },
+                            new StructureLevelDef { EnergyPerSecond = 5.6f, VoidPerSecond = 2.8f, UpgradeCost = new Cost(700, 240), UpgradeTime = 60f },
+                            new StructureLevelDef { EnergyPerSecond = 7.8f, VoidPerSecond = 3.8f, UpgradeCost = new Cost(1400, 550), UpgradeTime = 100f },
+                            new StructureLevelDef { EnergyPerSecond = 11f, VoidPerSecond = 5f }
                         }
                     },
                     new StructureDef
                     {
                         Name = "Storage", Levels = new[]
                         {
-                            new StructureLevelDef { MetalStorage = 1000, EnergyStorage = 500, UpgradeCost = new Cost(120, 40), UpgradeTime = 15f },
-                            new StructureLevelDef { MetalStorage = 1500, EnergyStorage = 750, UpgradeCost = new Cost(250, 90), UpgradeTime = 25f },
-                            new StructureLevelDef { MetalStorage = 2200, EnergyStorage = 1100, UpgradeCost = new Cost(500, 200), UpgradeTime = 45f },
-                            new StructureLevelDef { MetalStorage = 3300, EnergyStorage = 1700, UpgradeCost = new Cost(1000, 450), UpgradeTime = 75f },
-                            new StructureLevelDef { MetalStorage = 5000, EnergyStorage = 2600 }
+                            new StructureLevelDef { MetalStorage = 1000, EnergyStorage = 500, VoidStorage = 300, UpgradeCost = new Cost(120, 40), UpgradeTime = 15f },
+                            new StructureLevelDef { MetalStorage = 1500, EnergyStorage = 750, VoidStorage = 450, UpgradeCost = new Cost(250, 90), UpgradeTime = 25f },
+                            new StructureLevelDef { MetalStorage = 2200, EnergyStorage = 1100, VoidStorage = 650, UpgradeCost = new Cost(500, 200), UpgradeTime = 45f },
+                            new StructureLevelDef { MetalStorage = 3300, EnergyStorage = 1700, VoidStorage = 1000, UpgradeCost = new Cost(1000, 450), UpgradeTime = 75f },
+                            new StructureLevelDef { MetalStorage = 5000, EnergyStorage = 2600, VoidStorage = 1500 }
                         }
                     },
                     // Dear and slow on purpose: a full shield makes turrets untouchable for as long as it lasts
@@ -377,6 +619,17 @@ namespace Rts.Sim
                         }
                     }
                 },
+                BaseKinds = new[]
+                {
+                    new BaseKindDef { Name = "Standard" },
+                    new BaseKindDef
+                    {
+                        Name = "Capital", Radius = 108f, RingRadius = 92f, CaptureRadius = 155f, HangarInside = true, LowestTier = 2,
+                        MapShare = 1f / 30f, Remote = true, NeutralGarrison = FullGarrison()
+                    },
+                    new BaseKindDef { Name = "Void", LowestTier = 2, MapShare = 1f / 30f, Remote = true, NeutralGarrison = FullGarrison() },
+                    new BaseKindDef { Name = "Support", MapShare = 0.1f }
+                },
                 // Rows: damage type. Columns: Light, Medium, Heavy, Structure.
                 // Frigates (Flak) beat fighters, fighters (Kinetic) beat artillery, artillery (Siege) beats
                 // frigates and turrets.
@@ -386,11 +639,49 @@ namespace Rts.Sim
                     { 1.60f, 0.90f, 0.60f, 0.35f }, // Flak
                     { 1.00f, 1.00f, 1.00f, 0.75f }, // Laser
                     { 0.80f, 1.10f, 1.25f, 1.00f }, // Explosive
-                    { 0.50f, 0.90f, 1.60f, 2.00f }  // Siege
+                    { 0.50f, 0.90f, 1.60f, 2.00f }, // Siege
+                    { 1.00f, 1.00f, 1.00f, 0.60f }  // Void
                 }
             };
             return data;
         }
+
+        // As many turrets as fit
+        private static TurretType[] FullGarrison() => new[]
+        {
+            TurretType.Laser, TurretType.Missile, TurretType.Flak, TurretType.Laser, TurretType.Missile, TurretType.Flak
+        };
+
+        /// <summary>Distance from the centre of a base that no ship can enter.</summary>
+        public float RadiusOf(BaseKind kind) => Or(BaseKinds[(int)kind].Radius, BaseRadius);
+
+        /// <summary>Distance of the turrets and structures from the centre of a base.</summary>
+        public float RingOf(BaseKind kind) => Or(BaseKinds[(int)kind].RingRadius, TurretRingRadius);
+
+        public float CaptureRadiusOf(BaseKind kind) => Or(BaseKinds[(int)kind].CaptureRadius, CaptureRadius);
+
+        private static float Or(float own, float standard) => own > 0f ? own : standard;
+
+        public TurretType[] GarrisonOf(BaseKind kind, int tier) =>
+            BaseKinds[(int)kind].NeutralGarrison ?? BaseTiers[Math.Max(0, Math.Min(tier, BaseTiers.Length) - 1)].NeutralGarrison;
+
+        /// <summary>
+        /// The weapon behind an index from an event or projectile: unit types first, then turret types, then the
+        /// second weapons of unit types. Null for an unknown one.
+        /// </summary>
+        public WeaponDef WeaponAt(int index)
+        {
+            if (index < 0) return null;
+            if (index < Units.Length) return Units[index].Weapon;
+            index -= Units.Length;
+            if (index < Turrets.Length) return Turrets[index].Weapon;
+            index -= Turrets.Length;
+            return index < Units.Length ? Units[index].Secondary : null;
+        }
+
+        /// <summary>Whether a kind of base builds this ship.</summary>
+        public bool CanBuild(BaseKind kind, UnitType type) =>
+            !Units[(int)type].IsCraft && (Units[(int)type].BuiltAt == BaseKind.Standard || Units[(int)type].BuiltAt == kind);
 
         /// <summary>What a structure gives at a level (1-based, 0 if it is not built, out of range values are clamped).</summary>
         public StructureLevelDef Level(StructureType type, int level)
@@ -436,6 +727,26 @@ namespace Rts.Sim
                 Require((int)unit.Armour < ArmourClassCount, "unit Armour is unknown");
                 CheckCost(unit.Cost);
                 if (unit.Weapon != null) CheckWeapon(unit.Weapon);
+                if (unit.Secondary != null) CheckWeapon(unit.Secondary);
+                NotNegative(unit.JamRadius, "unit JamRadius");
+                NotNegative(unit.CloakDelay, "unit CloakDelay");
+                if (unit.Shield != null)
+                {
+                    Positive(unit.Shield.Radius, "ship shield Radius");
+                    NotNegative(unit.Shield.Reduction, "ship shield Reduction");
+                    Require(unit.Shield.Reduction <= 1f, "ship shield Reduction is above 1");
+                    NotNegative(unit.Shield.Hp, "ship shield Hp");
+                    NotNegative(unit.Shield.Recharge, "ship shield Recharge");
+                }
+                if (unit.Hangar != null)
+                {
+                    Require((int)unit.Hangar.Craft < Units.Length && Units[(int)unit.Hangar.Craft].IsCraft, "a hangar needs a craft");
+                    Require(unit.Hangar.Capacity >= 1 && unit.Hangar.Capacity <= 15, "a hangar holds 1 to 15 craft");
+                    Require(unit.Weapon == null && unit.RepairPerSecond <= 0f, "a ship has a hangar, a weapon or repairs");
+                    NotNegative(unit.Hangar.BuildTime, "hangar BuildTime");
+                    NotNegative(unit.Hangar.LaunchTime, "hangar LaunchTime");
+                    Positive(unit.Hangar.Range, "hangar Range");
+                }
             }
             foreach (TurretDef turret in Turrets)
             {
@@ -457,6 +768,27 @@ namespace Rts.Sim
                 CheckCost(tier.UpgradeCost);
                 CheckTurrets(tier.NeutralGarrison);
             }
+            Require(BaseKinds != null && BaseKinds.Length == World.BaseKindCount, "every kind of base is needed");
+            float widest = 0f;
+            foreach (UnitDef unit in Units) widest = MathF.Max(widest, unit.Radius);
+            for (int k = 0; k < BaseKinds.Length; k++)
+            {
+                BaseKindDef kind = BaseKinds[k];
+                Require(kind != null, "a kind of base is null");
+                NotNegative(kind.Radius, "base Radius");
+                NotNegative(kind.RingRadius, "base RingRadius");
+                NotNegative(kind.CaptureRadius, "base CaptureRadius");
+                NotNegative(kind.MapShare, "base MapShare");
+                Require(CaptureRadiusOf((BaseKind)k) > RadiusOf((BaseKind)k) + widest * 2f, "CaptureRadius leaves no room around the base");
+                if (kind.NeutralGarrison != null) CheckTurrets(kind.NeutralGarrison);
+            }
+            Require(DisableRest != null && DisableRest.Length == 4, "DisableRest needs a value for every ship size");
+            foreach (float rest in DisableRest) NotNegative(rest, nameof(DisableRest));
+            NotNegative(WormholeTime, nameof(WormholeTime));
+            NotNegative(WormholeCooldown, nameof(WormholeCooldown));
+            NotNegative(WormholeShare, nameof(WormholeShare));
+            Positive(WormholeRadius, nameof(WormholeRadius));
+            NotNegative(JammedVision, nameof(JammedVision));
             Require(Structures != null && Structures.Length == World.StructureCount, "every kind of structure is needed");
             foreach (StructureDef structure in Structures)
             {
@@ -470,6 +802,8 @@ namespace Rts.Sim
                     NotNegative(level.MetalPerSecond, "structure MetalPerSecond");
                     NotNegative(level.EnergyPerSecond, "structure EnergyPerSecond");
                     Require(level.MetalStorage >= 0 && level.EnergyStorage >= 0, "a storage is negative");
+                    NotNegative(level.VoidPerSecond, "structure VoidPerSecond");
+                    Require(level.VoidStorage >= 0, "a storage is negative");
                     NotNegative(level.BuildSpeed, "structure BuildSpeed");
                     NotNegative(level.ShieldReduction, "structure ShieldReduction");
                     Require(level.ShieldReduction <= 1f, "structure ShieldReduction is above 1");
@@ -491,13 +825,10 @@ namespace Rts.Sim
             Positive(CaptureTime, nameof(CaptureTime));
             NotNegative(CaptureDecayRate, nameof(CaptureDecayRate));
             NotNegative(LeashDistance, nameof(LeashDistance));
-            float largest = 0f;
-            foreach (UnitDef unit in Units) largest = MathF.Max(largest, unit.Radius);
-            Require(CaptureRadius > BaseRadius + largest * 2f, "CaptureRadius leaves no room around the base");
             Require((int)CaptureTurret < Turrets.Length, "CaptureTurret is unknown");
             Require(StartTurrets != null && StartUnits != null, "a start list is null");
             CheckTurrets(StartTurrets);
-            foreach (UnitType type in StartUnits) Require((int)type < Units.Length, "a start unit is unknown");
+            foreach (UnitType type in StartUnits) Require((int)type < Units.Length && !Units[(int)type].IsCraft, "a start unit is unknown");
             CheckCost(StartResources);
         }
 
@@ -518,6 +849,8 @@ namespace Rts.Sim
             Positive(weapon.Cooldown, "weapon Cooldown");
             NotNegative(weapon.SplashRadius, "weapon SplashRadius");
             NotNegative(weapon.Scatter, "weapon Scatter");
+            NotNegative(weapon.DisableSeconds, "weapon DisableSeconds");
+            NotNegative(weapon.VoidCost, "weapon VoidCost");
             Positive(weapon.FireArcDegrees, "weapon FireArcDegrees");
             if (weapon.Kind != ProjectileKind.Instant) Positive(weapon.ProjectileSpeed, "weapon ProjectileSpeed");
         }

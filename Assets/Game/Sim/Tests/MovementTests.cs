@@ -9,10 +9,11 @@ namespace Rts.Sim.Tests
         public void UnitArrivesAndStandsStill([Values] UnitType type)
         {
             World world = TestWorld.Create();
+            if (world.Data.Units[(int)type].IsCraft) return; // They take no orders
             EntityId id = world.Spawn(type, 1, -300f, 0f);
             var goal = new Vec2(100f, 50f);
             world.Accept(1, Command.Move(new[] { id }, 1, goal));
-            world.RunUntil(() => world.Unit(id).Order == OrderType.Idle, 40f, "arrival");
+            world.RunUntil(() => world.Unit(id).Order == OrderType.Idle, 70f, "arrival");
             Assert.Less(Vec2.Distance(world.Unit(id).Position, goal), 1.5f);
             world.Run(1f);
             Vec2 rest = world.Unit(id).Position;

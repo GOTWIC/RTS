@@ -76,14 +76,14 @@ namespace Rts.Client.Ui
             playerName.RegisterCallback<FocusOutEvent>(_ => SaveName());
             playerName.Submitted += _ => { SaveName(); playerName.Blur(); };
 
-            continueButton = Entry(Page.None, Icon.Resume, "Continue saved match", () => app.ContinueSavedMatch());
+            continueButton = Entry(Page.None, Icon.Resume, "Continue", () => app.ContinueSavedMatch());
             continueButton.Show(app.HasSavedMatch);
             VisualElement list = Ui.Box("menuroot__list").With(
                 continueButton,
-                Entry(Page.Solo, Icon.Play, "Play against AIs"),
-                Entry(Page.Host, Icon.Host, "Host an online match"),
-                Entry(Page.Join, Icon.Join, "Join a match"),
-                Entry(Page.Watch, Icon.Watch, "Watch AIs play"),
+                Entry(Page.Solo, Icon.Play, "Play"),
+                Entry(Page.Host, Icon.Host, "Host"),
+                Entry(Page.Join, Icon.Join, "Join"),
+                Entry(Page.Watch, Icon.Watch, "Watch"),
                 Ui.Line("menuroot__line"),
                 Entry(Page.Settings, Icon.Settings, "Settings"),
                 Entry(Page.Credits, Icon.Credits, "Credits"),
@@ -98,10 +98,9 @@ namespace Rts.Client.Ui
                 Ui.Box("menuroot__shade"),
                 Ui.Box("menuroot__left").With(
                     Ui.Text(GameTitle, "menuroot__title"),
-                    Ui.Text("Take the map, one base at a time", "menuroot__tagline"),
-                    Ui.Text("Player name", "field__name"), playerName, list),
+                    playerName, list),
                 Ui.Box("menuroot__stage").With(stage, statusBox),
-                Ui.Text("Version " + Application.version, "menuroot__version"));
+                Ui.Text(Application.version, "menuroot__version"));
         }
 
         private UiButton Entry(Page target, Icon icon, string text, Action act = null)
@@ -183,13 +182,11 @@ namespace Rts.Client.Ui
             VisualElement form = Ui.Box("form");
             SettingsView.Row(form, "Address", address);
             SettingsView.Row(form, "Port", port);
-            window.With(Title("Join a match"), Ui.Text("On this network", "heading"), new ServerList(server =>
+            window.With(Title("Join"), new ServerList(server =>
                 {
                     SaveName();
                     app.Join(server.Address, server.Port, GameSettings.PlayerName);
                 }),
-                Ui.Text("Somewhere else", "heading"),
-                Ui.Text("Ask the host for both. You can also paste them together, as address:port.", "form__about"),
                 form, problem,
                 Ui.Box("form__buttons").With(UiButton.WithText("Join", "button--primary form__start", Go)));
         }
@@ -209,9 +206,9 @@ namespace Rts.Client.Ui
                 host = host.Substring(0, colon);
             }
             host = host.Trim('[', ']');
-            if (host.Length == 0) { why = "Enter the address of the host."; return false; }
-            foreach (char c in host) { if (char.IsWhiteSpace(c) || c == '/') { why = "That doesn't look like an address."; return false; } }
-            if (!ushort.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port == 0) { why = "The port is a number from 1 to 65535."; return false; }
+            if (host.Length == 0) { why = "Address missing."; return false; }
+            foreach (char c in host) { if (char.IsWhiteSpace(c) || c == '/') { why = "Not an address."; return false; } }
+            if (!ushort.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port == 0) { why = "Port: 1 to 65535."; return false; }
             return true;
         }
 
@@ -245,16 +242,11 @@ namespace Rts.Client.Ui
         internal enum Kind { Solo, Host, Watch }
 
         private static readonly string[] Levels = { "Easy", "Normal", "Hard", "Brutal", "Mixed" };
-        private static readonly string[] LevelNotes =
-        {
-            "Slow to decide and rarely attacks.", "A fair opponent for a first match.", "Counters your fleet and attacks on two fronts.",
-            "Reacts at once and never wastes anything.", "Every opponent plays at a different level."
-        };
 
         private readonly Kind kind;
         private readonly Action<MatchOptions> start;
         private readonly MatchOptions options = new MatchOptions();
-        private readonly Label levelNote = Ui.Text("", "field__note"), modeNote = Ui.Text("", "field__note"), summary = Ui.Text("", "form__summary");
+        private readonly Label modeNote = Ui.Text("", "field__note");
         private readonly Label problem = Ui.Text("", "field__problem");
         private readonly UiInput seed, port;
         private readonly UiSlider bases;
@@ -273,36 +265,31 @@ namespace Rts.Client.Ui
         public void AddTo(VisualElement window)
         {
             VisualElement form = Ui.Box("form");
-            string who = kind == Kind.Watch ? "AI players" : "AI opponents";
+            string who = "AIs";
             SettingsView.Row(form, who, new UiSlider(kind == Kind.Host ? 0f : kind == Kind.Watch ? 2f : 1f, 31f, 1f, options.Opponents,
                 v => Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture), v => { options.Opponents = Mathf.RoundToInt(v); Describe(); }));
             SettingsView.Row(form, "Difficulty", new UiChoice(Levels, options.Difficulty, i => { options.Difficulty = i == 4 ? -1 : i; Describe(); }));
-            form.Add(levelNote);
-            SettingsView.Row(form, "Bases on the map", bases);
+            SettingsView.Row(form, "Bases", bases);
             SettingsView.Row(form, "Goal", new UiChoice(new[] { Words.Name(MatchMode.LastStanding), Words.Name(MatchMode.Domination), Words.Name(MatchMode.Endless) }, (int)options.Mode, i => { options.Mode = (MatchMode)i; Describe(); }));
             form.Add(modeNote);
-            SettingsView.Row(form, "Map number", seed);
+            SettingsView.Row(form, "Map", seed);
             if (kind == Kind.Host) { SettingsView.Row(form, "Port", port); }
 
-            seed.Tip("Map number", "The same number always makes the same map. Leave it empty for a new one.");
-            string title = kind == Kind.Solo ? "Play against AIs" : kind == Kind.Host ? "Host an online match" : "Watch AIs play";
+            string title = kind == Kind.Solo ? "Play" : kind == Kind.Host ? "Host" : "Watch";
             window.With(Ui.Box("window__head").With(Ui.Text(title, "window__title")));
-            if (kind == Kind.Host) { window.Add(Ui.Text("Others join with your address and this port. Your router must let the port through.", "form__about")); }
             window.With(form, problem,
-                Ui.Box("form__buttons").With(summary, Ui.Box("grow"),
-                    UiButton.WithText(kind == Kind.Solo ? "Start match" : kind == Kind.Host ? "Open match" : "Start watching", "button--primary form__start", Go)));
+                Ui.Box("form__buttons").With(Ui.Box("grow"),
+                    UiButton.WithText("Start", "button--primary form__start", Go)));
             Describe();
         }
 
         private void Describe()
         {
-            levelNote.text = LevelNotes[options.Difficulty < 0 ? 4 : options.Difficulty];
             modeNote.text = Words.About(options.Mode);
             int players = options.Opponents + (kind == Kind.Watch ? 0 : 1);
             // Everyone needs somewhere to start and something to conquer
             int least = Mathf.CeilToInt(players * 2.5f / 5f) * 5;
             if (options.Bases < least) { options.Bases = least; bases.SetWithoutNotify(least); }
-            summary.text = players + " " + Words.Plural(players, "player") + ", " + options.Bases + " bases";
         }
 
         private void Go()
@@ -310,11 +297,11 @@ namespace Rts.Client.Ui
             string text = seed.value.Trim();
             ulong number = 0;
             string why = null;
-            if (text.Length > 0 && !ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out number)) { why = "The map number can only have digits."; }
+            if (text.Length > 0 && !ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out number)) { why = "Map: digits only."; }
             ushort portNumber = 0;
             if (kind == Kind.Host && (!ushort.TryParse(port.value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out portNumber) || portNumber == 0))
             {
-                why = "The port is a number from 1 to 65535.";
+                why = "Port: 1 to 65535.";
             }
             problem.Show(why != null);
             if (why != null) { problem.text = why; UiSounds.Play(UiSound.Error); return; }

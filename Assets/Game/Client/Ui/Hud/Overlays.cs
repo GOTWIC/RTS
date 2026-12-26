@@ -41,23 +41,21 @@ namespace Rts.Client.Ui
     internal sealed class PauseMenu : Overlay
     {
         private readonly HudState hud;
-        private readonly Label subtitle;
         private readonly VisualElement main, confirm;
 
         public PauseMenu(HudState hud, Action resume, Action settings, Action help) : base("window--menu")
         {
             this.hud = hud;
-            subtitle = Ui.Text("", "window__subtitle");
             main = Ui.Box("menu__list").With(
                 Entry(Icon.Play, "Resume", resume, "button--primary"),
                 Entry(Icon.Settings, "Settings", settings),
                 Entry(Icon.Help, "Controls", help),
-                Entry(Icon.Quit, "Leave match", () => Ask(true)));
+                Entry(Icon.Quit, "Leave", () => Ask(true)));
             confirm = Ui.Box("menu__list").With(
                 Ui.Text("", "menu__question"),
-                Entry(Icon.Quit, "Leave match", hud.Context.Leave, "button--danger"),
+                Entry(Icon.Quit, "Leave", hud.Context.Leave, "button--danger"),
                 Entry(Icon.ChevronLeft, "Back", () => Ask(false)));
-            Window.With(Head("Menu", null), subtitle, main, confirm);
+            Window.With(main, confirm);
         }
 
         private static UiButton Entry(Icon icon, string text, Action act, string classes = null)
@@ -70,7 +68,6 @@ namespace Rts.Client.Ui
         public override void Open()
         {
             Ask(false);
-            subtitle.text = hud.Context.CanPause ? "The match is paused" : "The match keeps running";
             base.Open();
         }
 
@@ -78,8 +75,7 @@ namespace Rts.Client.Ui
         {
             main.Show(!leaving);
             confirm.Show(leaving);
-            confirm.Q<Label>(className: "menu__question").text = hud.Context.CanPause
-                ? "Leave this match?" : "Leave this match? Your bases stay behind, and you can come back to them.";
+            confirm.Q<Label>(className: "menu__question").text = "Leave?";
         }
 
         /// <summary>One step back. False when the menu itself should close.</summary>
@@ -106,21 +102,17 @@ namespace Rts.Client.Ui
         {
             VisualElement left = Ui.Box("help__column"), middle = Ui.Box("help__column"), right = Ui.Box("help__column");
             Group(left, "Select",
-                "Click|Select one", "Drag|Select a group", "Double-click|All of that type on screen", "Shift+click|Add or remove",
-                "Ctrl+1 to 0|Store a group", "1 to 0|Select a group", "1 1|Go to a group");
+                "Drag|Group", "Double-click|All of a type", "Shift+click|Add",
+                "Ctrl+1|Store group", "1|Group", "1 1|Go to group");
             Group(left, "Camera",
-                "Arrows|Move", "Middle drag|Move", "Wheel|Zoom", "Insert, Delete|Turn", "Home|Face north", "Space|Go to the last alert");
+                "Arrows|Move", "Wheel|Zoom", "Ins, Del|Turn", "Home|North", "Space|Last alert");
             Group(middle, "Ships",
-                "Right-click|Move, attack, repair or capture", "A|Attack on the way", "M|Move, ignore enemies", "P|Patrol", "H|Hold position",
-                "S|Stop", "C|Capture a base", "Shift|Queue orders");
-            Group(middle, "Minimap", "Click|Move the camera", "Right-click|Send the selection there");
-            string[] train = { "Q", "W", "E", "R", "T", "Y" };
+                "Right-click|Go, attack, capture", "A|Attack", "M|Move", "P|Patrol", "H|Hold",
+                "S|Stop", "C|Capture", "W|Wormhole", "Shift|Queue");
             Group(right, "Base",
-                train[0] + "|Scout", train[1] + "|Fighter", train[2] + "|Frigate", train[3] + "|Artillery", train[4] + "|Conqueror", train[5] + "|Support",
-                "Shift+key|Fill the queue", "U|Upgrade the station", "Z to N|Upgrade a structure", "Right-click|Set the rally point");
-            Group(right, "Interface", "Enter|Chat", "Tab|Switch channel, or player list", "L|Clans", "F1|This page", "Esc|Menu, or cancel");
-            Window.With(Head("Controls", close), Ui.Box("help").With(left, middle, right),
-                Ui.Text("To take a base: destroy its turrets, then bring a conqueror and keep enemies away until it is done. Home bases can't be taken, and a captured base is protected for five minutes. Point at a ship or turret to see its range.", "help__note"));
+                "Q to T|Ships", "A to G|Special ships", "Shift|Fill queue", "U|Upgrade", "Z to N|Structures", "Right-click|Rally point");
+            Group(right, "Interface", "Enter|Chat", "Tab|Players", "L|Clans", "F1|Controls", "Esc|Menu");
+            Window.With(Head("Controls", close), Ui.Box("help").With(left, middle, right));
         }
 
         private static void Group(VisualElement column, string title, params string[] rows)
@@ -144,7 +136,6 @@ namespace Rts.Client.Ui
         private readonly Label title, subtitle;
         private readonly VisualElement table, emblem;
         private readonly IconView icon;
-        private readonly Label watch;
 
         public ResultScreen(HudState hud, Action keepWatching) : base("window--result")
         {
@@ -154,12 +145,11 @@ namespace Rts.Client.Ui
             title = Ui.Text("", "result__title");
             subtitle = Ui.Text("", "result__subtitle");
             table = Ui.Box("result__table");
-            UiButton stay = UiButton.WithText("Keep watching", "result__button", keepWatching);
-            watch = stay.Q<Label>();
+            UiButton stay = UiButton.WithText("Watch", "result__button", keepWatching);
             Window.With(
                 Ui.Box("result__head").With(emblem, Ui.Box("result__words").With(title, subtitle)),
                 table,
-                Ui.Box("result__buttons").With(stay, UiButton.WithText("Leave match", "result__button button--primary", hud.Context.Leave)));
+                Ui.Box("result__buttons").With(stay, UiButton.WithText("Leave", "result__button button--primary", hud.Context.Leave)));
         }
 
         public void Open(MatchResult result, int winner)
@@ -168,22 +158,18 @@ namespace Rts.Client.Ui
             bool good = result == MatchResult.Victory;
             title.text = good ? "Victory" : result == MatchResult.Defeat ? "Defeat" : result == MatchResult.Draw ? "Draw" : "Match over";
             subtitle.text =
-                good ? $"Won after {duration}" :
-                result == MatchResult.Draw ? $"Nobody was left after {duration}" :
-                winner > 0 ? $"{(hud.Game.ClanOf(winner)?.Name ?? hud.NameOf(winner))} won after {duration}" : $"You lost your last base after {duration}";
+                good || winner <= 0 ? duration : $"{(hud.Game.ClanOf(winner)?.Name ?? hud.NameOf(winner))}, {duration}";
             icon.Icon = good ? Icon.Trophy : result == MatchResult.Defeat ? Icon.Skull : Icon.Clock;
             EnableInClassList("result--victory", good);
             EnableInClassList("result--defeat", result == MatchResult.Defeat);
-            // After an early defeat the match goes on without the player
-            watch.text = winner > 0 || good || result == MatchResult.Draw ? "Look around" : "Keep watching";
 
             table.Clear();
             table.Show(hud.Faction > 0);
             FactionStats s = hud.Game.Economy.Stats;
             table.With(
-                Column("Fleet", "Ships built", s.UnitsBuilt, "Ships lost", s.UnitsLost, "Ships destroyed", s.UnitsKilled, "Damage dealt", s.DamageDealt, "Damage taken", s.DamageTaken, "Damage repaired", s.DamageRepaired),
+                Column("Fleet", "Built", s.UnitsBuilt, "Lost", s.UnitsLost, "Destroyed", s.UnitsKilled, "Damage dealt", s.DamageDealt, "Damage taken", s.DamageTaken, "Damage repaired", s.DamageRepaired),
                 Ui.Box("divider"),
-                Column("Bases", "Bases captured", s.BasesCaptured, "Bases lost", s.BasesLost, "Turrets built", s.TurretsBuilt, "Turrets lost", s.TurretsLost, "Turrets destroyed", s.TurretsDestroyed),
+                Column("Bases", "Captured", s.BasesCaptured, "Lost", s.BasesLost, "Turrets built", s.TurretsBuilt, "Turrets lost", s.TurretsLost, "Turrets destroyed", s.TurretsDestroyed),
                 Ui.Box("divider"),
                 Column("Economy", "Metal earned", s.MetalEarned, "Metal spent", s.MetalSpent, "Energy earned", s.EnergyEarned, "Energy spent", s.EnergySpent));
             base.Open();

@@ -11,14 +11,18 @@ namespace Rts.Ai
     /// </summary>
     public sealed class CommanderBrain : IBrain
     {
-        // The longest turret range plus the ring the turrets stand on, with some margin
+        // The longest turret range plus the ring the turrets of an ordinary base stand on, with some margin
         private const float TurretReach = 280f;
+        // Shorter ways are not worth a wormhole
+        private const float LeastWarp = 700f;
 
         private sealed class Front
         {
             public int Target = -1;
             public bool Attacking;
             public int StartedAt;
+            /// <summary>Tick at which it gives up. Large ships need long to arrive.</summary>
+            public int GivesUpAt;
             public readonly List<EntityId> Units = new List<EntityId>();
         }
 
@@ -31,6 +35,7 @@ namespace Rts.Ai
             public OrderType Order;
             public Vec2 OrderPosition;
             public EntityId OrderTarget;
+            public float Readiness;
         }
 
         private struct Known
@@ -75,6 +80,12 @@ namespace Rts.Ai
         private float wastedMetal, wastedEnergy;
         private int spentAt;
         private int lastAttack;
+        // Put aside for the next large ship
+        private float savedMetal, savedEnergy;
+        private UnitType wish;
+        private bool hasWish;
+        // Void ships without void energy can't fire
+        private float voidPower = 1f;
 
         public string Name => style.Name;
         public Personality Style => style;
@@ -111,9 +122,11 @@ namespace Rts.Ai
                 home = PositionOf(ownBases[0]);
                 foreach (int b in ownBases) { if (world.TryGetBase(faction, b, out BaseInfo own) && own.IsHome) { home = own.Position; } }
             }
+            voidPower = info.Void >= 15f ? 1f : 0.15f;
             rich = info.Population > info.PopulationCap * 0.85f && info.Metal > info.MetalStorage * 0.6f;
             Defend();
             Attack();
+            Warp(info);
             Scout();
             Spend(ref info);
         }
@@ -128,10 +141,12 @@ namespace Rts.Ai
             for (int i = 0; i < count; i++)
             {
                 if (!world.TryGetUnit(faction, buffer[i], out UnitInfo u)) { continue; }
+                // Craft follow their carrier and take no orders
+                if (world.Data.Units[(int)u.Type].IsCraft) { continue; }
                 units.Add(new Unit
                 {
                     Id = u.Id, Type = u.Type, Position = u.Position, HpShare = u.Hp / u.MaxHp, Order = u.Order,
-                    OrderPosition = u.OrderPosition, OrderTarget = u.OrderTarget
+                    OrderPosition = u.OrderPosition, OrderTarget = u.OrderTarget, Readiness = u.Readiness
                 });
             }
 
@@ -150,6 +165,13 @@ namespace Rts.Ai
                 k.ProtectedUntil = info.ProtectedUntil;
                 known[b] = k;
             }
+        }
+
+        /// <summary>How much further out the turrets of a base stand than those of an ordinary one.</summary>
+        private float Wider(int b)
+        {
+            world.TryGetBase(faction, b, out BaseInfo info);
+            return world.Data.RingOf(info.Kind) - world.Data.RingOf(BaseKind.Standard);
         }
 
         /// <summary>
@@ -197,6 +219,8 @@ namespace Rts.Ai
             for (int i = 0; i < count; i++)
             {
                 if (!world.TryGetUnit(faction, buffer[i], out UnitInfo u) || world.AreAllied(faction, u.Faction)) { continue; }
+                // Counted with their carrier
+                if (world.Data.Units[(int)u.Type].IsCraft) { continue; }
                 value += unitValue[(int)u.Type] * (0.3f + 0.7f * u.Hp / u.MaxHp);
                 if (remember) { seenEnemyMix[(int)u.Type] += 1f; }
             }
@@ -206,10 +230,12 @@ namespace Rts.Ai
         /// <summary>Fighting value grows with the square root of toughness times damage, so sums stay comparable.</summary>
         private static float Value(float hp, WeaponDef weapon, float repair)
         {
-            float damage = weapon == null ? repair * 0.8f : weapon.Damage / weapon.Cooldown * (weapon.SplashRadius > 0 ? 1.5f : 1f);
+            float damage = weapon == null ? repair * 0.8f : DamageOf(weapon);
             float reach = weapon == null ? 1f : 0.7f + weapon.Range / 250f;
             return MathF.Sqrt(MathF.Max(0f, hp) * damage) * reach;
         }
+
+        private static float DamageOf(WeaponDef weapon) => weapon == null ? 0f : weapon.Damage / weapon.Cooldown * (weapon.SplashRadius > 0 ? 1.5f : 1f);
 
         private static float[] ValueUnits(GameData data, bool againstTurrets)
         {
@@ -218,12 +244,22 @@ namespace Rts.Ai
             foreach (TurretDef turret in data.Turrets) { turretRange = MathF.Max(turretRange, turret.Weapon.Range); }
             for (int i = 0; i < values.Length; i++)
             {
-                WeaponDef weapon = data.Units[i].Weapon;
-                values[i] = Value(data.Units[i].MaxHp, weapon, data.Units[i].RepairPerSecond);
+                UnitDef unit = data.Units[i];
+                WeaponDef weapon = unit.Weapon;
+                values[i] = Value(unit.MaxHp, weapon, unit.RepairPerSecond);
+                if (unit.Secondary != null) { values[i] *= MathF.Sqrt(1f + DamageOf(unit.Secondary) / DamageOf(weapon)); }
+                if (unit.Hangar != null)
+                {
+                    // Fights with what it carries, and takes the fire for it
+                    UnitDef craft = data.Units[(int)unit.Hangar.Craft];
+                    values[i] = MathF.Sqrt((unit.MaxHp * 0.5f + unit.Hangar.Capacity * craft.MaxHp) * unit.Hangar.Capacity * DamageOf(craft.Weapon));
+                    weapon = craft.Weapon;
+                }
+                else if (unit.Shield != null) { values[i] = MathF.Sqrt(unit.MaxHp + unit.Shield.Hp) * 3f; }
                 if (!againstTurrets || weapon == null) { continue; }
                 values[i] *= MathF.Sqrt(data.DamageTable[(int)weapon.DamageType, (int)ArmourClass.Structure]);
                 // Can shell turrets without being shot at
-                if (weapon.Range > turretRange) { values[i] *= 1.5f; }
+                if (weapon == unit.Weapon && weapon.Range > turretRange) { values[i] *= 1.5f; }
             }
             return values;
         }
@@ -265,14 +301,23 @@ namespace Rts.Ai
                     }
                     if (best < 0) { break; }
                     busy.Add(units[best].Id);
-                    sent += unitValue[(int)units[best].Type] * units[best].HpShare;
+                    sent += Strength(units[best], unitValue);
                     if (!Heading(units[best], OrderType.AttackMove, position, 120f)) { order[n++] = units[best].Id; }
                 }
                 if (n > 0) { world.Submit(faction, Command.AttackMove(order, n, position)); }
             }
         }
 
-        private static bool Fights(UnitType type) => type != UnitType.Conqueror && type != UnitType.Scout;
+        private bool IsArmed(UnitType type) => type != UnitType.Scout && (world.Data.Units[(int)type].Weapon != null || world.Data.Units[(int)type].Hangar != null);
+
+        /// <summary>Warships and those that make them stronger.</summary>
+        private bool Fights(UnitType type) => IsArmed(type) || world.Data.Units[(int)type].RepairPerSecond > 0f || world.Data.Units[(int)type].Shield != null;
+
+        private float Strength(in Unit unit, float[] values)
+        {
+            WeaponDef weapon = world.Data.Units[(int)unit.Type].Weapon;
+            return values[(int)unit.Type] * (0.3f + 0.7f * unit.HpShare) * (weapon != null && weapon.VoidCost > 0f ? voidPower : 1f);
+        }
 
         private static bool Heading(in Unit unit, OrderType type, Vec2 position, float tolerance) =>
             unit.Order == type && Vec2.DistanceSquared(unit.OrderPosition, position) < tolerance * tolerance;
@@ -301,7 +346,7 @@ namespace Rts.Ai
             }
             foreach (Unit unit in units)
             {
-                if (unit.Type == UnitType.Scout || busy.Contains(unit.Id) || assigned.Contains(unit.Id)) { continue; }
+                if (unit.Type == UnitType.Scout || unit.Type == UnitType.Wormhole || busy.Contains(unit.Id) || assigned.Contains(unit.Id)) { continue; }
                 // Fresh units join the smallest group that is still gathering
                 Front smallest = null;
                 foreach (Front front in fronts)
@@ -316,17 +361,21 @@ namespace Rts.Ai
         {
             if (front.Units.Count == 0) { return; }
             float strength = 0f, siege = 0f;
-            int fighters = 0;
+            int fighters = 0, crew = 0;
+            float slowest = 40f;
             bool conqueror = false;
             Vec2 center = default;
             foreach (Unit unit in units)
             {
                 if (!front.Units.Contains(unit.Id)) { continue; }
                 if (unit.Type == UnitType.Conqueror) { conqueror = true; continue; }
-                strength += unitValue[(int)unit.Type] * (0.3f + 0.7f * unit.HpShare);
-                siege += siegeValue[(int)unit.Type] * (0.3f + 0.7f * unit.HpShare);
+                strength += Strength(unit, unitValue);
+                siege += Strength(unit, siegeValue);
                 center += unit.Position;
-                fighters++;
+                // One large ship is an army of its own
+                fighters += 1;
+                crew += Fights(unit.Type) ? Math.Max(1, world.Data.Units[(int)unit.Type].Population / 6) : 0;
+                slowest = MathF.Min(slowest, world.Data.Units[(int)unit.Type].Speed);
             }
             center = fighters > 0 ? center * (1f / fighters) : home;
 
@@ -338,7 +387,7 @@ namespace Rts.Ai
                 if (skill.Retreats && fighters > 0)
                 {
                     float enemies = EnemyValue(center, 230f, true);
-                    float turrets = Vec2.Distance(center, target) < 280f ? TurretValue(front.Target) : 0f;
+                    float turrets = Vec2.Distance(center, target) < TurretReach + Wider(front.Target) ? TurretValue(front.Target) : 0f;
                     if (Risk(turrets, enemies, siege, strength) > 1.3f + 0.5f * style.Aggression)
                     {
                         known.TryGetValue(front.Target, out Known k);
@@ -359,13 +408,14 @@ namespace Rts.Ai
             int choice = ChooseTarget(center, siege, strength, out float risk);
             int attacks = 0;
             foreach (Front other in fronts) { if (other.Attacking) { attacks++; } }
-            bool ready = choice >= 0 && fighters >= 3 && conqueror && attacks < maxAttacks &&
+            bool ready = choice >= 0 && crew >= 3 && conqueror && attacks < maxAttacks &&
                          (risk * (skill.Caution - 0.25f * style.Aggression) < 1f || rich && risk < 1.1f + Impatience());
             if (ready)
             {
                 front.Target = choice;
                 front.Attacking = true;
                 front.StartedAt = lastAttack = world.Tick;
+                front.GivesUpAt = world.Tick + (int)((180f + 1.6f * Vec2.Distance(center, PositionOf(choice)) / slowest) * world.TickRate);
                 Advance(front, PositionOf(choice));
                 return;
             }
@@ -386,7 +436,7 @@ namespace Rts.Ai
             world.TryGetBase(faction, front.Target, out BaseInfo info);
             if (info.Owner != 0 && world.AreAllied(faction, info.Owner)) { return false; }
             if (IsUntouchable(info, 400f)) { return false; }
-            if (world.Tick - front.StartedAt > 240 * world.TickRate)
+            if (world.Tick > front.GivesUpAt)
             {
                 // Something is in the way that this AI doesn't understand: try another base first
                 known.TryGetValue(front.Target, out Known k);
@@ -426,6 +476,8 @@ namespace Rts.Ai
                 // Close, weak and rich is good. Players are worth a detour, more so for aggressive styles.
                 float score = distance * (0.4f + MathF.Min(risk, 6f)) / (0.8f + 0.2f * tier);
                 if (info.IsExplored && info.Owner != 0) { score *= 1.1f - 0.5f * style.Aggression; }
+                // Special bases build what nobody else has
+                if (info.Kind != BaseKind.Standard) { score *= info.Kind == BaseKind.Support ? 0.8f : 0.6f; }
                 if (score >= bestScore) { continue; }
                 // Marching past other turrets costs as much as attacking them
                 float onTheWay = TurretsAlong(from, info.Position, b);
@@ -441,7 +493,7 @@ namespace Rts.Ai
             BaseTierDef[] tiers = world.Data.BaseTiers;
             int tier = Math.Clamp(info.IsExplored ? info.Tier : 1, 1, tiers.Length);
             float value = 0f, hp = 0f;
-            foreach (TurretType type in tiers[tier - 1].NeutralGarrison)
+            foreach (TurretType type in world.Data.GarrisonOf(info.Kind, tier))
             {
                 TurretDef def = world.Data.Turrets[(int)type];
                 value += Value(def.MaxHp, def.Weapon, 0f) * 1.3f;
@@ -485,8 +537,8 @@ namespace Rts.Ai
                 fighters++;
             }
             spread = fighters > 0 ? spread / fighters : 0f;
-            float distance = Vec2.Distance(center, target);
-            Vec2 staging = target + (center - target).NormalizedOr(new Vec2(0, 1)) * 345f;
+            float wider = Wider(front.Target), distance = Vec2.Distance(center, target) - wider;
+            Vec2 staging = target + (center - target).NormalizedOr(new Vec2(0, 1)) * (345f + wider);
             bool waited = world.Tick - front.StartedAt > 120 * world.TickRate;
             if (distance > 435f && spread > 60f && !waited || distance > (waited ? 495f : 395f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
 
@@ -504,7 +556,7 @@ namespace Rts.Ai
                     int f = 0;
                     foreach (Unit unit in units)
                     {
-                        if (Fights(unit.Type) && unit.Type != UnitType.Support && front.Units.Contains(unit.Id) &&
+                        if (IsArmed(unit.Type) && front.Units.Contains(unit.Id) &&
                             (unit.Order != OrderType.Attack || unit.OrderTarget != weakest)) { order[f++] = unit.Id; if (f == order.Length) { break; } }
                     }
                     if (f > 0) { world.Submit(faction, Command.Attack(order, f, weakest)); }
@@ -536,6 +588,8 @@ namespace Rts.Ai
             foreach (Unit unit in units)
             {
                 if (!front.Units.Contains(unit.Id) || unit.Type == UnitType.Conqueror && !conquerors) { continue; }
+                // On its way through a wormhole
+                if (unit.Order == OrderType.Enter && front.Attacking) { continue; }
                 // Repeating an order would restart the formation
                 if (Heading(unit, type, position, tolerance) || Vec2.Distance(unit.Position, position) < tolerance && unit.Order != OrderType.Attack) { continue; }
                 order[n++] = unit.Id;
@@ -547,14 +601,65 @@ namespace Rts.Ai
         private Vec2 RallyPoint(Vec2 toward)
         {
             Vec2 best = home;
-            float bestDistance = float.MaxValue;
+            float bestDistance = float.MaxValue, radius = 130f;
             foreach (int b in ownBases)
             {
                 Vec2 position = PositionOf(b);
                 float distance = Vec2.DistanceSquared(position, toward);
-                if (distance < bestDistance) { bestDistance = distance; best = position; }
+                if (distance < bestDistance) { bestDistance = distance; best = position; radius = 130f + 1.5f * Wider(b); }
             }
-            return SafeSpot(best, toward);
+            return SafeSpot(best, toward, radius);
+        }
+
+        // Wormholes ----------------------------------------------------------------------------
+
+        /// <summary>
+        /// Wormhole ships wait with the group that gathers. When it leaves for a target far away, they open the way
+        /// to a place just out of reach of the turrets there.
+        /// </summary>
+        private void Warp(in FactionInfo info)
+        {
+            foreach (Unit ship in units)
+            {
+                if (ship.Type != UnitType.Wormhole) { continue; }
+                bool opened = false;
+                foreach (Front front in fronts)
+                {
+                    if (!front.Attacking || front.Target < 0 || world.Tick - front.StartedAt > 30 * world.TickRate) { continue; }
+                    Vec2 center = CenterOf(front), target = PositionOf(front.Target);
+                    if (ship.Readiness < 1f || info.WormholePrice <= 0f || info.Void < info.WormholePrice ||
+                        Vec2.Distance(center, ship.Position) > 170f || Vec2.Distance(center, target) < LeastWarp) { continue; }
+                    order[0] = ship.Id;
+                    Vec2 exit = target + (center - target).NormalizedOr(new Vec2(0, 1)) * (370f + Wider(front.Target));
+                    if (world.Submit(faction, Command.OpenWormhole(order, 1, exit)) == RejectReason.None) { opened = true; break; }
+                }
+                if (opened) { continue; }
+                Vec2 wait = home;
+                foreach (Front front in fronts) { if (!front.Attacking && front.Units.Count > 0) { wait = CenterOf(front); break; } }
+                if (Vec2.Distance(ship.Position, wait) > 120f && !Heading(ship, OrderType.Move, wait, 100f)) { order[0] = ship.Id; world.Submit(faction, Command.Move(order, 1, wait)); }
+            }
+
+            // Everyone who gains by it goes through
+            for (int w = 0; w < World.MaxWormholes; w++)
+            {
+                if (!world.TryGetWormhole(faction, w, out WormholeInfo hole) || hole.Faction != faction) { continue; }
+                foreach (Front front in fronts)
+                {
+                    if (!front.Attacking || front.Target < 0) { continue; }
+                    Vec2 target = PositionOf(front.Target);
+                    if (Vec2.Distance(hole.Far, target) > 600f) { continue; }
+                    int n = 0;
+                    foreach (Unit unit in units)
+                    {
+                        UnitDef def = world.Data.Units[(int)unit.Type];
+                        float seconds = (hole.EndTick - world.Tick) / (float)world.TickRate;
+                        if (!front.Units.Contains(unit.Id) || unit.Order == OrderType.Enter || def.Size == ShipSize.ExtraLarge || n == order.Length) { continue; }
+                        if (Vec2.Distance(unit.Position, hole.Near) > def.Speed * seconds || Vec2.Distance(unit.Position, target) < Vec2.Distance(hole.Far, target) + 300f) { continue; }
+                        order[n++] = unit.Id;
+                    }
+                    if (n > 0) { world.Submit(faction, Command.Move(order, n, hole.Near)); }
+                }
+            }
         }
 
         /// <summary>A place next to a base, out of reach of hostile turrets, on the side that faces the target.</summary>
@@ -572,8 +677,8 @@ namespace Rts.Ai
                 foreach (int b in hostileBases)
                 {
                     if (b == except) { continue; }
-                    float distance = Vec2.Distance(spot, PositionOf(b));
-                    if (distance < TurretReach) { score -= TurretReach - distance; }
+                    float distance = Vec2.Distance(spot, PositionOf(b)), reach = TurretReach + Wider(b);
+                    if (distance < reach) { score -= reach - distance; }
                 }
                 if (score > bestScore) { bestScore = score; best = spot; }
             }
@@ -710,6 +815,7 @@ namespace Rts.Ai
             foreach (Unit unit in units) { if (Fights(unit.Type)) { fighting++; } }
 
             bool full = population >= info.PopulationCap - 1;
+            Special(info, counts, total, fighting, seconds, ref population, ref metal, ref energy);
             TryUpgrade(ref metal, ref energy, full);
             BuildTurrets(ref metal, ref energy, full);
 
@@ -722,7 +828,7 @@ namespace Rts.Ai
                 UnitType type;
                 if (conquerors + queuedConquerors < Math.Min(maxAttacks + 1, 1 + ownBases.Count / 5) && fighting >= 4) { type = UnitType.Conqueror; }
                 else if (counts[(int)UnitType.Scout] < 1f + ownBases.Count / 8 && fighting >= 2 && world.Tick >= nextScout) { type = UnitType.Scout; }
-                else { type = ChooseUnit(counts, total, energy > metal); }
+                else { type = ChooseUnit(b, counts, total, energy > metal); }
 
                 Cost cost = world.Data.Units[(int)type].Cost;
                 // Save up for what is needed instead of spending on what is affordable
@@ -752,15 +858,97 @@ namespace Rts.Ai
             return stock - wasted;
         }
 
-        private UnitType ChooseUnit(float[] counts, float total, bool useEnergy)
+        private bool IsBig(UnitType type) => world.Data.Units[(int)type].Cost.Metal >= 1000;
+
+        /// <summary>
+        /// Orders what only special bases build. Puts part of the income aside for the next large ship, as long as
+        /// there is an army that can protect the empire meanwhile.
+        /// </summary>
+        private void Special(in FactionInfo info, float[] counts, float total, int fighting, float seconds, ref int population, ref float metal, ref float energy)
         {
+            int capitals = 0, voids = 0, supports = 0, cap = info.PopulationCap;
+            foreach (int b in ownBases)
+            {
+                world.TryGetBase(faction, b, out BaseInfo own);
+                if (own.Kind == BaseKind.Capital) { capitals++; } else if (own.Kind == BaseKind.Void) { voids++; } else if (own.Kind == BaseKind.Support) { supports++; }
+            }
+            if (hasWish && (world.Data.Units[(int)wish].BuiltAt == BaseKind.Capital ? capitals : voids) == 0) { hasWish = false; savedMetal = savedEnergy = 0f; }
+            if (capitals + voids + supports == 0 || fighting < 6) { return; }
+
+            // Small ones as the fleet grows
+            foreach (int b in ownBases)
+            {
+                world.TryGetBase(faction, b, out BaseInfo own);
+                if (own.Kind != BaseKind.Support && own.Kind != BaseKind.Void || own.QueueLength > 2) { continue; }
+                UnitType type = UnitType.Fighter;
+                if (own.Kind == BaseKind.Support)
+                {
+                    if (counts[(int)UnitType.Support] < total * 0.08f) { type = UnitType.Support; }
+                    else if (counts[(int)UnitType.ShieldShip] < total * 0.06f) { type = UnitType.ShieldShip; }
+                    else if (counts[(int)UnitType.Jammer] < MathF.Min(2f, total / 25f)) { type = UnitType.Jammer; }
+                    else if (counts[(int)UnitType.RadarShip] < MathF.Min(1f, total / 20f)) { type = UnitType.RadarShip; }
+                    else if (counts[(int)UnitType.Stealth] < total * (0.05f + 0.1f * style.Aggression)) { type = UnitType.Stealth; }
+                }
+                else if (counts[(int)UnitType.VoidFighter] < 4f * voids && info.Void > info.VoidStorage * 0.3f) { type = UnitType.VoidFighter; }
+                if (type != UnitType.Fighter) { Order(b, type, ref population, ref metal, ref energy); }
+            }
+
+            if (!hasWish && capitals + voids > 0)
+            {
+                // The rarest of what can be built and stored for
+                float best = float.MaxValue;
+                for (int i = 0; i < world.Data.Units.Length; i++)
+                {
+                    UnitDef unit = world.Data.Units[i];
+                    if (!IsBig((UnitType)i) || (unit.BuiltAt == BaseKind.Capital ? capitals : unit.BuiltAt == BaseKind.Void ? voids : 0) == 0) { continue; }
+                    if (unit.Cost.Metal > info.MetalStorage * 0.98f || unit.Cost.Energy > info.EnergyStorage * 0.98f || unit.Population > info.PopulationCap / 2) { continue; }
+                    if (unit.OpensWormholes && counts[i] >= voids) { continue; }
+                    float rank = counts[i] * 2f + random.Range(0f, 1.5f);
+                    if (rank < best) { best = rank; wish = (UnitType)i; hasWish = true; }
+                }
+            }
+            if (!hasWish) { return; }
+            UnitDef big = world.Data.Units[(int)wish];
+            float share = EnemyValue(home, 400f, false) > 0f ? 0f : 0.35f + 0.25f * style.Growth;
+            savedMetal = MathF.Min(MathF.Min(savedMetal + info.MetalPerSecond * seconds * share, big.Cost.Metal), metal);
+            savedEnergy = MathF.Min(MathF.Min(savedEnergy + info.EnergyPerSecond * seconds * share, big.Cost.Energy), energy);
+            if (metal >= big.Cost.Metal && energy >= big.Cost.Energy)
+            {
+                foreach (int b in ByFront())
+                {
+                    world.TryGetBase(faction, b, out BaseInfo own);
+                    if (own.Kind != big.BuiltAt || own.QueueLength > 1 || !Order(b, wish, ref population, ref metal, ref energy)) { continue; }
+                    hasWish = false;
+                    savedMetal = savedEnergy = 0f;
+                    return;
+                }
+            }
+            metal -= savedMetal;
+            energy -= savedEnergy;
+
+            bool Order(int b, UnitType type, ref int people, ref float haveMetal, ref float haveEnergy)
+            {
+                UnitDef unit = world.Data.Units[(int)type];
+                if (haveMetal < unit.Cost.Metal || haveEnergy < unit.Cost.Energy || people + unit.Population > cap) { return false; }
+                if (world.Submit(faction, Command.Train(b, type)) != RejectReason.None) { return false; }
+                people += unit.Population;
+                haveMetal -= unit.Cost.Metal;
+                haveEnergy -= unit.Cost.Energy;
+                counts[(int)type]++;
+                return true;
+            }
+        }
+
+        private UnitType ChooseUnit(int b, float[] counts, float total, bool useEnergy)
+        {
+            world.TryGetBase(faction, b, out BaseInfo at);
             float seen = 1f;
             foreach (float s in seenEnemyMix) { seen += s; }
             int best = (int)UnitType.Fighter;
             float bestNeed = float.MinValue;
             for (int i = 0; i < mix.Length; i++)
             {
-                if (mix[i] <= 0f || i == (int)UnitType.Scout) { continue; }
+                if (mix[i] <= 0f || i == (int)UnitType.Scout || !world.Data.CanBuild(at.Kind, (UnitType)i)) { continue; }
                 float want = mix[i];
                 if (skill.CountersEnemyMix && world.Data.Units[i].Weapon != null)
                 {

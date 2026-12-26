@@ -79,6 +79,8 @@ namespace Rts.Session
         public Asteroid[] Asteroids { get; private set; } = Array.Empty<Asteroid>();
         public BaseView[] Bases { get; private set; } = Array.Empty<BaseView>();
         public FactionInfo Economy { get; private set; }
+        /// <summary>Open wormholes of which the player sees at least one end.</summary>
+        public List<WormholeInfo> Wormholes { get; } = new List<WormholeInfo>();
         public Quantizer Quantizer => quantizer;
         public Dictionary<int, PlayerInfo> Players { get; } = new Dictionary<int, PlayerInfo>();
 
@@ -196,6 +198,7 @@ namespace Rts.Session
                     ok = !r.Failed;
                     if (ok) { GoalLeader = leader; GoalSeconds = seconds; }
                     break;
+                case ServerMessage.Wormholes: ok = ReadWormholes(ref r); break;
                 case ServerMessage.Clans: ok = ReadClans(ref r); break;
                 case ServerMessage.ClanRefused:
                     var result = (ClanResult)r.Read(8);
@@ -233,6 +236,7 @@ namespace Rts.Session
                 bases[i].Info.Index = i;
                 bases[i].Info.Id = EntityId.ForBase(i);
                 bases[i].Info.Position = Wire.ReadPosition(ref r, q);
+                bases[i].Info.Kind = (BaseKind)Math.Min(r.Read(3), World.BaseKindCount - 1);
             }
             if (r.Failed) { return false; }
 
@@ -290,6 +294,22 @@ namespace Rts.Session
             Economy = info;
             EconomyChanged?.Invoke();
             return true;
+        }
+
+        private bool ReadWormholes(ref BitReader r)
+        {
+            Wormholes.Clear();
+            while (r.ReadBool())
+            {
+                var hole = new WormholeInfo { Index = (int)r.Read(6), Faction = (int)r.ReadVar(), EndTick = (int)r.ReadVar() };
+                hole.SeesNear = r.ReadBool();
+                if (hole.SeesNear) { hole.Near = Wire.ReadPosition(ref r, quantizer); }
+                hole.SeesFar = r.ReadBool();
+                if (hole.SeesFar) { hole.Far = Wire.ReadPosition(ref r, quantizer); }
+                if (r.Failed) { return false; }
+                Wormholes.Add(hole);
+            }
+            return !r.Failed;
         }
 
         private bool ReadEvents(ref BitReader r)

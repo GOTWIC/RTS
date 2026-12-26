@@ -54,6 +54,7 @@ namespace Rts.Sim
             }
             for (int f = 0; f < starts.Length; f++) bases[starts[f]].Faction = f + 1;
             AssignTiers(settings, bases, starts, data.BaseTiers.Length);
+            AssignKinds(bases, starts, data, ref random);
 
             return new MapDefinition { Bases = bases, Asteroids = PlaceAsteroids(settings, mapHalfSize, bases, data, ref random) };
         }
@@ -185,13 +186,75 @@ namespace Rts.Sim
             }
         }
 
+        // Special bases by chance, and one of each kind for certain where there is room.
+        private static void AssignKinds(BaseSpawn[] bases, int[] starts, GameData data, ref SimRandom random)
+        {
+            int neutral = bases.Length - starts.Length;
+            if (neutral < data.BaseKinds.Length - 1) return;
+            // Remote kinds keep out of the third of the neutral bases that is closest to a start.
+            var closeness = new float[bases.Length];
+            var sorted = new float[neutral];
+            for (int b = 0, k = 0; b < bases.Length; b++)
+            {
+                closeness[b] = float.MaxValue;
+                foreach (int start in starts)
+                    closeness[b] = MathF.Min(closeness[b], Vec2.DistanceSquared(bases[b].Position, bases[start].Position));
+                if (bases[b].Faction == 0) sorted[k++] = closeness[b];
+            }
+            Array.Sort(sorted);
+            float remote = sorted[neutral / 3];
+
+            for (int b = 0; b < bases.Length; b++)
+            {
+                if (bases[b].Faction != 0) continue;
+                float roll = random.Range(0f, 1f);
+                for (int k = 1; k < data.BaseKinds.Length; k++)
+                {
+                    // Fewer places for the same share of all bases
+                    float chance = data.BaseKinds[k].MapShare * (data.BaseKinds[k].Remote ? 1.5f : 1f);
+                    if (roll < chance)
+                    {
+                        if (Fits(b, k)) SetKind(b, k);
+                        break;
+                    }
+                    roll -= chance;
+                }
+            }
+            for (int k = 1; k < data.BaseKinds.Length; k++)
+            {
+                bool missing = data.BaseKinds[k].MapShare > 0f;
+                foreach (BaseSpawn spawn in bases) missing &= spawn.Kind != (BaseKind)k;
+                if (!missing) continue;
+                int count = 0, pick = -1;
+                for (int b = 0; b < bases.Length; b++)
+                    if (Fits(b, k) && random.NextInt(++count) == 0) pick = b;
+                if (pick >= 0) SetKind(pick, k);
+            }
+
+            bool Fits(int b, int k)
+            {
+                if (bases[b].Faction != 0 || bases[b].Kind != BaseKind.Standard) return false;
+                if (data.BaseKinds[k].Remote && closeness[b] < remote) return false;
+                float own = data.CaptureRadiusOf((BaseKind)k);
+                for (int o = 0; o < bases.Length; o++)
+                    if (o != b && Vec2.Distance(bases[b].Position, bases[o].Position) < own + data.CaptureRadiusOf(bases[o].Kind)) return false;
+                return true;
+            }
+
+            void SetKind(int b, int k)
+            {
+                bases[b].Kind = (BaseKind)k;
+                bases[b].Tier = Math.Max(bases[b].Tier, Math.Min(data.BaseKinds[k].LowestTier, data.BaseTiers.Length));
+            }
+        }
+
         private static Asteroid[] PlaceAsteroids(MapSettings settings, float half, BaseSpawn[] bases, GameData data, ref SimRandom random)
         {
             float largestUnit = 0f;
             foreach (UnitDef unit in data.Units) largestUnit = MathF.Max(largestUnit, unit.Radius);
             // Every gap is wide enough for the largest unit, so rocks can never wall anything in.
             float gap = largestUnit * 2f + 12f;
-            float baseClearance = data.CaptureRadius + largestUnit * 2f + 12f;
+            float baseClearance = largestUnit * 2f + 12f;
 
             var asteroids = new Asteroid[settings.AsteroidFields * settings.AsteroidsPerField];
             int count = 0;
@@ -208,7 +271,7 @@ namespace Rts.Sim
                         if (MathF.Abs(position.X) > limit || MathF.Abs(position.Z) > limit) continue;
                         bool free = true;
                         for (int b = 0; b < bases.Length && free; b++)
-                            free = Vec2.Distance(position, bases[b].Position) >= baseClearance + radius;
+                            free = Vec2.Distance(position, bases[b].Position) >= data.CaptureRadiusOf(bases[b].Kind) + baseClearance + radius;
                         for (int a = 0; a < count && free; a++)
                             free = Vec2.Distance(position, asteroids[a].Position) >= gap + radius + asteroids[a].Radius;
                         if (!free) continue;

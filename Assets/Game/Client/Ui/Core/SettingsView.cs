@@ -15,7 +15,7 @@ namespace Rts.Client.Ui
             AddToClassList("settings");
 
             VisualElement sound = Group("Sound");
-            Percent(sound, "Master volume", GameSettings.MasterVolume, v => GameSettings.MasterVolume = v);
+            Percent(sound, "Master", GameSettings.MasterVolume, v => GameSettings.MasterVolume = v);
             Percent(sound, "Music", GameSettings.MusicVolume, v => GameSettings.MusicVolume = v);
             Percent(sound, "Effects", GameSettings.EffectsVolume, v => GameSettings.EffectsVolume = v);
             Percent(sound, "Interface", GameSettings.InterfaceVolume, v => GameSettings.InterfaceVolume = v);
@@ -34,14 +34,14 @@ namespace Rts.Client.Ui
 
             VisualElement control = Group("Controls");
             Row(control, "Camera speed", new UiSlider(0.25f, 3f, 0.05f, GameSettings.CameraSpeed, v => Mathf.RoundToInt(v * 100f) + "%", v => GameSettings.CameraSpeed = v));
-            Row(control, "Move camera at screen edge", new UiSwitch(GameSettings.EdgeScroll, v => GameSettings.EdgeScroll = v));
-            Row(control, "Always show health bars", new UiSwitch(GameSettings.ShowHealthBars, v => GameSettings.ShowHealthBars = v));
+            Row(control, "Edge scrolling", new UiSwitch(GameSettings.EdgeScroll, v => GameSettings.EdgeScroll = v));
+            Row(control, "Health bars", new UiSwitch(GameSettings.ShowHealthBars, v => GameSettings.ShowHealthBars = v));
 
             VisualElement chat = Group("Chat");
-            Row(chat, "Computer players", new UiChoice(new[] { "Silent", "Short lines", "Free talk" }, GameSettings.AiChat, i => GameSettings.AiChat = i).AddClasses("choice--tight"));
+            Row(chat, "AI chat", new UiChoice(new[] { "Silent", "Short", "Free" }, GameSettings.AiChat, i => GameSettings.AiChat = i).AddClasses("choice--tight"));
 
             VisualElement help = Group("Help");
-            Row(help, "Show first steps", new UiSwitch(GameSettings.FirstSteps, v => GameSettings.FirstSteps = v));
+            Row(help, "First steps", new UiSwitch(GameSettings.FirstSteps, v => GameSettings.FirstSteps = v));
 
             this.With(Ui.Box("settings__column").With(sound, control), Ui.Box("settings__column settings__column--last").With(picture, chat, help));
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Session;
 using Rts.Sim;
 using UnityEditor;
 using UnityEngine;
@@ -223,7 +224,7 @@ namespace Rts.Client.Ui.Editor
             Do("select ships", () => { ids = match.Spawn(UnitType.Fighter, 1, 6, match.Game.Bases[home].Info.Position + new Vec2(120, 0)); match.Spawn(UnitType.Frigate, 1, 1, match.Game.Bases[home].Info.Position + new Vec2(180, 0)); Settle(); var all = new List<uint>(); foreach (UnitView u in match.Units.Units) { if (u.Owner == 1) { all.Add(u.Id); } } match.Selection.Set(all); }, () => Shown("fleet"));
             Click("tile selects one type", () => Find("tile", 0), () => { foreach (UnitView u in match.Units.Units) { if (match.Selection.Units.Count > 0 && u.Id == match.Selection.Units[0]) { int type = u.Type; foreach (uint id in match.Selection.Units) { if (match.Units.TryGet(id, out UnitView v) && v.Type != type) { return false; } } return true; } } return false; });
             Click("move button", () => Find("order", 0), () => match.PendingOrder == OrderMode.Move && Find("order", 0).ClassListContains("button--on"), () => match.PendingOrder.ToString());
-            Click("minimap right-click sends ships", () => Find("minimap__area"), () => { match.Units.TryGet(match.Selection.Units[0], out UnitView u); return (u.Flags & 7) == (int)OrderType.Move; }, null, MouseButton.Right);
+            Click("minimap right-click sends ships", () => Find("minimap__area"), () => { match.Units.TryGet(match.Selection.Units[0], out UnitView u); return UnitBits.OrderOf(u.Flags) == OrderType.Move; }, null, MouseButton.Right);
             Do("clear order", () => match.PendingOrder = OrderMode.Default);
 
             Tap("Enter opens the chat", Key.Enter, () => hud.IsTyping && hud.Chat.IsOpen && Shown("chat__bar"));

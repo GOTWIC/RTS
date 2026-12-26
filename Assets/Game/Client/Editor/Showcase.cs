@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using UnityEditor;
@@ -46,7 +47,7 @@ namespace Rts.Client.Editor
 
             Shot("fleet_rts", new Vector3(0, 0, 0), 80, 55, () =>
             {
-                for (int type = 0; type < set.Units.Length; type++)
+                for (int type = 0; type < 6; type++)
                 {
                     for (int i = 0; i < 5; i++)
                     {
@@ -63,7 +64,7 @@ namespace Rts.Client.Editor
             // Seen from above, all bows must point up
             Shot("fleet_top", Vector3.zero, 80, 90, () =>
             {
-                for (int type = 0; type < set.Units.Length; type++) { Add(set.Unit(type, 1), new Vector3((type - 2.5f) * 14, 0, 7), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
+                for (int type = 0; type < 6; type++) { Add(set.Unit(type, 1), new Vector3((type - 2.5f) * 14, 0, 7), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
                 for (int type = 0; type < set.Turrets.Length; type++) { Add(set.Turret((Sim.TurretType)type, 1), new Vector3((type - 1f) * 17, 0, -11), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
             });
             for (int tier = 1; tier <= set.Stations.Length; tier++)
@@ -96,6 +97,94 @@ namespace Rts.Client.Editor
                 });
             }
 
+            // All ships of the special bases by size, bows up
+            Shot("fleet_special", new Vector3(0, 0, -4), 190, 62, () =>
+            {
+                float x = -118;
+                for (int type = 6; type < set.Units.Length; type++)
+                {
+                    Model model = set.Unit(type, 1);
+                    x += model.Radius * 0.62f + 2;
+                    Add(model, new Vector3(x, 0, type % 2 * 14 - 7), Quaternion.identity, 1, new Color(0.1f, 0.45f, 1f), new Vector3(0, 1, 0), 0, 0);
+                    x += model.Radius * 0.62f + 2;
+                }
+            });
+
+            var data = Sim.GameData.CreateDefault();
+            foreach (Sim.BaseKind kind in new[] { Sim.BaseKind.Capital, Sim.BaseKind.Void, Sim.BaseKind.Support })
+            {
+                foreach (bool near in new[] { false, true })
+                {
+                    Shot((near ? "base_near_" : "base_") + kind, near ? new Vector3(0, 0, -data.RingOf(kind) * 0.45f) : Vector3.zero, data.RadiusOf(kind) * (near ? 1.5f : 3.2f), near ? 38 : 50, () => Base(kind, 3, 3));
+                }
+            }
+
+            var effects = new BattleEffects(data, new UnitTracker(new Session.ClientGame((_, __) => { })), set, _ => Color.cyan, null);
+            var markers = new MapMarkers();
+            var bubbles = new ShieldBubbles();
+            var holes = new WormholeView(data.WormholeRadius);
+            var everywhere = new Bounds(Vector3.zero, Vector3.one * 1e6f);
+            var shieldColor = new Color(0.3f, 0.65f, 1f);
+            Vector3 size = BaseLayout.Bubble(data, Sim.BaseKind.Standard);
+            void Struck(uint key, Vector3 half, Vector3 from, float strength, float age) => bubbles.Hit(key, ShieldBubbles.Contact(Vector3.zero, half, from, Vector3.zero), strength, 100 - age);
+            Shot("fx_shield_rest", Vector3.zero, 190, 50, () => { Base(Sim.BaseKind.Standard, 2, 3); bubbles.Draw(1, stage, size, shieldColor, 0.3f, 1, 100, everywhere); });
+            Struck(2, size, new Vector3(-90, 30, -90), 1.2f, 0.12f);
+            Struck(2, size, new Vector3(20, 25, -120), 0.5f, 0.05f);
+            Struck(2, size, new Vector3(110, 40, -60), 1f, 0.45f);
+            Struck(2, size, new Vector3(-10, 120, -60), 2f, 0.3f);
+            Shot("fx_shield_hit", Vector3.zero, 190, 50, () => { Base(Sim.BaseKind.Standard, 2, 3); bubbles.Draw(2, stage, size, shieldColor, 0.3f, 1, 100, everywhere); });
+            Vector3 small = BaseLayout.Bubble(data.Units[(int)Sim.UnitType.ShieldShip].Shield);
+            Struck(3, small, new Vector3(-60, 6, -40), 0.45f, 0.06f);
+            Struck(3, small, new Vector3(50, 5, -70), 1f, 0.15f);
+            Shot("fx_shield_ship", Vector3.zero, 130, 50, () =>
+            {
+                Add(set.Unit((int)Sim.UnitType.ShieldShip, 1), Vector3.zero, Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0);
+                for (int i = 0; i < 5; i++) { Add(set.Unit(i % 3, 1), new Vector3(i * 11 - 22, 0, 12 - i % 2 * 26), Quaternion.identity, 1, Color.cyan, new Vector3(0, 1, 0), 0, 0); }
+                bubbles.Draw(3, stage, small, shieldColor, 0.3f, 1, 100, everywhere);
+            });
+            Shot("fx_wormhole", Vector3.zero, 75, 48, () =>
+            {
+                var hole = new List<Sim.WormholeInfo> { new Sim.WormholeInfo { Index = 0, EndTick = 300, SeesNear = true, Near = new Sim.Vec2(stage.x, stage.z) } };
+                effects.Particles.Begin();
+                markers.Begin();
+                holes.Draw(hole, effects, markers, 20, 20, 20, 0.1f, 0.05f, everywhere);
+                for (int i = 0; i < 20; i++) { effects.Particles.Begin(); effects.Particles.UpdateAndDraw(i < 19 ? 0.03f : 0f, everywhere); if (i < 19) { holes.Draw(hole, effects, markers, 20, 20, 20, 0.1f, 0.03f, everywhere); } }
+                markers.Draw(everywhere);
+                Add(set.Unit(2, 1), new Vector3(-20, 1, -12), Quaternion.Euler(0, 60, 0), 1, Color.cyan, new Vector3(0, 1, 0), 0, 0);
+                Add(set.Unit(1, 1), new Vector3(16, 1, -16), Quaternion.Euler(0, -45, 0), 1, Color.cyan, new Vector3(0, 1, 0), 0, 0);
+            });
+            // Ordinary, half cloaked, cloaked, disabled
+            Shot("fx_cloak", Vector3.zero, 34, 45, () =>
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    var at = new Vector3(i * 11 - 16.5f, 0, 0);
+                    drawer.Add(set.Unit((int)Sim.UnitType.Stealth, 1), at + stage, Quaternion.Euler(0, 25, 0), 1, new Color(0.1f, 0.45f, 1f), new Vector3(i == 3 ? -1 : 0, 1, 0), 0, 0, i == 1 ? 0.5f : i == 2 ? 1f : 0f);
+                }
+            });
+
+            void Base(Sim.BaseKind kind, int tier, int level)
+            {
+                var blue = new Color(0.1f, 0.45f, 1f);
+                float ringRadius = data.RingOf(kind);
+                Add(set.Station(kind, tier, 1), Vector3.zero, Quaternion.identity, 1, blue, new Vector3(0, 1, 0), 0, 0);
+                Model deck = set.RingOf(kind, 1);
+                if (deck != null) { Add(deck, Vector3.zero, Quaternion.identity, deck == set.Ring.For(1) ? ringRadius / data.TurretRingRadius : 1, blue, new Vector3(0, 1, 0), 0, 0); }
+                for (int s = 0; s < Sim.World.StructureCount; s++)
+                {
+                    Sim.Vec2 at = Sim.World.StructureOffset((Sim.StructureType)s, ringRadius);
+                    Model structure = set.Structure((Sim.StructureType)s, level);
+                    if (structure != null) { Add(structure, new Vector3(at.X, 0, at.Z), Quaternion.LookRotation(new Vector3(at.X, 0, at.Z)), 1, blue, new Vector3(0, 1, 0), 0, 0); }
+                }
+                for (int slot = 0; slot < 6; slot++)
+                {
+                    float a = slot * Mathf.PI / 3;
+                    Add(set.Turret((Sim.TurretType)(slot % 3), 1), new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * ringRadius, Quaternion.identity, 1, blue, new Vector3(0, 1, 0), slot * 60, 0);
+                }
+                int ship = kind == Sim.BaseKind.Capital ? (int)Sim.UnitType.Dreadnought : kind == Sim.BaseKind.Void ? (int)Sim.UnitType.VoidDestroyer : (int)Sim.UnitType.Frigate;
+                Add(set.Unit(ship, 1), BaseLayout.Pad(data, kind) + Vector3.up * (kind == Sim.BaseKind.Capital ? 7f : 4f), BaseLayout.ExitFacing, 1, blue, new Vector3(0, kind == Sim.BaseKind.Standard ? 0.5f : 1f, 0), 0, 0);
+            }
+
             // All levels of a structure next to each other
             foreach (ModelVariants structure in set.Structures)
             {
@@ -106,7 +195,7 @@ namespace Rts.Client.Editor
                 });
             }
 
-            foreach (ModelVariants variants in set.Units.Concat(set.Turrets).Concat(set.Stations).Concat(new[] { set.Ring }))
+            foreach (ModelVariants variants in set.Units.Concat(set.Turrets).Concat(set.Stations).Concat(set.SpecialStations).Concat(set.SpecialRings).Concat(new[] { set.Ring }))
             {
                 foreach (Model model in variants.Designs)
                 {

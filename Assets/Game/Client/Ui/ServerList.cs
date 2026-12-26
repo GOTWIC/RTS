@@ -20,7 +20,7 @@ namespace Rts.Client.Ui
             RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 try { search ??= new ServerSearch(); }
-                catch (SocketException) { Clear(); Add(Ui.Text("The network can't be searched.", "servers__note")); }
+                catch (SocketException) { Clear(); Add(Ui.Text("No network.", "servers__note")); }
             });
             RegisterCallback<DetachFromPanelEvent>(_ => { search?.Dispose(); search = null; });
             schedule.Execute(() => { if (search != null && search.Update()) { Fill(); } }).Every(200);
@@ -29,11 +29,11 @@ namespace Rts.Client.Ui
         private void Fill()
         {
             Clear();
-            if (search == null || search.Found.Count == 0) { Add(Ui.Text("Looking for open matches...", "servers__note")); return; }
+            if (search == null || search.Found.Count == 0) { Add(Ui.Text("Searching...", "servers__note")); return; }
             foreach (FoundServer server in search.Found)
             {
                 var row = new UiButton("servers__row", _ => join(server)) { Blocked = !server.Matches };
-                string count = server.Matches ? $"{server.Players} of {server.Slots} players, {server.Bases} bases" : "Other version of the game";
+                string count = server.Matches ? $"{server.Players} / {server.Slots}" : "Other version";
                 Add(row.With(Ui.Text(server.Name, "servers__name"), Ui.Text(count, "servers__count")));
             }
         }

@@ -1,7 +1,28 @@
 namespace Rts.Sim
 {
     /// <summary>Index into <see cref="GameData.Units"/>.</summary>
-    public enum UnitType : byte { Scout, Fighter, Frigate, Artillery, Conqueror, Support }
+    public enum UnitType : byte
+    {
+        Scout, Fighter, Frigate, Artillery, Conqueror, Support,
+        /// <summary>Lives on heavy carriers.</summary>
+        HeavyFighter,
+        /// <summary>Lives on carriers.</summary>
+        Interceptor,
+        Dreadnought, SuperDreadnought, Carrier, HeavyCarrier,
+        Wormhole, VoidFighter, VoidArtillery, VoidDestroyer,
+        Jammer, RadarShip, ShieldShip, Stealth
+    }
+
+    /// <summary>What a ship is, from the smallest to the largest. Several classes share a <see cref="ShipSize"/>.</summary>
+    public enum ShipClass : byte { LightCraft, HeavyCraft, Corvette, Frigate, Destroyer, Dreadnought, Capital }
+
+    public enum ShipSize : byte { Small, Medium, Large, ExtraLarge }
+
+    /// <summary>
+    /// Index into <see cref="GameData.BaseKinds"/>. All bases build the standard ships; special bases have their own
+    /// ones on top. Nobody starts on a special base: they are neutral until someone takes them.
+    /// </summary>
+    public enum BaseKind : byte { Standard, Capital, Void, Support }
 
     /// <summary>Index into <see cref="GameData.Turrets"/>.</summary>
     public enum TurretType : byte { Missile, Laser, Flak }
@@ -14,7 +35,7 @@ namespace Rts.Sim
 
     public enum TurretState : byte { Empty, Building, Active }
 
-    public enum DamageType : byte { Kinetic, Flak, Laser, Explosive, Siege }
+    public enum DamageType : byte { Kinetic, Flak, Laser, Explosive, Siege, Void }
 
     public enum ArmourClass : byte { Light, Medium, Heavy, Structure }
 
@@ -44,14 +65,16 @@ namespace Rts.Sim
 
     public enum OrderType : int
     {
-        Idle, Move, AttackMove, Attack, HoldPosition, Patrol, Capture, Follow
+        Idle, Move, AttackMove, Attack, HoldPosition, Patrol, Capture, Follow,
+        /// <summary>Flies into the end of a wormhole at the position and comes out at the other one.</summary>
+        Enter
     }
 
     public enum CommandType : byte
     {
         None,
         // Unit commands
-        Move, AttackMove, Attack, Stop, HoldPosition, Patrol, Capture, Follow,
+        Move, AttackMove, Attack, Stop, HoldPosition, Patrol, Capture, Follow, OpenWormhole,
         // Base commands
         TrainUnit, CancelTraining, SetRally, ClearRally,
         BuildTurret, CancelTurret, UpgradeBase, CancelUpgrade,
@@ -97,7 +120,11 @@ namespace Rts.Sim
         /// <summary>Nobody can attack or take the base a player started on.</summary>
         HomeBase,
         /// <summary>The base was just captured and cannot be hurt yet.</summary>
-        Protected
+        Protected,
+        /// <summary>The ship used its ability not long ago.</summary>
+        NotReady,
+        /// <summary>Only another kind of base builds this ship.</summary>
+        WrongBase
     }
 
     public enum LoadError : byte

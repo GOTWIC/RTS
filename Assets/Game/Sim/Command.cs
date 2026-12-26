@@ -51,6 +51,13 @@ namespace Rts.Sim
         public static Command Follow(EntityId[] units, int count, EntityId target, bool queued = false) =>
             ForUnits(CommandType.Follow, units, count, queued, default, target);
 
+        /// <summary>
+        /// The first ship in the list that is ready opens a wormhole between itself and the position. To send ships
+        /// through, order them to move to one of its ends.
+        /// </summary>
+        public static Command OpenWormhole(EntityId[] units, int count, Vec2 position) =>
+            ForUnits(CommandType.OpenWormhole, units, count, false, position);
+
         public static Command Train(int baseIndex, UnitType type) =>
             new Command { Type = CommandType.TrainUnit, BaseIndex = baseIndex, ItemType = (int)type };
 

@@ -128,13 +128,14 @@ namespace Rts.Sim
                         for (int w = 0; w < _fogWords; w++) _fogVisible[f * _fogWords + w] |= _fogOwn[g * _fogWords + w];
                     }
                 }
+                ApplyJammers(f);
                 for (int w = f * _fogWords; w < (f + 1) * _fogWords; w++) _fogExplored[w] |= _fogVisible[w];
                 for (int b = 0; b < _baseCount; b++)
                     if (IsVisible(f, _bPos[b])) RememberBase(f, b);
             }
         }
 
-        private void Stamp(ulong[] bits, int faction, Vec2 center, float radius)
+        private void Stamp(ulong[] bits, int faction, Vec2 center, float radius, bool clear = false)
         {
             // A cell counts when its centre is in range. The extra half cell makes up for units that stand in the near
             // half of a cell, so that hardly anything within the stated vision range stays hidden.
@@ -158,13 +159,22 @@ namespace Rts.Sim
                 ulong first = ulong.MaxValue << (x0 & 63), last = ulong.MaxValue >> (63 - (x1 & 63));
                 if (word0 == word1)
                 {
-                    bits[row + word0] |= first & last;
+                    if (clear) bits[row + word0] &= ~(first & last);
+                    else bits[row + word0] |= first & last;
+                    continue;
+                }
+                if (clear)
+                {
+                    bits[row + word0] &= ~first;
+                    for (int w = word0 + 1; w < word1; w++) bits[row + w] = 0;
+                    bits[row + word1] &= ~last;
                     continue;
                 }
                 bits[row + word0] |= first;
                 for (int w = word0 + 1; w < word1; w++) bits[row + w] = ulong.MaxValue;
                 bits[row + word1] |= last;
             }
+            if (clear) return;
             // Nobody is blind to the cell they are in, however small their vision is.
             int x = FogCoordinate(center.X);
             bits[origin + FogCoordinate(center.Z) * _fogRowWords + (x >> 6)] |= 1UL << (x & 63);

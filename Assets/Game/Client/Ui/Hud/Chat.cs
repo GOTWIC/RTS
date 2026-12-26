@@ -65,9 +65,8 @@ namespace Rts.Client.Ui
             channelButton = new UiButton("chat__switch", c => { if (c.Right && channel == ChatChannel.Private) { NextRecipient(1); } else { NextChannel(); } }).With(channelName);
             channelButton.Tip(t =>
             {
-                t.Title = channel == ChatChannel.All ? "Everyone reads this" : channel == ChatChannel.Team ? "Only your clan reads this" : "Only " + hud.NameOf(recipient) + " reads this";
+                t.Title = channel == ChatChannel.Private ? hud.NameOf(recipient) : Words.Name(channel);
                 t.Key = "Tab";
-                t.Body = channel == ChatChannel.Private ? "Arrow up and down pick another player." : "Click or press Tab to switch.";
             });
             input = new UiInput("", ProtocolInfo.MaxChatLength, "Message", "chat__input");
             input.Submitted += _ => { if (Time.frameCount - openedFrame > 1) { Send(); } };
@@ -76,7 +75,7 @@ namespace Rts.Client.Ui
 
             unreadText = Ui.Text("", "chat__unread number");
             hint = new UiButton("chat__hint", _ => Open()).With(new IconView(Icon.Chat), Ui.Text("Enter", "key"), unreadText);
-            hint.Tip("Chat", "Open the messages and write one.", "Enter");
+            hint.Tip("Chat", null, "Enter");
 
             this.With(list, moreButton, bar, hint);
             ShowOpen();
@@ -152,7 +151,7 @@ namespace Rts.Client.Ui
         private void ShowBelow()
         {
             moreButton.Show(open && below > 0);
-            if (below > 0) { moreText.text = below + " new " + Words.Plural(below, "message"); }
+            if (below > 0) { moreText.text = below + " new"; }
         }
 
         private void ShowChannel()
@@ -230,7 +229,7 @@ namespace Rts.Client.Ui
 
             bool own = message.From == hud.Faction, system = message.Channel == ChatChannel.System || message.From == 0;
             line.At = Time.unscaledTime;
-            line.Clock = hud.Text.Clear().Add("Sent at ").AddClock((int)hud.MatchSeconds).Add(" match time, ").ToString() + DateTime.Now.ToString("HH:mm");
+            line.Clock = hud.Text.Clear().AddClock((int)hud.MatchSeconds).ToString();
             line.Sender = system || own ? 0 : message.From;
             line.Faded = false;
             line.style.opacity = 1f;

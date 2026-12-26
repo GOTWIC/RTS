@@ -60,7 +60,7 @@ namespace Rts.Session
         {
             w.Write((uint)c.Type, 5);
             w.WriteBool(c.Queued);
-            bool forUnits = c.Type >= CommandType.Move && c.Type <= CommandType.Follow;
+            bool forUnits = c.Type >= CommandType.Move && c.Type <= CommandType.OpenWormhole;
             if (forUnits)
             {
                 w.WriteVar((uint)c.UnitCount);
@@ -81,7 +81,7 @@ namespace Rts.Session
         public static bool TryReadCommand(ref BitReader r, int maxUnits, out Command c)
         {
             c = new Command { Type = (CommandType)r.Read(5), Queued = r.ReadBool() };
-            bool forUnits = c.Type >= CommandType.Move && c.Type <= CommandType.Follow;
+            bool forUnits = c.Type >= CommandType.Move && c.Type <= CommandType.OpenWormhole;
             if (forUnits)
             {
                 uint count = r.ReadVar();
@@ -143,7 +143,8 @@ namespace Rts.Session
         public static bool IsEffect(SimEventType type) =>
             type == SimEventType.ShotFired || type == SimEventType.Hit || type == SimEventType.Explosion || type == SimEventType.Repairing;
 
-        private static bool IsAimed(SimEventType type) => type == SimEventType.ShotFired || type == SimEventType.Repairing;
+        private static bool IsAimed(SimEventType type) => 
+            type == SimEventType.ShotFired || type == SimEventType.Repairing || type == SimEventType.WormholeOpened || type == SimEventType.UnitWarped;
 
         // Economy ------------------------------------------------------------------------------
 
@@ -156,6 +157,16 @@ namespace Rts.Session
             WriteFloat(w, f.Energy);
             WriteFloat(w, f.MetalPerSecond);
             WriteFloat(w, f.EnergyPerSecond);
+            // Few ever have a void base
+            bool hasVoid = f.VoidStorage > 0 || f.Void > 0f;
+            w.WriteBool(hasVoid);
+            if (hasVoid)
+            {
+                WriteFloat(w, f.Void);
+                WriteFloat(w, f.VoidPerSecond);
+                w.WriteSignedVar(f.VoidStorage);
+                WriteFloat(w, f.WormholePrice);
+            }
             w.WriteSignedVar(f.MetalStorage);
             w.WriteSignedVar(f.EnergyStorage);
             w.WriteSignedVar(f.Population);
@@ -192,16 +203,23 @@ namespace Rts.Session
                 Metal = ReadFloat(ref r),
                 Energy = ReadFloat(ref r),
                 MetalPerSecond = ReadFloat(ref r),
-                EnergyPerSecond = ReadFloat(ref r),
-                MetalStorage = r.ReadSignedVar(),
-                EnergyStorage = r.ReadSignedVar(),
-                Population = r.ReadSignedVar(),
-                PopulationQueued = r.ReadSignedVar(),
-                PopulationCap = r.ReadSignedVar(),
-                BaseCount = r.ReadSignedVar(),
-                UnitCount = r.ReadSignedVar(),
-                ConquerorCount = r.ReadSignedVar()
+                EnergyPerSecond = ReadFloat(ref r)
             };
+            if (r.ReadBool())
+            {
+                f.Void = ReadFloat(ref r);
+                f.VoidPerSecond = ReadFloat(ref r);
+                f.VoidStorage = r.ReadSignedVar();
+                f.WormholePrice = ReadFloat(ref r);
+            }
+            f.MetalStorage = r.ReadSignedVar();
+            f.EnergyStorage = r.ReadSignedVar();
+            f.Population = r.ReadSignedVar();
+            f.PopulationQueued = r.ReadSignedVar();
+            f.PopulationCap = r.ReadSignedVar();
+            f.BaseCount = r.ReadSignedVar();
+            f.UnitCount = r.ReadSignedVar();
+            f.ConquerorCount = r.ReadSignedVar();
             f.Stats = new FactionStats
             {
                 UnitsBuilt = r.ReadSignedVar(),

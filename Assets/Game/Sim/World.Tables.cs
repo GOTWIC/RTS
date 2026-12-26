@@ -54,6 +54,17 @@ namespace Rts.Sim
             public int Armour;
             public int Population;
             public int FormationRank;
+            public int Size;
+            public float ShieldRadius;
+            public float ShieldReduction;
+            public float ShieldHp;
+            public float ShieldRecharge;
+            public float JamRadius;
+            public int CloakTicks; // 0 for ships without a cloak
+            public int HangarSize;
+            public bool IsCraft;
+            public bool HasSecondary;
+            public bool OpensWormholes;
             public bool HasWeapon;
             public bool CanRepair;
             public bool CanCapture;
@@ -80,6 +91,10 @@ namespace Rts.Sim
             public float Splash;
             public float Scatter;
             public float ArcCos;
+            public float VoidCost;
+            public int DisableTicks;
+            public int SmallestTarget;
+            public bool IgnoresShields;
         }
 
         // Derived from units, bases and queues; rebuilt after a load instead of saved.
@@ -96,15 +111,18 @@ namespace Rts.Sim
             public float EnergyPerSecond;
             public int MetalStorage;
             public int EnergyStorage;
+            public float VoidPerSecond;
+            public int VoidStorage;
+            public int VoidBases;
         }
 
         private UnitRuntime[] _unitStats;
         private float[] _unitRadius;
         private readonly float[] _noRadius = new float[256];
         private TurretRuntime[] _turretStats;
-        private WeaponRuntime[] _weapons; // Unit types first, then turret types
+        private WeaponRuntime[] _weapons; // Unit types, then turret types, then the second weapons of unit types
         private float[] _damageTable; // damage type * ArmourClassCount + armour
-        private Vec2[] _turretOffsets;
+        private Vec2[] _turretDirections;
         private float _largestUnitRadius;
         private float _baseGridReach;
 
@@ -114,7 +132,7 @@ namespace Rts.Sim
             _unitStats = new UnitRuntime[unitTypes];
             _unitRadius = new float[unitTypes];
             _turretStats = new TurretRuntime[turretTypes];
-            _weapons = new WeaponRuntime[unitTypes + turretTypes];
+            _weapons = new WeaponRuntime[unitTypes * 2 + turretTypes];
             float longestReach = 0f;
 
             for (int t = 0; t < unitTypes; t++)
@@ -123,7 +141,7 @@ namespace Rts.Sim
                 float turn = TurnPerTick(def.TurnRateDegrees);
                 bool armed = def.Weapon != null;
                 bool repairs = !armed && def.RepairPerSecond > 0f && def.RepairRange > 0f;
-                float engage = armed ? def.Weapon.Range : repairs ? def.RepairRange : 0f;
+                float engage = armed ? def.Weapon.Range : repairs ? def.RepairRange : def.Hangar != null ? def.Hangar.Range : 0f;
                 _unitStats[t] = new UnitRuntime
                 {
                     Speed = def.Speed,
@@ -142,6 +160,17 @@ namespace Rts.Sim
                     Armour = (int)def.Armour,
                     Population = def.Population,
                     FormationRank = def.FormationRank,
+                    Size = (int)def.Size,
+                    ShieldRadius = def.Shield != null ? def.Shield.Radius : 0f,
+                    ShieldReduction = def.Shield != null ? def.Shield.Reduction : 0f,
+                    ShieldHp = def.Shield != null ? def.Shield.Hp : 0f,
+                    ShieldRecharge = def.Shield != null ? def.Shield.Recharge : 0f,
+                    JamRadius = def.JamRadius,
+                    CloakTicks = (int)MathF.Ceiling(def.CloakDelay * _config.TickRate),
+                    HangarSize = def.Hangar != null ? def.Hangar.Capacity : 0,
+                    IsCraft = def.IsCraft,
+                    HasSecondary = def.Secondary != null,
+                    OpensWormholes = def.OpensWormholes,
                     HasWeapon = armed,
                     CanRepair = repairs,
                     CanCapture = def.CanCapture
@@ -154,6 +183,9 @@ namespace Rts.Sim
                     _weapons[t] = ToRuntime(def.Weapon);
                     longestReach = MathF.Max(longestReach, def.Weapon.SplashRadius);
                 }
+                if (def.Secondary == null) continue;
+                _weapons[SecondaryWeapon(t)] = ToRuntime(def.Secondary);
+                longestReach = MathF.Max(longestReach, MathF.Max(def.Secondary.Range, def.Secondary.SplashRadius));
             }
             for (int t = 0; t < turretTypes; t++)
             {
@@ -173,14 +205,17 @@ namespace Rts.Sim
                 for (int a = 0; a < GameData.ArmourClassCount; a++)
                     _damageTable[d * GameData.ArmourClassCount + a] = _data.DamageTable[d, a];
 
-            _turretOffsets = new Vec2[TurretSlots];
+            _turretDirections = new Vec2[TurretSlots];
             for (int s = 0; s < TurretSlots; s++)
             {
                 float angle = MathF.PI * 2f * s / TurretSlots;
-                _turretOffsets[s] = new Vec2(MathF.Sin(angle), MathF.Cos(angle)) * _data.TurretRingRadius;
+                _turretDirections[s] = new Vec2(MathF.Sin(angle), MathF.Cos(angle));
             }
             // Anything a weapon can touch at a base must be found from the shooter's cell.
-            _baseGridReach = longestReach + MathF.Max(0f, _data.TurretRingRadius + _data.TurretRadius - _data.BaseRadius) + 1f;
+            float beyond = 0f;
+            for (int k = 0; k < BaseKindCount; k++)
+                beyond = MathF.Max(beyond, _data.RingOf((BaseKind)k) + _data.TurretRadius - _data.RadiusOf((BaseKind)k));
+            _baseGridReach = longestReach + beyond + 1f;
         }
 
         private float TurnPerTick(float degreesPerSecond) =>
@@ -197,6 +232,10 @@ namespace Rts.Sim
             Speed = def.ProjectileSpeed,
             Splash = def.SplashRadius,
             Scatter = def.Scatter,
+            VoidCost = def.VoidCost,
+            DisableTicks = (int)MathF.Round(def.DisableSeconds * _config.TickRate),
+            SmallestTarget = (int)def.SmallestTarget,
+            IgnoresShields = def.IgnoresShields,
             ArcCos = def.FireArcDegrees >= 360f ? -2f : MathF.Cos(def.FireArcDegrees * 0.5f * SimMath.DegToRad)
         };
 
@@ -204,9 +243,9 @@ namespace Rts.Sim
         public WeaponDef GetWeapon(int weaponIndex)
         {
             if (weaponIndex < 0 || weaponIndex >= _weapons.Length) return null;
-            return weaponIndex < _data.Units.Length
-                ? _data.Units[weaponIndex].Weapon
-                : _data.Turrets[weaponIndex - _data.Units.Length].Weapon;
+            return _data.WeaponAt(weaponIndex);
         }
+
+        private int SecondaryWeapon(int type) => _data.Units.Length + _data.Turrets.Length + type;
     }
 }

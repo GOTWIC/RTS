@@ -21,6 +21,10 @@ namespace Rts.Client
         /// <summary>1 right after a hit, then fades.</summary>
         public float Flash;
         public byte Flags;
+        public byte Extra;
+        /// <summary>How far its cloak covers it, 0 to 1. Only ever above 0 for ships of the player's own side.</summary>
+        public float Cloak;
+        public bool IsDisabled => UnitBits.IsDisabled(Flags);
         /// <summary>Seconds since it was first seen. Large for everything that was there from the start.</summary>
         public float Age;
     }
@@ -35,11 +39,15 @@ namespace Rts.Client
         {
             public float Bank;
             public float Flash;
+            public float Cloak;
             public float Hp;
             public int Seen;
             public float Age;
             public UnitView View;
         }
+
+        // World units per second. The fastest ships do about a hundred
+        private const float JumpSpeed = 400f;
 
         private readonly ClientGame game;
         private readonly List<UnitView> units = new List<UnitView>();
@@ -150,6 +158,11 @@ namespace Rts.Client
             var end = new Vector3(q.Position(b.X), 0f, q.Position(b.Z));
             float yawA = Quantizer.Angle(a.Heading) * Mathf.Rad2Deg;
             float turn = Mathf.DeltaAngle(yawA, Quantizer.Angle(b.Heading) * Mathf.Rad2Deg);
+            // Nothing flies this fast: it went through a wormhole and is at one end or the other, never in between
+            if ((end - start).sqrMagnitude > JumpSpeed * JumpSpeed * seconds * seconds)
+            {
+                if (t < 1f) { end = start; turn = 0f; } else { start = end; yawA += turn; turn = 0f; }
+            }
 
             var view = new UnitView
             {
@@ -160,11 +173,12 @@ namespace Rts.Client
                 Yaw = yawA + turn * t,
                 Velocity = (end - start) / seconds,
                 Hp = Mathf.Lerp(Quantizer.Fraction(a.Hp), Quantizer.Fraction(b.Hp), t),
-                Flags = b.Flags
+                Flags = b.Flags, Extra = b.Extra
             };
 
             bool known = memory.TryGetValue(b.Id, out Memory m);
-            if (!known) { m.Hp = view.Hp; m.Age = hasDrawn ? 0f : 1000f; }
+            float cloak = UnitBits.IsCloaked(b.Flags) ? 1f : 0f;
+            if (!known) { m.Hp = view.Hp; m.Age = hasDrawn ? 0f : 1000f; m.Cloak = cloak; }
             else { m.Age += deltaTime; }
             view.Age = m.Age;
             if (view.Hp < m.Hp - 0.002f) { m.Flash = 1f; }
@@ -175,6 +189,8 @@ namespace Rts.Client
             m.Seen = frame;
             view.Bank = m.Bank;
             view.Flash = m.Flash;
+            m.Cloak = Mathf.MoveTowards(m.Cloak, cloak, deltaTime * (cloak > 0f ? 0.8f : 3f));
+            view.Cloak = m.Cloak;
             m.View = view;
             memory[b.Id] = m;
 

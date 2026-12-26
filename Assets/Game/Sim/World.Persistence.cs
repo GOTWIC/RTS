@@ -7,7 +7,7 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
-        private const int SaveVersion = 2;
+        private const int SaveVersion = 3;
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -122,6 +122,7 @@ namespace Rts.Sim
             SameOrFail(s, _data.Units.Length);
             SameOrFail(s, _data.Turrets.Length);
             SameOrFail(s, _data.BaseTiers.Length);
+            SameOrFail(s, BaseKindCount);
         }
 
         private static void SameOrFail<T>(StateStream s, T expected) where T : unmanaged, IEquatable<T>
@@ -141,6 +142,7 @@ namespace Rts.Sim
             SyncBases(s);
             SyncUnits(s);
             SyncProjectiles(s);
+            SyncWormholes(s);
             SyncVision(s);
         }
 
@@ -158,11 +160,12 @@ namespace Rts.Sim
             s.Sync(_fAlliance, factions);
             s.Sync(_fMetal, factions);
             s.Sync(_fEnergy, factions);
+            s.Sync(_fVoid, factions);
             s.Sync(_fStats, factions);
             for (int f = 0; f < factions; f++)
             {
                 s.Check(_fState[f] <= (byte)FactionState.Eliminated && _fController[f] <= (byte)FactionController.Ai);
-                s.Check(_fAlliance[f] >= 0 && IsAmount(_fMetal[f]) && IsAmount(_fEnergy[f]));
+                s.Check(_fAlliance[f] >= 0 && IsAmount(_fMetal[f]) && IsAmount(_fEnergy[f]) && IsAmount(_fVoid[f]));
             }
             s.Check(_fAlliance[Neutral] == 0);
         }
@@ -175,6 +178,7 @@ namespace Rts.Sim
             s.Sync(_bPos, count);
             s.Sync(_bOwner, count);
             s.Sync(_bTier, count);
+            s.Sync(_bKind, count);
             s.Sync(_bUpgrade, count);
             s.Sync(_bHasRally, count);
             s.Sync(_bRally, count);
@@ -205,6 +209,7 @@ namespace Rts.Sim
                 s.Check(IsInsideMap(_bPos[b]) && IsInsideMap(_bRally[b]) && _bRallyCount[b] >= 0);
                 s.Check(_bHome[b] <= 1 && _bProtectedUntil[b] >= 0 && _bShieldDownUntil[b] >= 0 && _bShieldHit[b] >= 0 && IsAmount(_bShield[b]));
                 _bShield[b] = MathF.Min(_bShield[b], LevelOf(b, StructureType.Shield).ShieldHp);
+                s.Check(_bKind[b] < BaseKindCount);
                 s.Check(_bOwner[b] <= _factionCapacity && _bCapturer[b] <= _factionCapacity);
                 s.Check(_bOwner[b] == Neutral || IsAliveFaction(_bOwner[b]));
                 s.Check(_bTier[b] >= 0 && _bTier[b] < _data.BaseTiers.Length && _bQueueCount[b] >= 0 && _bQueueCount[b] <= ProductionSlots);
@@ -264,6 +269,18 @@ namespace Rts.Sim
             s.Sync(_uStuckFrom, high);
             s.Sync(_uStuckStrikes, high);
             s.Sync(_uDetour, high);
+            s.Sync(_uDisabledUntil, high);
+            s.Sync(_uVisibleUntil, high);
+            s.Sync(_uShield, high);
+            s.Sync(_uShieldDownUntil, high);
+            s.Sync(_uShieldHit, high);
+            s.Sync(_uCarrier, high);
+            s.Sync(_uAboard, high);
+            s.Sync(_uAway, high);
+            s.Sync(_uHangarWork, high);
+            s.Sync(_uTarget2, high);
+            s.Sync(_uNextFire2, high);
+            s.Sync(_uReadyAt, high);
             for (int i = 0; i < high; i++)
             {
                 s.Check(_uQueueCount[i] <= _config.MaxQueuedOrders);
@@ -275,6 +292,8 @@ namespace Rts.Sim
                 s.Check(_uFaction[i] == Neutral || IsAliveFaction(_uFaction[i]));
                 s.Check(IsInsideMap(_uPos[i]) && IsInsideMap(_uGuard[i]) && _uStuckFrom[i].IsFinite && IsDirection(_uFacing[i], false));
                 s.Check(IsAmount(_uSpeed[i]) && IsAmount(_uHp[i]) && _uHp[i] > 0f && _uEngage[i] <= EngageReturning && _uDetour[i] != sbyte.MinValue);
+                s.Check(_uDisabledUntil[i] >= 0 && _uVisibleUntil[i] >= 0 && _uShieldDownUntil[i] >= 0 && _uShieldHit[i] >= 0 && _uReadyAt[i] >= 0);
+                s.Check(IsAmount(_uShield[i]) && IsAmount(_uHangarWork[i]) && _uAboard[i] <= 15 && _uAway[i] <= 15);
                 CheckOrder(s, _uOrder[i]);
                 for (int k = 0; k < _uQueueCount[i]; k++) CheckOrder(s, _uQueue[first + k]);
             }
@@ -282,7 +301,7 @@ namespace Rts.Sim
 
         private void CheckOrder(StateStream s, in Order order)
         {
-            s.Check(order.Type >= OrderType.Idle && order.Type <= OrderType.Follow);
+            s.Check(order.Type >= OrderType.Idle && order.Type <= OrderType.Enter);
             s.Check(IsInsideMap(order.Position) && IsInsideMap(order.Origin) && IsAmount(order.SpeedCap));
             // Orders index bases directly, unlike other targets, which are looked up safely every time.
             if (order.Target.Kind == EntityKind.Base || order.Type == OrderType.Capture)
@@ -311,6 +330,17 @@ namespace Rts.Sim
             }
         }
 
+        private void SyncWormholes(StateStream s)
+        {
+            s.Sync(_wEnd, MaxWormholes);
+            s.Sync(_wFaction, MaxWormholes);
+            s.Sync(_wNear, MaxWormholes);
+            s.Sync(_wFar, MaxWormholes);
+            s.Sync(_wPassed, MaxWormholes);
+            for (int w = 0; w < MaxWormholes && !s.IsWriting; w++)
+                s.Check(_wEnd[w] >= 0 && _wPassed[w] >= 0 && _wFaction[w] <= _factionCapacity && IsInsideMap(_wNear[w]) && IsInsideMap(_wFar[w]));
+        }
+
         private void SyncVision(StateStream s)
         {
             for (int f = 0; f <= _factionCapacity; f++)
@@ -332,6 +362,12 @@ namespace Rts.Sim
             for (int t = 0; t < _baseCount * TurretSlots; t++)
                 if (_tState[t] == (byte)TurretState.Active) _bActiveTurrets[t / TurretSlots]++;
             for (int f = 0; f <= _factionCapacity; f++) RecomputeTotals(f);
+            Array.Clear(_uAway, 0, _units.High);
+            for (int i = 0; i < _units.High; i++)
+            {
+                int carrier = _units.Alive[i] != 0 && _unitStats[_uType[i]].IsCraft ? _units.Resolve(_uCarrier[i]) : -1;
+                if (carrier >= 0 && _uAway[carrier] < 15) _uAway[carrier]++;
+            }
             for (int i = 0; i < _units.High; i++)
             {
                 if (_units.Alive[i] == 0) continue;
@@ -339,6 +375,8 @@ namespace Rts.Sim
                 ref readonly UnitRuntime stats = ref _unitStats[_uType[i]];
                 // Balance changes may have lowered the maximum.
                 _uHp[i] = MathF.Min(_uHp[i], stats.MaxHp);
+                _uShield[i] = MathF.Min(_uShield[i], stats.ShieldHp);
+                _uAboard[i] = (byte)Math.Min(_uAboard[i], stats.HangarSize);
                 totals.Units++;
                 totals.Population += stats.Population;
                 if (stats.CanCapture) totals.Conquerors++;

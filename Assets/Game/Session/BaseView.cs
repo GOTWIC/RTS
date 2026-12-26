@@ -82,7 +82,7 @@ namespace Rts.Session
 
         private static int ReadTime(ref BitReader r) => r.ReadBool() ? (int)Math.Min(r.ReadVar(), int.MaxValue) : 0;
 
-        /// <summary>Reads into the entry of the array that the message names. Position is fixed and kept.</summary>
+        /// <summary>Reads into the entry of the array that the message names. Position and kind are fixed and kept.</summary>
         public static bool TryRead(ref BitReader r, in Quantizer q, BaseView[] bases, out int index)
         {
             index = (int)r.ReadVar();
@@ -90,7 +90,7 @@ namespace Rts.Session
             BaseView view = bases[index];
             var info = new BaseInfo
             {
-                Index = index, Id = EntityId.ForBase(index), Position = view.Info.Position, IsExplored = r.ReadBool()
+                Index = index, Id = EntityId.ForBase(index), Position = view.Info.Position, Kind = view.Info.Kind, IsExplored = r.ReadBool()
             };
 
             Array.Clear(view.Turrets, 0, view.Turrets.Length);

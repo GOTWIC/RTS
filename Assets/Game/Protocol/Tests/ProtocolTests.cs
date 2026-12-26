@@ -12,7 +12,7 @@ namespace Rts.Protocol.Tests
         private static EntityState RandomState(Random random, uint id) => new EntityState
         {
             Id = id, Kind = (byte)random.Next(12), Owner = (ushort)random.Next(120), X = (ushort)random.Next(65536),
-            Z = (ushort)random.Next(65536), Heading = (byte)random.Next(256), Hp = (byte)random.Next(1, 256), Flags = (byte)random.Next(256)
+            Z = (ushort)random.Next(65536), Heading = (byte)random.Next(256), Hp = (byte)random.Next(1, 256), Flags = (byte)random.Next(256), Extra = (byte)(random.Next(4) == 0 ? random.Next(256) : 0)
         };
 
         // Moves, damages, adds and removes entities like a battle does
@@ -30,7 +30,7 @@ namespace Rts.Protocol.Tests
                 }
                 if (random.Next(100) < 10) { s.Hp = (byte)random.Next(1, 256); }
                 if (random.Next(100) < 2) { s.Owner = (ushort)random.Next(65536); }
-                if (random.Next(100) < 2) { s.Flags = (byte)random.Next(256); s.Kind = (byte)random.Next(256); }
+                if (random.Next(100) < 2) { s.Flags = (byte)random.Next(256); s.Extra = (byte)random.Next(256); s.Kind = (byte)random.Next(256); }
                 world[i] = s;
             }
             for (int i = random.Next(6); i > 0; i--) { world.Insert(random.Next(world.Count + 1), RandomState(random, nextId)); nextId += (uint)random.Next(1, 500); }

@@ -47,6 +47,7 @@ namespace Rts.Sim
                 case CommandType.HoldPosition:
                 case CommandType.Capture:
                 case CommandType.Follow:
+                case CommandType.OpenWormhole:
                     return ApplyToUnits(faction, command);
                 case CommandType.TrainUnit:
                 case CommandType.CancelTraining:
@@ -153,7 +154,8 @@ namespace Rts.Sim
 
         private RejectReason Train(int faction, int b, int type)
         {
-            if (type < 0 || type >= _unitStats.Length) return RejectReason.InvalidType;
+            if (type < 0 || type >= _unitStats.Length || _unitStats[type].IsCraft) return RejectReason.InvalidType;
+            if (!_data.CanBuild((BaseKind)_bKind[b], (UnitType)type)) return RejectReason.WrongBase;
             if (_bQueueCount[b] >= ProductionSlots) return RejectReason.QueueFull;
             ref readonly FactionTotals totals = ref _fTotals[faction];
             if (totals.Population + totals.PopulationQueued + _unitStats[type].Population > totals.PopulationCap)
@@ -172,7 +174,7 @@ namespace Rts.Sim
                 return RejectReason.InvalidUnitList;
             if (command.UnitCount > _config.MaxUnitsPerCommand) return RejectReason.TooManyUnits;
             bool needsPosition = command.Type == CommandType.Move || command.Type == CommandType.AttackMove ||
-                                 command.Type == CommandType.Patrol;
+                                 command.Type == CommandType.Patrol || command.Type == CommandType.OpenWormhole;
             if (needsPosition && !command.Position.IsFinite) return RejectReason.InvalidPosition;
 
             int count = 0;
@@ -185,11 +187,24 @@ namespace Rts.Sim
             for (int k = 0; k < command.UnitCount; k++)
             {
                 int i = ResolveUnit(command.Units[k]);
-                if (i < 0 || _uFaction[i] != faction || _commandStamp[i] == _commandStampValue) continue;
+                if (i < 0 || _uFaction[i] != faction || _unitStats[_uType[i]].IsCraft || _commandStamp[i] == _commandStampValue) continue;
                 _commandStamp[i] = _commandStampValue;
                 _commandUnits[count++] = i;
             }
             if (count == 0) return RejectReason.NoValidUnits;
+            if (command.Type == CommandType.OpenWormhole) return OpenWormhole(faction, count, command.Position);
+
+            // Moving to the end of a wormhole means going through it.
+            bool enters = false;
+            Vec2 entrance = default;
+            if (command.Type == CommandType.Move || command.Type == CommandType.AttackMove)
+            {
+                int w = WormholeAt(command.Position, _data.WormholeRadius, out bool isNear);
+                if (w >= 0) entrance = isNear ? _wNear[w] : _wFar[w];
+                enters = w >= 0 && CanSee(faction, _wFaction[w], entrance);
+                if (enters) count = KeepUnits(count, 3);
+                if (count == 0) return RejectReason.WrongUnitType;
+            }
 
             Vec2 targetPosition = default;
             if (command.Type == CommandType.Attack || command.Type == CommandType.Capture)
@@ -229,6 +244,13 @@ namespace Rts.Sim
                 count = KeepUnits(count, 2);
                 if (count == 0 && before > 0) return RejectReason.OrderQueueFull;
             }
+
+            for (int k = 0; k < count && enters; k++)
+            {
+                int i = _commandUnits[k];
+                Give(i, new Order { Type = OrderType.Enter, Position = entrance, SpeedCap = _unitStats[_uType[i]].Speed }, command.Queued);
+            }
+            if (enters) return RejectReason.None;
 
             switch (command.Type)
             {
@@ -293,14 +315,15 @@ namespace Rts.Sim
             return i >= 0 && AreAllied(faction, _uFaction[i]);
         }
 
-        // Filters _commandUnits in place. Rule 0: armed. 1: can capture. 2: has room for another queued order.
+        // Filters _commandUnits in place. Rule 0: armed. 1: can capture. 2: has room for another queued order. 3: fits a wormhole.
         private int KeepUnits(int count, int rule)
         {
             int kept = 0;
             for (int k = 0; k < count; k++)
             {
                 int i = _commandUnits[k];
-                bool keep = rule == 0 ? _unitStats[_uType[i]].HasWeapon
+                bool keep = rule == 0 ? _unitStats[_uType[i]].HasWeapon || _unitStats[_uType[i]].HangarSize > 0
+                    : rule == 3 ? _unitStats[_uType[i]].Size < (int)ShipSize.ExtraLarge
                     : rule == 1 ? _unitStats[_uType[i]].CanCapture
                     : _uOrder[i].Type == OrderType.Idle || _uQueueCount[i] < _config.MaxQueuedOrders;
                 if (keep) _commandUnits[kept++] = i;
@@ -337,6 +360,10 @@ namespace Rts.Sim
                 ref readonly Order order = ref (k < 0 ? ref _uOrder[i] : ref _uQueue[i * _config.MaxQueuedOrders + k]);
                 if (order.Type == OrderType.Move || order.Type == OrderType.AttackMove || order.Type == OrderType.Patrol ||
                     order.Type == OrderType.Capture) return order.Position;
+                // It comes out somewhere at the other end.
+                if (order.Type != OrderType.Enter) continue;
+                int w = WormholeAt(order.Position, 1f, out bool isNear);
+                if (w >= 0) return isNear ? _wFar[w] : _wNear[w];
             }
             return _uPos[i];
         }
@@ -349,33 +376,68 @@ namespace Rts.Sim
         /// </summary>
         private void OrderFormation(OrderType type, int count, Vec2 destination, bool queued)
         {
-            float slowest = float.MaxValue, largest = 0f;
+            float slowest = float.MaxValue;
             Vec2 center = default;
             for (int k = 0; k < count; k++)
             {
                 int i = _commandUnits[k];
                 slowest = MathF.Min(slowest, _unitStats[_uType[i]].Speed);
-                largest = MathF.Max(largest, _unitStats[_uType[i]].Radius);
                 center += LastWaypoint(i, queued);
             }
             center *= 1f / count;
             destination = ClampToMap(destination, 0f);
             Vec2 forward = (destination - center).NormalizedOr(_uFacing[_commandUnits[0]]);
+
+            // Capital ships would stretch the diamond of the others, so they make one of their own behind it.
+            int small = 0;
+            for (int k = 0; k < count; k++)
+            {
+                int i = _commandUnits[k];
+                if (_unitStats[_uType[i]].Size == (int)ShipSize.ExtraLarge) continue;
+                _commandUnits[k] = _commandUnits[small];
+                _commandUnits[small++] = i;
+            }
+            float gap = 0f;
+            if (small > 0 && small < count) gap = (DiamondDepth(0, small) + DiamondDepth(small, count - small)) * 0.5f;
+            if (small > 0) PlaceDiamond(type, 0, small, center, destination + forward * (gap * 0.5f), forward, slowest, queued);
+            if (small < count) PlaceDiamond(type, small, count - small, center, destination - forward * (gap * 0.5f), forward, slowest, queued);
+        }
+
+        // Room between two ships in a formation of these.
+        private float SpacingOf(int from, int count)
+        {
+            float largest = 0f;
+            for (int k = from; k < from + count; k++) largest = MathF.Max(largest, _unitStats[_uType[_commandUnits[k]]].Radius);
+            return largest * 2f * FormationSpacing;
+        }
+
+        // From the first row to the last, with half a gap at both ends.
+        private float DiamondDepth(int from, int count)
+        {
+            int side = DiamondSide(count), rows = 0;
+            for (int left = count; left > 0; rows++) left -= Math.Min(left, DiamondRow(rows, side, count));
+            return rows * SpacingOf(from, count) * 0.70710678f + SpacingOf(from, count) * 0.3f;
+        }
+
+        private static int DiamondSide(int count) => Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(count) - 1e-4f));
+
+        private void PlaceDiamond(OrderType type, int from, int count, Vec2 center, Vec2 destination, Vec2 forward, float slowest, bool queued)
+        {
             Vec2 right = new Vec2(forward.Z, -forward.X);
 
             // Front to back: by rank first, then by who is ahead now.
-            for (int k = 0; k < count; k++)
+            for (int k = from; k < from + count; k++)
             {
                 int i = _commandUnits[k];
                 float ahead = Vec2.Dot(LastWaypoint(i, queued) - center, forward) / (_half * 8f); // Within -1..1
                 _commandKeys[k] = _unitStats[_uType[i]].FormationRank * 4f - ahead;
             }
-            Array.Sort(_commandKeys, _commandUnits, 0, count);
+            Array.Sort(_commandKeys, _commandUnits, from, count);
 
             // Rows of 1, 2, ... side, ... 2, 1 ships, each half a gap further out than the one before: a square on its
             // corner. When the last rows stay empty the diamond has a blunt tail. Two ships fly side by side.
-            int side = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(count) - 1e-4f));
-            float spacing = largest * 2f * FormationSpacing;
+            int side = DiamondSide(count);
+            float spacing = SpacingOf(from, count);
             float across = spacing * 1.41421356f, along = spacing * 0.70710678f;
             float depth = 0f;
             for (int row = 0, left = count; left > 0; row++)
@@ -386,9 +448,9 @@ namespace Rts.Sim
             }
             depth /= count; // The middle of the ships, not of the full diamond, goes to the destination
             float travel = MathF.Max(1f, (destination - center).Length);
-            for (int row = 0, first = 0; first < count; row++)
+            for (int row = 0, first = from; first < from + count; row++)
             {
-                int inRow = Math.Min(DiamondRow(row, side, count), count - first);
+                int inRow = Math.Min(DiamondRow(row, side, count), from + count - first);
                 for (int k = first; k < first + inRow; k++)
                     _commandKeys[k] = Vec2.Dot(LastWaypoint(_commandUnits[k], queued), right);
                 Array.Sort(_commandKeys, _commandUnits, first, inRow);
@@ -416,16 +478,17 @@ namespace Rts.Sim
         {
             Vec2 position = _bPos[target.Index];
             Vec2 center = default;
-            float slowest = float.MaxValue;
+            float slowest = float.MaxValue, largest = OrdinaryRadius;
             for (int k = 0; k < count; k++)
             {
                 center += LastWaypoint(_commandUnits[k], queued);
+                largest = MathF.Max(largest, _unitRadius[_uType[_commandUnits[k]]]);
                 slowest = MathF.Min(slowest, _unitStats[_uType[_commandUnits[k]]].Speed);
             }
             Vec2 side = (center * (1f / count) - position).NormalizedOr(new Vec2(0f, 1f));
-            float spacing = _largestUnitRadius * 2f * FormationSpacing;
-            float inner = _data.BaseRadius + _largestUnitRadius + ObstacleMargin + 2f;
-            float outer = MathF.Max(inner, _data.CaptureRadius - _largestUnitRadius);
+            float spacing = largest * 2f * FormationSpacing;
+            float inner = _obstacleRadius[target.Index] + largest + ObstacleMargin + 2f;
+            float outer = MathF.Max(inner, _data.CaptureRadiusOf((BaseKind)_bKind[target.Index]) - largest);
             int ring = 0, used = 0;
             for (int k = 0; k < count; k++)
             {

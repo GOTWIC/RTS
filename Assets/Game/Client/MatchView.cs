@@ -36,9 +36,12 @@ namespace Rts.Client
         private readonly Dictionary<uint, int> turretSlots = new Dictionary<uint, int>();
         private readonly HashSet<uint> living = new HashSet<uint>();
         // The building pad that new ships left from; their own place when they came from elsewhere
-        private readonly Dictionary<uint, Vector3> launches = new Dictionary<uint, Vector3>();
+        private readonly Dictionary<uint, (Vector3 Pad, float Leave)> launches = new Dictionary<uint, (Vector3, float)>();
         private float[] padProgress = Array.Empty<float>(), padBusyUntil = Array.Empty<float>();
-        private ShieldDome shields;
+        private ShieldBubbles shields;
+        private WormholeView wormholes;
+        // Ships of this frame whose shield is up
+        private readonly List<UnitView> shieldShips = new List<UnitView>();
         private Func<bool> pointerOverUi = () => false, typing = () => false;
         private float time, pruneTimer, waited, savedShadowDistance, pixel = 0.1f;
         private bool ready;
@@ -88,12 +91,7 @@ namespace Rts.Client
             {
                 if (turretSlots.TryGetValue(id.Value, out int slot)) { turretAim[slot] = YawTo(TurretPlace(slot), goal); }
             };
-            effects.TurretHit += (id, from) =>
-            {
-                if (!turretSlots.TryGetValue(id.Value, out int slot)) { return; }
-                BaseInfo info = Game.Bases[slot / 6].Info;
-                if (HasShield(info)) { shields.Hit(info.Index, new Vector3(info.Position.X, 0f, info.Position.Z), from, time); }
-            };
+            effects.ShieldHit += OnShieldHit;
             input = new PlayerInput(this, cam);
 
             link.Connected += () => Game.SendHello(playerName, token, spectate);
@@ -122,7 +120,9 @@ namespace Rts.Client
             padProgress = new float[Game.Bases.Length];
             padBusyUntil = new float[Game.Bases.Length];
             shields?.Dispose();
-            shields = new ShieldDome(Game.Bases.Length, Data.BaseRadius + 5f, 34f);
+            shields = new ShieldBubbles();
+            wormholes?.Dispose();
+            wormholes = new WormholeView(Data.WormholeRadius);
             for (int i = 0; i < turretYaw.Length; i++) { turretYaw[i] = turretAim[i] = i % 6 * 60f; }
             Shader.SetGlobalFloat("_RtsMapHalf", Game.MapHalfSize);
             overlay = new Material(GameAssets.Shader("RTS/MapOverlay")) { renderQueue = 2950 };
@@ -237,6 +237,7 @@ namespace Rts.Client
             planets.Draw(time);
             DrawUnits();
             DrawRanges();
+            wormholes.Draw(Game.Wormholes, effects, Markers, (float)Units.RenderTick, Game.TickRate, Data.WormholeTime, pixel, dt, World);
             effects.Update(dt, drawer, World);
             drawer.Draw(World);
             Markers.Draw(World);
@@ -267,12 +268,12 @@ namespace Rts.Client
                 BaseView view = Game.Bases[b];
                 BaseInfo info = view.Info;
                 var place = new Vector3(info.Position.X, 0f, info.Position.Z);
-                float outer = Data.BaseRadius + 8f;
+                float outer = Data.RadiusOf(info.Kind) + 8f;
                 if (!drawer.IsVisible(place, outer * 2f)) { continue; }
                 bool selected = Selection.BaseIndex == b, hovered = input.HoveredBase == b;
                 if (!info.IsExplored)
                 {
-                    Markers.Ring(place, outer, hovered ? 0.6f : 0.35f, new Color(0.6f, 0.65f, 0.75f, 0.4f), 16);
+                    Markers.Ring(place, outer, hovered ? 0.6f : 0.35f, WithAlpha(BaseLayout.ColorOf(info.Kind), info.Kind == BaseKind.Standard ? 0.4f : 0.7f), 16);
                     if (selected) { Markers.Selection(place, outer + 5f, 0.25f, Color.white); }
                     continue;
                 }
@@ -281,15 +282,20 @@ namespace Rts.Client
                 bool visible = info.IsVisible;
                 float damage = visible && info.IsConquerable ? 0.55f : 0f;
                 var whole = new Vector3(0f, 1f, damage);
-                Model station = models.Station(info.Tier, info.Owner), ring = models.Ring.For(info.Owner);
-                if (station != null) { drawer.Add(station, place, Quaternion.Euler(0f, b * 47f % 360f, 0f), 1f, team, whole, 0f, time); }
-                if (ring != null) { drawer.Add(ring, place, Quaternion.identity, 1f, team, whole, 0f, time); }
+                Model station = models.Station(info.Kind, info.Tier, info.Owner), ring = models.RingOf(info.Kind, info.Owner);
+                if (station != null) { drawer.Add(station, place, info.Kind == BaseKind.Standard ? Quaternion.Euler(0f, b * 47f % 360f, 0f) : Quaternion.identity, 1f, team, whole, 0f, time); }
+                if (ring != null) { drawer.Add(ring, place, Quaternion.identity, RingScale(info.Kind, ring), team, whole, 0f, time); }
+                if (dt > 0f && pixel < 0.6f && station != null)
+                {
+                    foreach (Vector3 core in station.Core) { effects.Core(place + core, info.Kind == BaseKind.Void ? WormholeView.Violet : new Color(0.35f, 0.8f, 1f), time, info.Kind == BaseKind.Void ? 4f : 1f); }
+                }
                 for (int s = 0; s < Rts.Sim.World.StructureCount; s++) { DrawStructure(info, (StructureType)s, place, team, damage, dt); }
-                if (visible) { DrawPad(b, info, ring, place, team, dt); }
+                if (visible) { DrawPad(b, info, ring ?? station, place, team, dt); }
 
                 float thick = Mathf.Max(0.18f, pixel * 0.9f);
                 Markers.Ring(place, outer, thick, new Color(team.r, team.g, team.b, hovered ? 0.95f : 0.6f));
                 if (info.IsHome) { Markers.Ring(place, outer + 2.5f + thick * 2f, thick * 0.7f, new Color(team.r, team.g, team.b, 0.45f)); }
+                if (info.Kind != BaseKind.Standard) { Markers.Ring(place, outer + 2.5f + thick * 2f, thick * 1.4f, WithAlpha(BaseLayout.ColorOf(info.Kind), 0.8f), 48); }
                 Markers.Disc(place, outer * 1.5f, new Color(team.r, team.g, team.b, info.Owner == 0 ? 0.02f : 0.05f + 0.12f * Mathf.InverseLerp(0.35f, 1.2f, pixel)));
                 if (selected) { Markers.Selection(place, outer + 5f, 0.25f, new Color(0.9f, 0.96f, 1f, 0.9f)); }
 
@@ -310,13 +316,13 @@ namespace Rts.Client
                     else if (info.IsConquerable)
                     {
                         float pulse = 0.45f + 0.35f * Mathf.Sin(time * 4f);
-                        Markers.Ring(place, Data.CaptureRadius, 0.22f, new Color(1f, 0.82f, 0.3f, pulse), 24);
+                        Markers.Ring(place, Data.CaptureRadiusOf(info.Kind), 0.22f, new Color(1f, 0.82f, 0.3f, pulse), 24);
                     }
-                    if (info.IsUpgrading && dt > 0f) { effects.Weld(place, 26f, 14f, dt * 3f); }
+                    if (info.IsUpgrading && dt > 0f) { effects.Weld(place, outer * 0.4f, 14f, dt * 3f); }
                     // Fires where the turrets used to be
                     if (info.IsConquerable && dt > 0f && UnityEngine.Random.value < dt * 2.5f)
                     {
-                        Vector2 spot = UnityEngine.Random.insideUnitCircle * 40f;
+                        Vector2 spot = UnityEngine.Random.insideUnitCircle * (outer * 0.6f);
                         effects.Blast(place + new Vector3(spot.x, 4f, spot.y), UnityEngine.Random.Range(1.5f, 4f), 0.25f);
                     }
                 }
@@ -337,7 +343,7 @@ namespace Rts.Client
             int level = info.LevelOf(type);
             bool growing = info.IsVisible && info.HasPrivateInfo && info.IsUpgradingStructure(type);
             if (level == 0 && !growing) { return; }
-            Vec2 offset = Rts.Sim.World.StructureOffset(type, Data.TurretRingRadius);
+            Vec2 offset = Rts.Sim.World.StructureOffset(type, Data.RingOf(info.Kind));
             Vector3 place = middle + new Vector3(offset.X, 0f, offset.Z);
             Quaternion outward = Quaternion.LookRotation(new Vector3(offset.X, 0f, offset.Z));
             Model model = models.Structure(type, level);
@@ -364,13 +370,13 @@ namespace Rts.Client
             Markers.Arc(place, 10f, 0.16f, new Color(1f, 0.8f, 0.4f, 0.9f), done);
         }
 
-        /// <summary>Where ships are built: in the open, for everyone who sees the base.</summary>
-        private Vector3 PadOf(Vector3 station) =>
-            station + new Vector3(Rts.Sim.World.PadDirection.X, 0f, Rts.Sim.World.PadDirection.Z) * Data.TurretRingRadius;
+        private static Color WithAlpha(Color color, float alpha) => new Color(color.r, color.g, color.b, alpha);
 
-        private static readonly Quaternion PadFacing = Quaternion.LookRotation(new Vector3(Rts.Sim.World.PadDirection.X, 0f, Rts.Sim.World.PadDirection.Z));
+        // The deck of an ordinary station stands in for a larger one that has no model of its own
+        private float RingScale(BaseKind kind, Model ring) => ring == models.Ring.For(0) || ring == models.Ring.For(1) ? Data.RingOf(kind) / Data.TurretRingRadius : 1f;
 
-        private float PadHeight(int type) => Data.Units[type].Radius * 0.8f + 1.6f;
+        // Large hulls are flat for their length
+        private float PadHeight(int type) => Mathf.Min(Data.Units[type].Radius * 0.8f, 2.5f + Data.Units[type].Radius * 0.25f) + 1.6f;
 
         private void DrawPad(int b, in BaseInfo info, Model ring, Vector3 station, Color team, float dt)
         {
@@ -384,13 +390,13 @@ namespace Rts.Client
             int type = (int)info.Building;
             Model model = models.Unit(type, info.Owner);
             if (model == null || type >= Data.Units.Length) { return; }
-            Vector3 place = PadOf(station) + Vector3.up * PadHeight(type);
+            Vector3 ground = station + BaseLayout.Pad(Data, info.Kind), place = ground + Vector3.up * PadHeight(type);
             float built = Mathf.Clamp(progress, 0.005f, 0.999f);
-            drawer.Add(model, place, PadFacing, 1f, team, new Vector3(0f, built, 0f), 0f, time);
-            Markers.Arc(PadOf(station) + Vector3.up * 0.3f, 7.5f, 0.14f, new Color(0.45f, 0.8f, 1f, 0.8f), built);
+            drawer.Add(model, place, BaseLayout.ExitFacing, 1f, team, new Vector3(0f, built, 0f), 0f, time);
+            Markers.Arc(ground + Vector3.up * 0.3f, Mathf.Max(7.5f, Data.Units[type].Radius * 2.2f), 0.14f, new Color(0.45f, 0.8f, 1f, 0.8f), built);
             if (dt <= 0f || pixel > 0.45f) { return; }
             float size = Data.Units[type].Radius;
-            effects.Weld(place - Vector3.up * size * 0.5f, size * 0.9f, size * (0.3f + built), dt * 2.5f);
+            effects.Weld(place - Vector3.up * Mathf.Min(size * 0.5f, 3f), size * 0.9f, Mathf.Min(size, 6f) * (0.3f + built), dt * Mathf.Max(2.5f, size * 0.7f));
             if (ring != null) { foreach (Vector3 arm in ring.Weld) { effects.Torch(station + arm, dt * 0.6f); } }
         }
 
@@ -399,8 +405,8 @@ namespace Rts.Client
             StructureLevelDef level = Data.Level(StructureType.Shield, info.LevelOf(StructureType.Shield));
             bool safe = tick < info.ProtectedUntil && !info.IsHome;
             float power = level.ShieldHp > 0f ? Mathf.Clamp01(info.ShieldHp / level.ShieldHp) : 0f;
-            if (safe) { shields.Draw(info.Index, place, ProtectedColor, 0.55f, 1f, time, World); }
-            else if (HasShield(info)) { shields.Draw(info.Index, place, ShieldColor, attention ? 0.45f : 0.08f + 0.16f * level.ShieldReduction, power, time, World); }
+            if (safe) { shields.Draw(info.Id.Value, place, BaseLayout.Bubble(Data, info.Kind), ProtectedColor, 0.5f, 1f, time, World); }
+            else if (HasShield(info)) { shields.Draw(info.Id.Value, place, BaseLayout.Bubble(Data, info.Kind), ShieldColor, attention ? 0.55f : 0.2f + 0.16f * level.ShieldReduction, power, time, World); }
 
             if (info.IsHome || !safe && !attention && power > 0.995f) { return; }
             // Above the station: what is left of the protection or the shield, or how far a broken shield is from coming back
@@ -409,6 +415,41 @@ namespace Rts.Client
             if (safe) { Markers.Bar(above, width, height, (info.ProtectedUntil - tick) / (Data.CaptureProtection * Game.TickRate), ProtectedColor); }
             else if (info.ShieldDownUntil != 0) { Markers.Bar(above, width, height, 1f - (info.ShieldDownUntil - tick) / Mathf.Max(1f, Data.ShieldDownTime * Game.TickRate), new Color(0.5f, 0.52f, 0.58f)); }
             else { Markers.Bar(above, width, height, power, ShieldColor); }
+        }
+
+        // The bubble that took the hit lights up where the shot went in
+        private void OnShieldHit(EntityId target, int owner, Vector3 from, Vector3 to, float damage)
+        {
+            Vector3 middle, size;
+            uint key;
+            if (target.Kind == EntityKind.Turret)
+            {
+                if (!turretSlots.TryGetValue(target.Value, out int slot)) { return; }
+                BaseInfo info = Game.Bases[slot / 6].Info;
+                middle = new Vector3(info.Position.X, 0f, info.Position.Z);
+                size = BaseLayout.Bubble(Data, info.Kind);
+                key = info.Id.Value;
+            }
+            else
+            {
+                // The strongest one takes it, as on the server
+                int best = -1;
+                for (int i = 0; i < shieldShips.Count; i++)
+                {
+                    UnitView ship = shieldShips[i];
+                    float reach = Data.Units[ship.Type].Shield.Radius + 6f;
+                    if (!Game.AreAllied(ship.Owner, owner) || (ship.Position - to).sqrMagnitude > reach * reach || best >= 0 && shieldShips[best].Extra >= ship.Extra) { continue; }
+                    best = i;
+                }
+                if (best < 0) { return; }
+                middle = shieldShips[best].Position;
+                size = BaseLayout.Bubble(Data.Units[shieldShips[best].Type].Shield);
+                key = shieldShips[best].Id;
+            }
+            Vector3 contact = ShieldBubbles.Contact(middle, size, from, to);
+            float strength = Mathf.Clamp(0.3f + Mathf.Sqrt(damage) * 0.11f, 0.3f, 3f);
+            shields.Hit(key, contact, strength, time);
+            effects.ShieldSpark(middle + Vector3.Scale(contact, size), contact, strength, ShieldColor);
         }
 
         /// <summary>The ship under the pointer, 0 for none.</summary>
@@ -452,32 +493,36 @@ namespace Rts.Client
         /// <returns>False once it flies like any other.</returns>
         private bool Launch(ref UnitView unit)
         {
-            const float Finish = 0.75f, Leave = 1.9f;
-            if (unit.Age >= Finish + Leave) { return false; }
-            if (!launches.TryGetValue(unit.Id, out Vector3 pad))
+            const float Finish = 0.75f, Longest = 5.5f;
+            UnitDef def = Data.Units[unit.Type];
+            if (unit.Age >= Finish + Longest || def.IsCraft) { return false; }
+            if (!launches.TryGetValue(unit.Id, out (Vector3 Pad, float Leave) launch))
             {
-                pad = unit.Position;
-                float reach = Data.BaseRadius + 26f;
+                launch = (unit.Position, 0f);
                 foreach (BaseView view in Game.Bases)
                 {
                     if (view.Info.Owner != unit.Owner || !view.Info.IsVisible) { continue; }
                     var station = new Vector3(view.Info.Position.X, 0f, view.Info.Position.Z);
                     var way = new Vector3(unit.Position.x - station.x, 0f, unit.Position.z - station.z);
-                    if (way.sqrMagnitude > reach * reach || Vector3.Dot(way.normalized, PadFacing * Vector3.forward) < 0.9f) { continue; }
-                    pad = PadOf(station) + Vector3.up * PadHeight(unit.Type);
+                    float reach = Data.RadiusOf(view.Info.Kind) + def.Radius + 24f;
+                    if (way.sqrMagnitude > reach * reach || Vector3.Dot(way.normalized, BaseLayout.Exit) < 0.9f) { continue; }
+                    launch.Pad = station + BaseLayout.Pad(Data, view.Info.Kind) + Vector3.up * PadHeight(unit.Type);
+                    // The way out of a hangar in the middle is long
+                    launch.Leave = Mathf.Clamp((launch.Pad - unit.Position).magnitude / 24f, 1.9f, Longest);
                     padBusyUntil[view.Info.Index] = time + Finish + 0.7f;
                     break;
                 }
                 if (launches.Count > 256) { launches.Clear(); }
-                launches[unit.Id] = pad;
-                if (pad != unit.Position && !Paused) { effects.Finish(pad, Data.Units[unit.Type].Radius); }
+                launches[unit.Id] = launch;
+                if (launch.Leave > 0f && !Paused) { effects.Finish(launch.Pad, def.Radius); }
             }
-            if (pad == unit.Position) { return false; }
-            float left = Mathf.Clamp01((unit.Age - Finish) / Leave);
+            if (launch.Leave <= 0f || unit.Age >= Finish + launch.Leave) { return false; }
+            Vector3 pad = launch.Pad;
+            float left = Mathf.Clamp01((unit.Age - Finish) / launch.Leave);
             if (left <= 0f)
             {
                 unit.Position = pad;
-                unit.Yaw = PadFacing.eulerAngles.y;
+                unit.Yaw = BaseLayout.ExitFacing.eulerAngles.y;
                 unit.Bank = 0f;
                 unit.Flash = 2.2f * Mathf.Pow(1f - unit.Age / Finish, 1.5f);
                 return true;
@@ -486,10 +531,10 @@ namespace Rts.Client
             {
                 if (released.Count > 256) { released.Clear(); }
                 released.Add(unit.Id);
-                if (!Paused) { effects.Release(pad, Data.Units[unit.Type].Radius); }
+                if (!Paused) { effects.Release(pad, def.Radius); }
             }
             float gone = left * left * (3f - 2f * left);
-            unit.Yaw = Mathf.LerpAngle(PadFacing.eulerAngles.y, unit.Yaw, gone);
+            unit.Yaw = Mathf.LerpAngle(BaseLayout.ExitFacing.eulerAngles.y, unit.Yaw, gone);
             unit.Position = Vector3.Lerp(pad, unit.Position, gone) + Vector3.up * (Mathf.Sin(left * Mathf.PI) * 1.2f);
             return true;
         }
@@ -512,11 +557,13 @@ namespace Rts.Client
             float far = Mathf.InverseLerp(0.3f, 0.7f, pixel);
             float dt = Paused ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             IReadOnlyList<UnitView> units = Units.Units;
+            shieldShips.Clear();
             for (int i = 0; i < units.Count; i++)
             {
                 UnitView unit = units[i];
                 if (unit.Type >= Data.Units.Length) { continue; }
                 UnitDef def = Data.Units[unit.Type];
+                if (def.Shield != null) { DrawShipShield(unit, def); }
                 if (!drawer.IsVisible(unit.Position, def.Radius * 4f + 12f)) { continue; }
                 bool launching = Launch(ref unit);
 
@@ -524,13 +571,18 @@ namespace Rts.Client
                 float scale = ScaleFromAfar(def), size = def.Radius * scale;
                 Quaternion rotation = Quaternion.Euler(0f, unit.Yaw, unit.Bank);
                 Model model = models.Unit(unit.Type, unit.Owner);
-                if (model != null) { drawer.Add(model, unit.Position, rotation, scale, team, new Vector3(unit.Flash, 1f, 1f - unit.Hp), 0f, time); }
+                if (model != null) { drawer.Add(model, unit.Position, rotation, scale, team, new Vector3(unit.IsDisabled ? -1f : unit.Flash, 1f, 1f - unit.Hp), 0f, time, unit.Cloak); }
+                if (unit.IsDisabled && dt > 0f && far < 1f) { effects.Disabled(unit.Position, def.Radius, dt); }
 
                 float speed = Mathf.Clamp01(unit.Velocity.magnitude / def.Speed);
                 if (launching) { speed = Mathf.Max(speed, 0.9f * Mathf.Clamp01((unit.Age - 0.5f) * 1.5f)); }
-                if (far < 1f) { UnitLayout.Flames(effects.Particles, model, unit.Type, unit.Position, rotation, speed, (unit.Id & 63) / 63f, scale); }
+                if (far < 1f && !unit.IsDisabled && unit.Cloak < 0.5f) { UnitLayout.Flames(effects.Particles, model, unit.Type, unit.Position, rotation, speed, (unit.Id & 63) / 63f, scale); }
                 if (dt > 0f && far < 0.5f && unit.Hp < 0.55f) { effects.Smoulder(unit.Position + unit.Velocity * 0.02f, def.Radius, 1f - unit.Hp, dt); }
 
+                if (model != null && far < 0.8f && !unit.IsDisabled && unit.Cloak < 0.5f)
+                {
+                    foreach (Vector3 core in model.Core) { effects.Core(unit.Position + rotation * core * scale, UnitLayout.IsVoid(unit.Type) ? WormholeView.Violet : new Color(0.35f, 0.8f, 1f), time, def.Radius * 0.28f); }
+                }
                 bool large = def.Radius >= 2.4f;
                 if (speed > 0.05f && !Paused)
                 {
@@ -542,8 +594,10 @@ namespace Rts.Client
                 bool selected = Selection.Contains(unit.Id), hovered = input.HoveredUnit == unit.Id;
                 float radius = size * 1.6f;
                 if (far > 0f) { Markers.Disc(unit.Position, size * 2.6f, new Color(team.r, team.g, team.b, 0.75f * far)); }
-                if (selected) { Markers.Selection(unit.Position, radius, Mathf.Max(0.1f, pixel * 0.9f), unit.Owner == Game.Faction ? new Color(0.65f, 1f, 0.7f, 0.95f) : new Color(1f, 0.6f, 0.5f, 0.95f)); }
-                else { Markers.Ring(unit.Position, radius, Mathf.Max(0.06f, pixel * 0.55f), new Color(team.r, team.g, team.b, hovered ? 1f : 0.45f)); }
+                if (def.IsCraft && !hovered) { }
+                else if (selected) { Markers.Selection(unit.Position, radius, Mathf.Max(0.1f, pixel * 0.9f), unit.Owner == Game.Faction ? new Color(0.65f, 1f, 0.7f, 0.95f) : new Color(1f, 0.6f, 0.5f, 0.95f)); }
+                else { Markers.Ring(unit.Position, radius, Mathf.Max(0.06f, pixel * 0.55f), new Color(team.r, team.g, team.b, hovered ? 1f : 0.45f * (1f - 0.6f * unit.Cloak))); }
+                if (selected && def.JamRadius > 0f) { ShowJam(unit, def); }
 
                 if (selected || hovered || allBars || unit.Hp < 0.6f)
                 {
@@ -553,6 +607,26 @@ namespace Rts.Client
             }
         }
 
+        private void DrawShipShield(in UnitView unit, UnitDef def)
+        {
+            float share = UnitBits.Shield(unit.Extra);
+            if (share <= 0f || unit.IsDisabled) { return; }
+            shieldShips.Add(unit);
+            if (!drawer.IsVisible(unit.Position, def.Shield.Radius)) { return; }
+            bool attention = input.HoveredUnit == unit.Id || Selection.Contains(unit.Id);
+            shields.Draw(unit.Id, unit.Position, BaseLayout.Bubble(def.Shield), ShieldColor, attention ? 0.5f : 0.26f, share, time, World);
+        }
+
+        private void ShowJam(in UnitView unit, UnitDef def)
+        {
+            float width = Mathf.Max(0.15f, pixel);
+            Color color = WithAlpha(new Color(1f, 0.5f, 0.85f), 0.65f);
+            Markers.Ring(unit.Position, def.JamRadius, width, color, 40);
+            // A wave that keeps running outwards
+            float run = time * 0.35f % 1f;
+            Markers.Ring(unit.Position, def.JamRadius * run, width, WithAlpha(color, 0.45f * (1f - run)));
+        }
+
         /// <summary>What the ship or turret under the pointer can reach: all around, and the part it covers without turning.</summary>
         private void DrawRanges()
         {
@@ -560,6 +634,9 @@ namespace Rts.Client
             {
                 UnitDef def = Data.Units[unit.Type];
                 if (def.Weapon != null) { ShowRange(unit.Position, unit.Yaw, def.Weapon, unit.Owner); }
+                else if (def.Hangar != null) { Markers.Sector(unit.Position, def.Hangar.Range, 0f, 0f, 360f, Mathf.Max(0.15f, pixel), RangeColor(unit.Owner)); }
+                else if (def.JamRadius > 0f) { ShowJam(unit, def); }
+                else if (def.Vision > 400f) { Markers.Ring(unit.Position, def.Vision, Mathf.Max(0.15f, pixel), new Color(0.45f, 1f, 0.75f, 0.6f), 64); }
                 else if (def.RepairRange > 0f) { Markers.Sector(unit.Position, def.RepairRange, 0f, 0f, 360f, Mathf.Max(0.15f, pixel), new Color(0.35f, 1f, 0.65f, 0.75f)); }
                 else if (def.CanCapture) { Markers.Ring(unit.Position, Data.CaptureRadius, Mathf.Max(0.15f, pixel), new Color(1f, 0.82f, 0.3f, 0.6f), 24); }
                 return;
@@ -585,13 +662,13 @@ namespace Rts.Client
 
         private void DrawCapture(in UnitView unit, Color team)
         {
-            float reach = Data.CaptureRadius + 12f;
             foreach (BaseView view in Game.Bases)
             {
                 if (!view.Info.IsVisible || view.Info.CapturingFaction != unit.Owner || view.Info.CaptureProgress <= 0f) { continue; }
                 var place = new Vector3(view.Info.Position.X, 0f, view.Info.Position.Z);
                 Vector3 away = place - unit.Position;
-                if (away.x * away.x + away.z * away.z < reach * reach) { effects.Capture(unit, place, view.Info.CaptureProgress, team); return; }
+                float reach = Data.CaptureRadiusOf(view.Info.Kind) + 12f;
+                if (away.x * away.x + away.z * away.z < reach * reach) { effects.Capture(unit, place, Data.RingOf(view.Info.Kind), view.Info.CaptureProgress, team); return; }
             }
         }
 
@@ -662,6 +739,7 @@ namespace Rts.Client
             planets?.Dispose();
             effects?.Dispose();
             shields?.Dispose();
+            wormholes?.Dispose();
             Markers?.Dispose();
             link?.Dispose();
             if (overlay != null) { Destroy(overlay); }

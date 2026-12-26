@@ -39,6 +39,8 @@ namespace Rts.Client
         /// <summary>Tips of the arms that hold a station during a capture. Left first, empty for most models.</summary>
         public Vector3[] Grips = Array.Empty<Vector3>();
         public Vector3[] Engines = Array.Empty<Vector3>();
+        /// <summary>Where craft leave a carrier. Empty for all other models.</summary>
+        public Vector3[] Bays = Array.Empty<Vector3>();
         /// <summary>Chimneys, the tips of welding arms, and glowing cores of structures. Empty where there are none.</summary>
         public Vector3[] Smoke = Array.Empty<Vector3>(), Weld = Array.Empty<Vector3>(), Core = Array.Empty<Vector3>();
 
@@ -63,6 +65,8 @@ namespace Rts.Client
         [Tooltip("Indexed by unit type")] public ModelVariants[] Units = Array.Empty<ModelVariants>();
         [Tooltip("Indexed by turret type")] public ModelVariants[] Turrets = Array.Empty<ModelVariants>();
         [Tooltip("Indexed by base tier, tier 1 first")] public ModelVariants[] Stations = Array.Empty<ModelVariants>();
+        [Tooltip("Indexed by base kind. Empty where the stations above are used")] public ModelVariants[] SpecialStations = Array.Empty<ModelVariants>();
+        [Tooltip("Indexed by base kind. Empty where the station has its own deck")] public ModelVariants[] SpecialRings = Array.Empty<ModelVariants>();
         [Tooltip("Indexed by structure type; its designs are the levels")] public ModelVariants[] Structures = Array.Empty<ModelVariants>();
         [Tooltip("The deck around every station that turrets and structures stand on")] public ModelVariants Ring = new ModelVariants();
         public ModelVariants Asteroids = new ModelVariants();
@@ -71,6 +75,13 @@ namespace Rts.Client
         public Model Unit(int type, int owner) => Pick(Units, type, owner);
         public Model Turret(TurretType type, int owner) => Pick(Turrets, (int)type, owner);
         public Model Station(int tier, int owner) => Pick(Stations, Mathf.Clamp(tier - 1, 0, Mathf.Max(0, Stations.Length - 1)), owner);
+
+        /// <summary>The middle of a base. Special ones have their own.</summary>
+        public Model Station(BaseKind kind, int tier, int owner) => Pick(SpecialStations, (int)kind, owner) ?? Station(tier, owner);
+
+        /// <summary>The deck with the turret places. Null where it is part of the station.</summary>
+        public Model RingOf(BaseKind kind, int owner) =>
+            Pick(SpecialRings, (int)kind, owner) ?? (kind == BaseKind.Standard || Pick(SpecialStations, (int)kind, owner) == null ? Ring.For(owner) : null);
 
         /// <param name="level">1-based. Null when the structure is not built.</param>
         public Model Structure(StructureType type, int level)

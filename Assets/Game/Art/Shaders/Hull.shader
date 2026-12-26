@@ -23,7 +23,7 @@ Shader "RTS/Hull"
 
         [Header(Without instancing)]
         _TeamColor ("Team Colour", Color) = (0.1, 0.55, 1, 1)
-        _State ("Flash, Built, Damage", Vector) = (0, 1, 0, 0)
+        _State ("Flash, Built, Damage, Cloak", Vector) = (0, 1, 0, 0)
 
         // Imported models keep metal and occlusion in separate textures and have no team mask
         _RedIsTeam ("Red Parts Show the Team", Range(0, 1)) = 1
@@ -69,7 +69,7 @@ Shader "RTS/Hull"
         // Set per instance by the unit renderer
         UNITY_INSTANCING_BUFFER_START(Props)
             UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceTeamColor) // a = 1 when set
-            UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceState)     // x = hit flash, y = built, z = damage
+            UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceState)     // x = hit flash (below 0: disabled), y = built, z = damage, w = cloak
         UNITY_INSTANCING_BUFFER_END(Props)
 
         half3 InstanceTeam()
@@ -81,22 +81,24 @@ Shader "RTS/Hull"
             #endif
         }
 
-        float3 InstanceState()
+        float4 InstanceState()
         {
             #if defined(UNITY_INSTANCING_ENABLED)
-                return UNITY_ACCESS_INSTANCED_PROP(Props, _InstanceState).xyz;
+                return UNITY_ACCESS_INSTANCED_PROP(Props, _InstanceState);
             #else
-                return _State.xyz;
+                return _State;
             #endif
         }
 
         #include "Construction.hlsl"
 
         // Clips what is not there yet; RTS/Hologram draws it as an outline. Returns the distance to the edge between them.
-        float ClipUnbuilt(float3 positionOS, float built)
+        float ClipUnbuilt(float3 positionOS, float4 state)
         {
-            float edge = BuildEdge(positionOS, built, _BuildMin, _BuildMax);
+            float edge = BuildEdge(positionOS, state.y, _BuildMin, _BuildMax);
             clip(edge);
+            // A cloak eats its way over the hull
+            if (state.w > 0.0) { clip(CloakEdge(positionOS) - state.w); }
             return edge;
         }
 
@@ -158,8 +160,8 @@ Shader "RTS/Hull"
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                float3 state = InstanceState();
-                float edge = ClipUnbuilt(input.positionOS, state.y);
+                float4 state = InstanceState();
+                float edge = ClipUnbuilt(input.positionOS, state);
                 half3 team = InstanceTeam();
 
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
@@ -241,7 +243,15 @@ Shader "RTS/Hull"
                 // Navigation light along the outline, so the side is readable even on hulls without painted team areas
                 half rim = pow(saturate(1.0 - dot(lighting.normalWS, lighting.viewDirectionWS)), 3.0);
                 color += team * (rim * 0.32 + 0.015);
-                color += half3(1.0, 0.85, 0.65) * state.x * 0.12;
+                color += half3(1.0, 0.85, 0.65) * max(state.x, 0.0) * 0.12;
+                // Void energy crawls over a disabled ship, and its own lights are out
+                if (state.x < 0.0)
+                {
+                    float3 q = input.positionOS * 1.3 + float3(_Time.y * 1.9, -_Time.y * 2.7, _Time.y * 1.3);
+                    half arc = pow(saturate(1.0 - abs(Noise(q) * 2.0 - 1.0) * 1.6), 9.0) + 0.5 * pow(saturate(1.0 - abs(Noise(q * 2.7) * 2.0 - 1.0) * 1.8), 9.0);
+                    color = lerp(color, color * half3(0.5, 0.42, 0.75), -state.x) + half3(0.5, 0.16, 1.0) * (arc * 2.4 - state.x * rim * 0.5) * -state.x;
+                }
+                if (state.w > 0.0) { color += half3(0.45, 0.8, 1.0) * (2.0 * saturate(1.0 - (CloakEdge(input.positionOS) - state.w) * 22.0)); }
                 // Welding glow along the construction edge
                 if (state.y < 1) { color += half3(1.0, 0.6, 0.2) * (3.0 * saturate(1.0 - abs(edge) * 25.0)); }
                 return half4(color * RtsFogLight(input.positionWS.xz), 1);
@@ -287,7 +297,7 @@ Shader "RTS/Hull"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                ClipUnbuilt(input.positionOS, InstanceState().y);
+                ClipUnbuilt(input.positionOS, InstanceState());
                 return 0;
             }
             ENDHLSL
@@ -319,7 +329,7 @@ Shader "RTS/Hull"
             half Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                ClipUnbuilt(input.positionOS, InstanceState().y);
+                ClipUnbuilt(input.positionOS, InstanceState());
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -358,7 +368,7 @@ Shader "RTS/Hull"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                ClipUnbuilt(input.positionOS, InstanceState().y);
+                ClipUnbuilt(input.positionOS, InstanceState());
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0);
             }
             ENDHLSL

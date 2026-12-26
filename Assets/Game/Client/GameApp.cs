@@ -162,7 +162,7 @@ namespace Rts.Client
             {
                 Debug.LogWarning("saved match: " + e.Message);
                 ShowMenu();
-                SetStatus("This saved match can't be read.");
+                SetStatus("Save can't be read.");
             }
         }
 
@@ -180,7 +180,7 @@ namespace Rts.Client
             catch (System.Net.Sockets.SocketException)
             {
                 ShowMenu();
-                SetStatus($"Port {setup.Port} is already in use.");
+                SetStatus($"Port {setup.Port} in use.");
                 return;
             }
             Open(host.ConnectLocally(), playerName, Token(), spectate);
@@ -205,7 +205,7 @@ namespace Rts.Client
             Join(address, port, name);
             attempt = now;
             started = true;
-            SetStatus($"Connection lost. Reconnecting to {address}, attempt {attempt} of {ReconnectAttempts}...");
+            SetStatus($"Reconnecting, {attempt} / {ReconnectAttempts}...");
         }
 
         private void Open(ILink link, string playerName, string token, bool spectate)
@@ -248,7 +248,7 @@ namespace Rts.Client
                 started = true;
                 attempt = next;
                 reconnectAt = Time.unscaledTime + (next == 1 ? 0.5f : ReconnectPause);
-                SetStatus($"Connection to {address} lost. Trying again...");
+                SetStatus("Reconnecting...");
             };
         }
 
@@ -259,13 +259,13 @@ namespace Rts.Client
         {
             switch (reason)
             {
-                case RefuseReason.WrongVersion: return "The server runs another version of the game.";
-                case RefuseReason.ServerFull: return "The server is full.";
-                case RefuseReason.NameTaken: return "Someone on the server already uses this name.";
-                case RefuseReason.Replaced: return "You joined this match from another window or computer.";
-                case RefuseReason.Defeated: return "You were defeated, and someone new took your place. Join again to start over.";
-                case RefuseReason.NoSpectators: return "This server does not allow spectators.";
-                default: return "The server refused the connection.";
+                case RefuseReason.WrongVersion: return "Other version.";
+                case RefuseReason.ServerFull: return "Server full.";
+                case RefuseReason.NameTaken: return "Name taken.";
+                case RefuseReason.Replaced: return "Joined from elsewhere.";
+                case RefuseReason.Defeated: return "Defeated.";
+                case RefuseReason.NoSpectators: return "No spectators.";
+                default: return "Refused.";
             }
         }
 

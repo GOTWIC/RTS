@@ -78,9 +78,10 @@ namespace Rts.Client
             return true;
         }
 
-        /// <param name="state">Hit flash, built share, damage.</param>
+        /// <param name="state">Hit flash (below 0 for a disabled ship), built share, damage.</param>
         /// <param name="aim">World yaw of parts that follow the weapon, in degrees.</param>
-        public void Add(Model model, Vector3 position, Quaternion rotation, float scale, Color team, Vector3 state, float aim, float time)
+        /// <param name="cloak">0 to 1: how much of it is hidden behind a cloak. Only for ships of the player's own side.</param>
+        public void Add(Model model, Vector3 position, Quaternion rotation, float scale, Color team, Vector3 state, float aim, float time, float cloak = 0f)
         {
             float radius = model.Radius * scale;
             // Shadows can fall into view from just outside it
@@ -92,7 +93,7 @@ namespace Rts.Client
 
             Matrix4x4 root = Matrix4x4.TRS(position, rotation, new Vector3(scale, scale, scale));
             var teamVector = new Vector4(team.r, team.g, team.b, 1f);
-            var stateVector = new Vector4(state.x, state.y, state.z, 0f);
+            var stateVector = new Vector4(state.x, state.y, state.z, cloak);
 
             foreach (ModelPart part in model.Parts)
             {
@@ -109,8 +110,8 @@ namespace Rts.Client
                     matrix *= Matrix4x4.Rotate(Quaternion.Euler(0f, time * part.SpinSpeed % 360f, 0f));
                 }
                 Mesh mesh = part.Lods[Mathf.Min(lod, part.Lods.Length - 1)];
-                Get(mesh, part.Materials, lod < 3).Add(matrix, teamVector, stateVector);
-                if (state.y < 1f) { Get(mesh, HologramsOf(part), false).Add(matrix, teamVector, stateVector); }
+                if (cloak < 1f) { Get(mesh, part.Materials, lod < 3).Add(matrix, teamVector, stateVector); }
+                if (state.y < 1f || cloak > 0f) { Get(mesh, HologramsOf(part), false).Add(matrix, teamVector, stateVector); }
             }
             DrawnInstances++;
         }

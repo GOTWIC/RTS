@@ -26,10 +26,10 @@ namespace Rts.Client.Ui
         {
             name = (name ?? "").Trim();
             tag = (tag ?? "").Trim();
-            if (name.Length < 3) { return "The name needs at least 3 letters."; }
-            if (name.Length > ProtocolInfo.MaxClanName) { return "The name can have at most " + ProtocolInfo.MaxClanName + " letters."; }
-            if (tag.Length < 2 || tag.Length > ProtocolInfo.MaxClanTag) { return "The tag needs 2 to " + ProtocolInfo.MaxClanTag + " letters or digits."; }
-            foreach (char c in tag) { if (!char.IsLetterOrDigit(c)) { return "The tag can only have letters and digits."; } }
+            if (name.Length < 3) { return "Name: 3 letters or more."; }
+            if (name.Length > ProtocolInfo.MaxClanName) { return "Name: up to " + ProtocolInfo.MaxClanName + " letters."; }
+            if (tag.Length < 2 || tag.Length > ProtocolInfo.MaxClanTag) { return "Tag: 2 to " + ProtocolInfo.MaxClanTag + " letters."; }
+            foreach (char c in tag) { if (!char.IsLetterOrDigit(c)) { return "Tag: letters and digits."; } }
             return null;
         }
     }
@@ -66,27 +66,26 @@ namespace Rts.Client.Ui
             clans = List("clan__list");
             members = List("clan__list");
             players = List("clan__list");
-            listHeading = Ui.Text("All clans", "heading");
+            listHeading = Ui.Text("Clans", "heading");
             listEmpty = Ui.Text("", "clan__empty");
-            rightHeading = Ui.Text("Invite players", "heading");
+            rightHeading = Ui.Text("Invite", "heading");
 
             nameInput = new UiInput("", ProtocolInfo.MaxClanName, "Name", "clan__name");
             tagInput = new UiInput("", ProtocolInfo.MaxClanTag, "Tag", "clan__tag");
             nameInput.Submitted += _ => Found();
             tagInput.Submitted += _ => Found();
-            tagInput.Tip("Tag", "2 to 4 letters or digits. It stands before the name of every member.");
+            tagInput.Tip("Tag, 2 to 4 letters");
             create = Ui.Box("clan__section clan__create").With(
-                Ui.Text("Create a clan", "heading"),
-                Ui.Box("clan__form").With(nameInput, tagInput, UiButton.WithText("Create clan", "button--primary", Found)));
+                Ui.Box("clan__form").With(nameInput, tagInput, UiButton.WithText("Create", "button--primary", Found)));
 
-            access = new UiChoice(new[] { "Open to everyone", "By request" }, 0, i => hud.Game.SendClan(ClanAction.SetOpen, i == 0 ? 1 : 0));
-            openRow = Ui.Box("clan__access").With(Ui.Text("New members", "field__name"), access);
-            leaveRow = Ui.Box("clan__buttons").With(UiButton.WithText("Leave clan", null, () => AskToLeave(true)));
+            access = new UiChoice(new[] { "Open", "By request" }, 0, i => hud.Game.SendClan(ClanAction.SetOpen, i == 0 ? 1 : 0));
+            openRow = Ui.Box("clan__access").With(access);
+            leaveRow = Ui.Box("clan__buttons").With(UiButton.WithText("Leave", null, () => AskToLeave(true)));
             confirmRow = Ui.Box("clan__buttons").With(
                 Ui.Text("", "clan__question"),
                 UiButton.WithText("Stay", null, () => AskToLeave(false)),
                 UiButton.WithText("Leave", "button--danger", () => { AskToLeave(false); hud.Game.SendClan(ClanAction.Leave); }));
-            confirmRow.Q<Label>(className: "clan__question").text = "You stop sharing sight and can be attacked. You can't join another clan for a minute.";
+            confirmRow.Q<Label>(className: "clan__question").text = "Leave?";
             own = Ui.Box("clan__left").With(Ui.Text("Members", "heading"), members, openRow, leaveRow, confirmRow);
             right = Ui.Box("clan__right").With(requests, rightHeading, players);
             note = Ui.Text("", "clan__note");
@@ -185,7 +184,7 @@ namespace Rts.Client.Ui
             bool member = mine != null, plays = hud.IsPlaying, leads = member && mine.Leader == hud.Faction && plays;
 
             title.text = member ? mine.Name : "Clans";
-            count.text = member ? "[" + mine.Tag + "]   " + mine.Members.Length + " of " + game.MaxClanSize + " members" : "";
+            count.text = member ? "[" + mine.Tag + "]   " + mine.Members.Length + " / " + game.MaxClanSize : "";
             count.Show(member);
 
             own.Show(member);
@@ -195,7 +194,7 @@ namespace Rts.Client.Ui
             if (!plays && member) { leaveRow.Show(false); confirmRow.Show(false); }
             create.Show(!member && plays);
             note.Show(member || !plays);
-            note.text = !plays ? "Only players who are still in the match can join a clan." : "Members share sight, can't harm each other and win together.";
+            note.text = "Shared sight, shared victory";
 
             ShowInvitations(member || !plays);
             ShowClans(mine, plays);
@@ -208,7 +207,7 @@ namespace Rts.Client.Ui
 
             if (mine.Requests.Length > 0)
             {
-                requests.Add(Ui.Text("Asking to join", "heading"));
+                requests.Add(Ui.Text("Requests", "heading"));
                 foreach (int faction in mine.Requests)
                 {
                     int f = faction;
@@ -228,7 +227,7 @@ namespace Rts.Client.Ui
                 foreach (ClanInfo clan in hud.Game.Clans.Values)
                 {
                     if (!clan.InvitedMe) { continue; }
-                    if (invitations.childCount == 0) { invitations.Add(Ui.Text("You are invited", "heading")); }
+                    if (invitations.childCount == 0) { invitations.Add(Ui.Text("Invitations", "heading")); }
                     int id = clan.Id;
                     invitations.Add(ClanRow(clan, "clan__row--invited").With(Ui.Box("clan__actions").With(
                         UiButton.WithText("Join", "clan__action button--primary", () => hud.Game.SendClan(ClanAction.Join, id)),
@@ -246,12 +245,12 @@ namespace Rts.Client.Ui
             order.Sort((a, b) => a.Members.Length != b.Members.Length ? b.Members.Length.CompareTo(a.Members.Length) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             // A leader needs the room for requests and invitations
             bool room = mine == null || order.Count > 0;
-            listHeading.text = mine != null ? "Other clans" : "All clans";
+            listHeading.text = "Clans";
             listHeading.Show(room);
             clans.Show(order.Count > 0);
             clans.EnableInClassList("clan__list--short", mine != null);
             listEmpty.Show(order.Count == 0 && mine == null);
-            listEmpty.text = invitations.IsShown() ? "No other clans yet." : plays ? "No clans yet. Create the first one below." : "No clans in this match.";
+            listEmpty.text = "None yet";
             foreach (ClanInfo clan in order)
             {
                 VisualElement row = ClanRow(clan);
@@ -264,12 +263,12 @@ namespace Rts.Client.Ui
         {
             int id = clan.Id;
             bool full = clan.Members.Length >= hud.Game.MaxClanSize;
-            UiButton button = UiButton.WithText(full ? "Full" : clan.AskedByMe ? "Asked" : clan.Open ? "Join" : "Ask to join", "clan__action clan__action--wide");
+            UiButton button = UiButton.WithText(full ? "Full" : clan.AskedByMe ? "Asked" : clan.Open ? "Join" : "Ask", "clan__action clan__action--wide");
             button.Blocked = full || clan.AskedByMe;
             button.Clicked += c =>
             {
                 if (c.Right) { return; }
-                if (button.Blocked) { Complain(full ? Words.Refusal(ClanResult.ClanFull) : "The leader has not answered yet."); return; }
+                if (button.Blocked) { Complain(full ? Words.Refusal(ClanResult.ClanFull) : "No answer yet."); return; }
                 hud.Game.SendClan(ClanAction.Join, id);
             };
             return button;
@@ -290,7 +289,7 @@ namespace Rts.Client.Ui
                 button.Clicked += c =>
                 {
                     if (c.Right) { return; }
-                    if (button.Blocked) { Complain(full ? Words.Refusal(ClanResult.ClanFull) : hud.NameOf(f) + " has not answered yet."); return; }
+                    if (button.Blocked) { Complain(full ? Words.Refusal(ClanResult.ClanFull) : "No answer yet."); return; }
                     invited[f] = Time.unscaledTime;
                     asking = f;
                     nextInviteCheck = Time.unscaledTime + 5f;
@@ -299,7 +298,7 @@ namespace Rts.Client.Ui
                 };
                 players.Add(PlayerRow(f).With(button));
             }
-            if (shown == 0) { players.Add(Ui.Text("Everyone else is in a clan already.", "clan__empty")); }
+            if (shown == 0) { players.Add(Ui.Text("Nobody left", "clan__empty")); }
         }
 
         private int[] Sorted(ClanInfo clan)
@@ -325,8 +324,8 @@ namespace Rts.Client.Ui
             if (faction == clan.Leader) { row.Add(Ui.Text("Leader", "tag")); return row; }
             if (!leads) { return row; }
             // A second click on the same button is the confirmation
-            row.With(Twice("Make leader", "Hand over?", null, () => hud.Game.SendClan(ClanAction.Promote, faction)),
-                Twice("Remove", "Remove?", "button--danger", () => hud.Game.SendClan(ClanAction.Kick, faction)));
+            row.With(Twice("Promote", "Sure?", null, () => hud.Game.SendClan(ClanAction.Promote, faction)),
+                Twice("Remove", "Sure?", "button--danger", () => hud.Game.SendClan(ClanAction.Kick, faction)));
             return row;
         }
 
@@ -350,10 +349,10 @@ namespace Rts.Client.Ui
 
         private VisualElement ClanRow(ClanInfo clan, string classes = null)
         {
-            string about = clan.Members.Length + " of " + hud.Game.MaxClanSize;
+            string about = clan.Members.Length + " / " + hud.Game.MaxClanSize;
             VisualElement row = Ui.Box("clan__row " + classes).With(
                 Ui.Text(clan.Tag, "clan__chip"), Ui.Text(clan.Name, "clan__player"),
-                Ui.Text("Led by " + hud.NameOf(clan.Leader), "clan__leader"),
+                Ui.Text(hud.NameOf(clan.Leader), "clan__leader"),
                 Ui.Text(about, "clan__size number"));
             row.pickingMode = PickingMode.Position;
             row.Tip(t =>
@@ -361,7 +360,7 @@ namespace Rts.Client.Ui
                 t.Title = clan.Name;
                 var names = new List<string>();
                 foreach (int f in clan.Members) { names.Add(hud.NameOf(f)); }
-                t.Body = string.Join(", ", names) + (clan.Open ? ". Open to everyone." : ". The leader decides who joins.");
+                t.Body = string.Join(", ", names);
             });
             return row;
         }

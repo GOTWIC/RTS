@@ -9,6 +9,7 @@ namespace Rts.Sim
         private const float TurretPriority = 0.8f;
         private const float BuildingTurretPriority = 0.4f;
         private const float OutOfArcPriority = 0.45f;
+        private const float DisabledPriority = 0.6f; // For weapons that disable: better to stop another ship as well
 
         // ------------------------------------------------------------------ Resolving ids
 
@@ -81,6 +82,7 @@ namespace Rts.Sim
             if (owner < 0 || AreAllied(faction, owner)) return false;
             if (id.Kind == EntityKind.Turret && IsUntouchable(id.Index / TurretSlots)) return false;
             GetTargetPosition(id, out position, out radius);
+            if (id.Kind == EntityKind.Unit && IsCloaked(id.Index)) return false;
             return IsVisible(faction, position);
         }
 
@@ -91,9 +93,11 @@ namespace Rts.Sim
         /// prefer what they counter without running past everything else. With a facing and the cosine of half a fire
         /// arc, targets in the arc come first: a ship that need not turn keeps firing.
         /// </summary>
-        private EntityId AcquireEnemy(int faction, Vec2 center, float range, float minRange, int damageRow,
+        private EntityId AcquireEnemy(int faction, Vec2 center, float range, float minRange, int weaponIndex,
             Vec2 facing = default, float arcCos = -2f)
         {
+            int damageRow = _weapons[weaponIndex].DamageRow, smallest = _weapons[weaponIndex].SmallestTarget;
+            bool disables = _weapons[weaponIndex].DisableTicks > 0;
             float best = 0f;
             int bestUnit = -1;
             float inverseRange2 = 1f / (range * range);
@@ -131,9 +135,11 @@ namespace Rts.Sim
                         float hp = _uHp[j];
                         if (hp <= 0f) continue;
                         ref readonly UnitRuntime stats = ref _unitStats[_uType[j]];
+                        if (stats.Size < smallest || IsCloaked(j)) continue;
                         float score = _damageTable[damageRow + stats.Armour] * stats.Priority *
                                       (1.5f - 0.5f * hp / stats.MaxHp) / (0.3f + d2 * inverseRange2);
                         if (arcCos > -1f && !InArc(dx * facing.X + dz * facing.Z, d2, arcCos)) score *= OutOfArcPriority;
+                        if (disables && IsDisabled(j)) score *= DisabledPriority;
                         if (score <= best || !IsVisible(faction, positions[k])) continue;
                         best = score;
                         bestUnit = j;
@@ -222,7 +228,7 @@ namespace Rts.Sim
                 int phase = _tick + t;
                 if (target.IsNone ? lost || (phase & 3) == 0 : (phase & ReconsiderMask) == 0)
                 {
-                    EntityId found = AcquireEnemy(faction, _tPos[t], weapon.Range, weapon.MinRange, weapon.DamageRow);
+                    EntityId found = AcquireEnemy(faction, _tPos[t], weapon.Range, weapon.MinRange, stats.Weapon);
                     if (!found.IsNone) target = found;
                 }
                 _tTarget[t] = target;
@@ -300,8 +306,8 @@ namespace Rts.Sim
         {
             ref readonly WeaponRuntime weapon = ref _weapons[weaponIndex];
             int directUnit = ResolveUnit(direct), directTurret = ResolveTurret(direct);
-            if (directUnit >= 0) DamageUnit(directUnit, weapon.Damage, weapon.DamageRow, faction, source);
-            if (directTurret >= 0) DamageTurret(directTurret, weapon.Damage, weapon.DamageRow, faction, source);
+            if (directUnit >= 0) DamageUnit(directUnit, weapon.Damage, weapon, faction, source);
+            if (directTurret >= 0) DamageTurret(directTurret, weapon.Damage, weapon, faction, source);
             if (weapon.Splash <= 0f) return;
 
             Emit(new SimEvent
@@ -315,7 +321,7 @@ namespace Rts.Sim
                 int j = _scratch[k];
                 if (j == directUnit) continue;
                 float edge = Vec2.Distance(_uPos[j], point) - _unitRadius[_uType[j]];
-                DamageUnit(j, weapon.Damage * SplashShare(edge, weapon.Splash), weapon.DamageRow, faction, source);
+                DamageUnit(j, weapon.Damage * SplashShare(edge, weapon.Splash), weapon, faction, source);
             }
             int cell = _baseGrid.CellOf(point);
             for (int n = _baseGrid.Start[cell]; n < _baseGrid.Start[cell + 1]; n++)
@@ -327,7 +333,7 @@ namespace Rts.Sim
                     if (t == directTurret || _tState[t] == (byte)TurretState.Empty) continue;
                     float edge = Vec2.Distance(_tPos[t], point) - _data.TurretRadius;
                     if (edge > weapon.Splash) continue;
-                    DamageTurret(t, weapon.Damage * SplashShare(edge, weapon.Splash), weapon.DamageRow, faction, source);
+                    DamageTurret(t, weapon.Damage * SplashShare(edge, weapon.Splash), weapon, faction, source);
                 }
             }
         }
@@ -335,39 +341,47 @@ namespace Rts.Sim
         private static float SplashShare(float distance, float radius) =>
             1f - 0.5f * SimMath.Clamp(distance / radius, 0f, 1f);
 
-        private void DamageUnit(int j, float damage, int damageRow, int attacker, EntityId source)
+        private void DamageUnit(int j, float damage, in WeaponRuntime weapon, int attacker, EntityId source)
         {
             int victim = _uFaction[j];
             if (_uHp[j] <= 0f || AreAllied(attacker, victim)) return;
-            float dealt = MathF.Min(damage * _damageTable[damageRow + _unitStats[_uType[j]].Armour], _uHp[j]);
+            damage *= _damageTable[weapon.DamageRow + _unitStats[_uType[j]].Armour];
+            float whole = damage;
+            if (!weapon.IgnoresShields) damage = AbsorbWithCover(j, damage, attacker);
+            float absorbed = whole - damage;
+            if (weapon.DisableTicks > 0) Disable(j, weapon.DisableTicks);
+            float dealt = MathF.Min(damage, _uHp[j]);
             _uHp[j] -= dealt;
-            RecordHit(_units.IdOf(j), _uPos[j], victim, attacker, source, dealt);
+            RecordHit(_units.IdOf(j), _uPos[j], victim, attacker, source, dealt, absorbed);
             if (_uHp[j] > 0f) return;
             _dying[_dyingCount] = j;
             _dyingBy[_dyingCount++] = (ushort)attacker;
         }
 
-        private void DamageTurret(int t, float damage, int damageRow, int attacker, EntityId source)
+        private void DamageTurret(int t, float damage, in WeaponRuntime weapon, int attacker, EntityId source)
         {
             int b = t / TurretSlots, victim = _bOwner[b];
             if (_tHp[t] <= 0f || AreAllied(attacker, victim) || IsUntouchable(b)) return;
-            damage *= _damageTable[damageRow + _turretStats[_tType[t]].Armour];
-            float dealt = MathF.Min(AbsorbDamage(b, damage, attacker), _tHp[t]);
+            damage *= _damageTable[weapon.DamageRow + _turretStats[_tType[t]].Armour];
+            float whole = damage;
+            if (!weapon.IgnoresShields) damage = AbsorbDamage(b, damage, attacker);
+            float absorbed = whole - damage;
+            float dealt = MathF.Min(damage, _tHp[t]);
             _tHp[t] -= dealt;
-            RecordHit(TurretId(t), _tPos[t], victim, attacker, source, dealt);
+            RecordHit(TurretId(t), _tPos[t], victim, attacker, source, dealt, absorbed);
             if (_tHp[t] > 0f) return;
             _dyingTurrets[_dyingTurretCount] = t;
             _dyingTurretsBy[_dyingTurretCount++] = (ushort)attacker;
         }
 
-        private void RecordHit(EntityId target, Vec2 position, int victim, int attacker, EntityId source, float dealt)
+        private void RecordHit(EntityId target, Vec2 position, int victim, int attacker, EntityId source, float dealt, float absorbed)
         {
             _fStats[attacker].DamageDealt += dealt;
             _fStats[victim].DamageTaken += dealt;
             Emit(new SimEvent
             {
                 Type = SimEventType.Hit, Faction = (ushort)victim, OtherFaction = (ushort)attacker, Source = source,
-                Target = target, Position = position, Value = dealt
+                Target = target, Position = position, Value = dealt, Item = (int)MathF.Ceiling(absorbed)
             });
         }
 

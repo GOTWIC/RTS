@@ -6,6 +6,7 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const float NewTurretHpShare = 0.1f;
+        private const float OrdinaryRadius = 3.5f; // Of all but the very large ships
         private const float ProgressSlack = 1e-3f; // Absorbs rounding when ticks add up to a duration
 
         // ------------------------------------------------------------------ Setup
@@ -17,6 +18,7 @@ namespace Rts.Sim
             _bSpawnDirection = new Vec2[count];
             _bOwner = new ushort[count];
             _bTier = new int[count];
+            _bKind = new byte[count];
             _bUpgrade = new float[count];
             _bHasRally = new byte[count];
             _bRally = new Vec2[count];
@@ -74,7 +76,9 @@ namespace Rts.Sim
                 GameData.Require(IsInsideMap(spawn.Position), "a base is outside the map");
                 GameData.Require(spawn.Tier >= 1 && spawn.Tier <= _data.BaseTiers.Length, "a base has an unknown tier");
                 GameData.Require(spawn.Faction >= 0 && spawn.Faction <= _config.FactionCount, "a base has an unknown faction");
+                GameData.Require((int)spawn.Kind < BaseKindCount, "a base is of an unknown kind");
                 _bPos[b] = spawn.Position;
+                _bKind[b] = (byte)spawn.Kind;
                 _bTier[b] = spawn.Tier - 1;
                 BaseTierDef tier = _data.BaseTiers[_bTier[b]];
                 for (int s = 0; s < StructureCount; s++)
@@ -105,10 +109,10 @@ namespace Rts.Sim
             for (int b = 0; b < _baseCount; b++)
             {
                 _obstaclePos[b] = _bPos[b];
-                _obstacleRadius[b] = _data.BaseRadius;
+                _obstacleRadius[b] = _data.RadiusOf((BaseKind)_bKind[b]);
                 _bSpawnDirection[b] = PadDirection;
                 for (int s = 0; s < TurretSlots; s++)
-                    _tPos[b * TurretSlots + s] = _bPos[b] + _turretOffsets[s];
+                    _tPos[b * TurretSlots + s] = _bPos[b] + _turretDirections[s] * _data.RingOf((BaseKind)_bKind[b]);
             }
             Array.Copy(_asteroidPos, 0, _obstaclePos, _baseCount, _asteroidPos.Length);
             Array.Copy(_asteroidRadius, 0, _obstacleRadius, _baseCount, _asteroidPos.Length);
@@ -121,8 +125,9 @@ namespace Rts.Sim
         private bool IsInsideMap(Vec2 p) =>
             p.IsFinite && MathF.Abs(p.X) <= _half && MathF.Abs(p.Z) <= _half;
 
-        private Vec2 SpawnPointOf(int b) =>
-            _bPos[b] + _bSpawnDirection[b] * (_data.BaseRadius + _largestUnitRadius + 6f);
+        // The larger the ship, the further out it appears.
+        private Vec2 SpawnPointOf(int b, float unitRadius = 0f) =>
+            _bPos[b] + _bSpawnDirection[b] * (_obstacleRadius[b] + MathF.Max(OrdinaryRadius, unitRadius) + 6f);
 
         // ------------------------------------------------------------------ Turrets
 
@@ -133,7 +138,7 @@ namespace Rts.Sim
             _tState[t] = (byte)(finished ? TurretState.Active : TurretState.Building);
             _tHp[t] = finished ? maxHp : maxHp * NewTurretHpShare;
             _tProgress[t] = 0f;
-            _tFacing[t] = _turretOffsets[t % TurretSlots].NormalizedOr(new Vec2(0f, 1f));
+            _tFacing[t] = _turretDirections[t % TurretSlots];
             _tTarget[t] = EntityId.None;
             _tNextFire[t] = _tick;
             if (finished) _bActiveTurrets[t / TurretSlots]++;
@@ -251,7 +256,7 @@ namespace Rts.Sim
 
         /// <summary>Where a structure stands: on the ring, halfway between two turrets, or further out for the radar.</summary>
         public Vec2 GetStructurePosition(int baseIndex, StructureType type) =>
-            IsBaseIndex(baseIndex) ? _bPos[baseIndex] + StructureOffset(type, _data.TurretRingRadius) : default;
+            IsBaseIndex(baseIndex) ? _bPos[baseIndex] + StructureOffset(type, _data.RingOf((BaseKind)_bKind[baseIndex])) : default;
 
         /// <summary>The same relative to the base. Its back faces the station.</summary>
         public static Vec2 StructureOffset(StructureType type, float ringRadius)
@@ -327,7 +332,7 @@ namespace Rts.Sim
             _bProduction[b] = MathF.Min(_bProduction[b] + work, buildTime);
             if (_bProduction[b] < buildTime - ProgressSlack) return;
 
-            Vec2 spawn = SpawnPointOf(b) + _random.InCircle(4f);
+            Vec2 spawn = SpawnPointOf(b, _unitRadius[type]) + _random.InCircle(4f);
             int i = CreateUnit(type, owner, spawn, _bSpawnDirection[b]);
             if (i < 0) return; // The world is full; the finished unit waits
             RemoveFromQueue(b, 0);
@@ -341,7 +346,7 @@ namespace Rts.Sim
 
             // Spread arrivals over a spiral, so they do not all fight for one point.
             int n = _bRallyCount[b]++ % 24;
-            float angle = n * 2.39996f, distance = _largestUnitRadius * 2f * MathF.Sqrt(n);
+            float angle = n * 2.39996f, distance = MathF.Max(OrdinaryRadius, _unitRadius[type]) * 2f * MathF.Sqrt(n);
             Vec2 offset = new Vec2(MathF.Sin(angle), MathF.Cos(angle)) * distance;
             StartOrder(i, new Order
             {
@@ -380,7 +385,7 @@ namespace Rts.Sim
         private void UpdateCapture(int b)
         {
             int owner = _bOwner[b];
-            int found = CollectUnits(_bPos[b], _data.CaptureRadius, false);
+            int found = CollectUnits(_bPos[b], _data.CaptureRadiusOf((BaseKind)_bKind[b]), false);
 
             // The faction that already made progress keeps its claim while it has a Conqueror here. Otherwise
             // the closest Conqueror counts. Slot order breaks ties.

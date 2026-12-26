@@ -32,42 +32,47 @@ namespace Rts.Client.Ui
             return name;
         }
 
-        public static string Role(UnitType type)
+        public static string Name(ShipClass type)
         {
             switch (type)
             {
-                case UnitType.Scout: return "Fast eyes";
-                case UnitType.Fighter: return "Swarm attacker";
-                case UnitType.Frigate: return "Armoured screen";
-                case UnitType.Artillery: return "Long-range siege";
-                case UnitType.Conqueror: return "Takes bases";
-                case UnitType.Support: return "Repairs the fleet";
-                default: return "";
+                case ShipClass.LightCraft: return "Light";
+                case ShipClass.HeavyCraft: return "Heavy";
+                case ShipClass.Corvette: return "Corvette";
+                case ShipClass.Frigate: return "Frigate";
+                case ShipClass.Destroyer: return "Destroyer";
+                case ShipClass.Dreadnought: return "Dreadnought";
+                default: return "Capital";
             }
         }
 
+        public static string Name(ShipSize size) => size == ShipSize.Small ? "S" : size == ShipSize.Medium ? "M" : size == ShipSize.Large ? "L" : "XL";
+
+        /// <summary>Empty for ordinary bases.</summary>
+        public static string Name(BaseKind kind) => kind == BaseKind.Capital ? "Capital base" : kind == BaseKind.Void ? "Void base" : kind == BaseKind.Support ? "Support base" : "";
+
+        /// <summary>What no picture tells about a ship, in a few words.</summary>
         public static string About(UnitType type)
         {
             switch (type)
             {
-                case UnitType.Scout: return "Cheap, quick and far-sighted. Finds bases and fleets, loses most fights.";
-                case UnitType.Fighter: return "Good value in numbers. Beats artillery, struggles against frigates.";
-                case UnitType.Frigate: return "Heavy hull with flak guns. Beats fighters, weak against artillery.";
-                case UnitType.Artillery: return "Outranges every turret and breaks bases open. Can't fire at close range.";
-                case UnitType.Conqueror: return "Takes a base once all its turrets are destroyed. Unarmed, and used up in the process.";
-                case UnitType.Support: return "Repairs ships and turrets nearby. Unarmed.";
-                default: return "";
-            }
-        }
-
-        public static string About(TurretType type)
-        {
-            switch (type)
-            {
-                case TurretType.Missile: return "Long range. Every missile hurts all ships around its target.";
-                case TurretType.Laser: return "A rapid beam that hurts every hull and never misses.";
-                case TurretType.Flak: return "A wall of fire that shreds light ships.";
-                default: return "";
+                case UnitType.Scout: return "Sees far";
+                case UnitType.Frigate: return "Beats light ships";
+                case UnitType.Artillery: return "Outranges turrets";
+                case UnitType.Conqueror: return "Takes bases without turrets";
+                case UnitType.Support: return "Repairs";
+                case UnitType.SuperDreadnought: return "One great shot a minute";
+                case UnitType.Carrier: return "12 interceptors";
+                case UnitType.HeavyCarrier: return "6 heavy fighters";
+                case UnitType.Wormhole: return "Opens wormholes";
+                case UnitType.VoidFighter:
+                case UnitType.VoidArtillery:
+                case UnitType.VoidDestroyer: return "Ignores shields, disables ships";
+                case UnitType.Jammer: return "Blinds enemies around it";
+                case UnitType.RadarShip: return "Sees very far";
+                case UnitType.ShieldShip: return "Shields ships around it";
+                case UnitType.Stealth: return "Unseen until it fires";
+                default: return null;
             }
         }
 
@@ -84,32 +89,24 @@ namespace Rts.Client.Ui
             }
         }
 
-        public static string About(StructureType type)
-        {
-            switch (type)
-            {
-                case StructureType.Refinery: return "Turns asteroids into metal.";
-                case StructureType.Reactor: return "Makes energy.";
-                case StructureType.Storage: return "Metal and energy above the limit are lost. All your bases share their storage.";
-                case StructureType.Shield: return "Takes part of the damage meant for the turrets, until its own strength is used up. Then it is off for five minutes.";
-                case StructureType.Shipyard: return "Builds ships and turrets. A bigger yard builds faster.";
-                default: return "Sees through the fog of war far around the base.";
-            }
-        }
-
-        /// <summary>What a level of a structure gives, in the middle of a sentence.</summary>
-        public static string Effect(StructureType type, StructureLevelDef level, BaseTierDef tier)
+        /// <summary>What a level of a structure gives.</summary>
+        public static string Effect(StructureType type, StructureLevelDef level, BaseTierDef tier, BaseKind kind = BaseKind.Standard)
         {
             var text = new TextBuffer();
             switch (type)
             {
-                case StructureType.Refinery: return text.AddShort(level.MetalPerSecond, 1).Add(" metal per second").ToString();
-                case StructureType.Reactor: return text.AddShort(level.EnergyPerSecond, 1).Add(" energy per second").ToString();
-                case StructureType.Storage: return text.Add(level.MetalStorage).Add(" metal and ").Add(level.EnergyStorage).Add(" energy").ToString();
-                case StructureType.Shield:
-                    return text.Add((int)(level.ShieldReduction * 100f + 0.5f)).Add("% less damage, strength ").Add((int)level.ShieldHp).Add(", recharges ").AddShort(level.ShieldRecharge, 0).Add(" per second").ToString();
-                case StructureType.Shipyard: return text.Add((int)(level.BuildSpeed * 100f + 0.5f)).Add("% building speed").ToString();
-                default: return text.Add("sees as far as ").AddShort(level.Vision, 0).Add(", without radar ").AddShort(tier.Vision, 0).ToString();
+                case StructureType.Refinery: return text.Add('+').AddShort(level.MetalPerSecond, 1).Add(" metal").ToString();
+                case StructureType.Reactor:
+                    text.Add('+').AddShort(level.EnergyPerSecond, 1).Add(" energy");
+                    if (kind == BaseKind.Void) { text.Add(", +").AddShort(level.VoidPerSecond, 1).Add(" void"); }
+                    return text.ToString();
+                case StructureType.Storage:
+                    text.Add(level.MetalStorage).Add(" metal, ").Add(level.EnergyStorage).Add(" energy");
+                    if (kind == BaseKind.Void) { text.Add(", ").AddShort(level.VoidStorage, 0).Add(" void"); }
+                    return text.ToString();
+                case StructureType.Shield: return text.Add((int)(level.ShieldReduction * 100f + 0.5f)).Add("%, ").Add((int)level.ShieldHp).Add(" hp").ToString();
+                case StructureType.Shipyard: return text.Add((int)(level.BuildSpeed * 100f + 0.5f)).Add("% speed").ToString();
+                default: return text.Add("Range ").AddShort(System.Math.Max(level.Vision, tier.Vision), 0).ToString();
             }
         }
 
@@ -124,35 +121,19 @@ namespace Rts.Client.Ui
             }
         }
 
-        /// <summary>The same in the middle of a sentence.</summary>
-        public static string Doing(OrderType order)
-        {
-            switch (order)
-            {
-                case OrderType.Idle: return "idle";
-                case OrderType.Move: return "moving";
-                case OrderType.AttackMove: return "attack-moving";
-                case OrderType.Attack: return "attacking";
-                case OrderType.HoldPosition: return "holding";
-                case OrderType.Patrol: return "patrolling";
-                case OrderType.Capture: return "capturing";
-                case OrderType.Follow: return "following";
-                default: return "";
-            }
-        }
-
         public static string Name(OrderType order)
         {
             switch (order)
             {
                 case OrderType.Idle: return "Idle";
                 case OrderType.Move: return "Moving";
-                case OrderType.AttackMove: return "Attack-moving";
+                case OrderType.AttackMove: return "Attacking";
                 case OrderType.Attack: return "Attacking";
-                case OrderType.HoldPosition: return "Holding position";
+                case OrderType.HoldPosition: return "Holding";
                 case OrderType.Patrol: return "Patrolling";
-                case OrderType.Capture: return "Capturing a base";
+                case OrderType.Capture: return "Capturing";
                 case OrderType.Follow: return "Following";
+                case OrderType.Enter: return "To wormhole";
                 default: return "";
             }
         }
@@ -171,9 +152,9 @@ namespace Rts.Client.Ui
         {
             switch (mode)
             {
-                case MatchMode.LastStanding: return "Home bases are safe. Take 90% of all the others to win.";
-                case MatchMode.Domination: return "Home bases are safe. Hold 60% of all the others for two minutes to win.";
-                default: return "Nobody wins. The world keeps going.";
+                case MatchMode.LastStanding: return "Take 90% of the bases";
+                case MatchMode.Domination: return "Hold 60% of the bases for 2 minutes";
+                default: return "No end";
             }
         }
 
@@ -183,28 +164,30 @@ namespace Rts.Client.Ui
             switch (reason)
             {
                 case RejectReason.None: return null;
-                case RejectReason.FactionEliminated: return "You are out of the match";
-                case RejectReason.MatchOver: return "The match is over";
-                case RejectReason.TooManyUnits: return "Too many units in one order";
-                case RejectReason.NoValidUnits: return "Those units are gone";
-                case RejectReason.WrongUnitType: return "These units can't do that";
+                case RejectReason.FactionEliminated: return "You are out";
+                case RejectReason.MatchOver: return "Match over";
+                case RejectReason.TooManyUnits: return "Too many ships";
+                case RejectReason.NoValidUnits: return "Ships gone";
+                case RejectReason.WrongUnitType: return "Can't do that";
                 case RejectReason.InvalidPosition: return "Can't go there";
                 case RejectReason.InvalidTarget: return "Can't target that";
-                case RejectReason.OrderQueueFull: return "Order queue is full";
+                case RejectReason.OrderQueueFull: return "Queue full";
                 case RejectReason.InvalidBase:
-                case RejectReason.NotOwner: return "This base isn't yours";
-                case RejectReason.SlotOccupied: return "This slot is taken";
-                case RejectReason.SlotEmpty: return "Nothing to cancel here";
-                case RejectReason.QueueFull: return "Production queue is full";
+                case RejectReason.NotOwner: return "Not your base";
+                case RejectReason.SlotOccupied: return "Slot taken";
+                case RejectReason.SlotEmpty: return "Nothing to cancel";
+                case RejectReason.QueueFull: return "Queue full";
                 case RejectReason.InsufficientResources: return "Not enough resources";
-                case RejectReason.PopulationCap: return "Population limit reached";
-                case RejectReason.MaxTier: return "Already at the highest tier";
+                case RejectReason.PopulationCap: return "Population full";
+                case RejectReason.MaxTier: return "Highest tier";
                 case RejectReason.AlreadyUpgrading: return "Already upgrading";
-                case RejectReason.NotUpgrading: return "No upgrade to cancel";
-                case RejectReason.TierTooLow: return "Upgrade the base first";
-                case RejectReason.HomeBase: return "Home bases can't be attacked or taken";
-                case RejectReason.Protected: return "This base was just captured and is still protected";
-                default: return "That order didn't work";
+                case RejectReason.NotUpgrading: return "Nothing to cancel";
+                case RejectReason.TierTooLow: return "Tier too low";
+                case RejectReason.HomeBase: return "Home bases are safe";
+                case RejectReason.Protected: return "Still protected";
+                case RejectReason.NotReady: return "Not ready";
+                case RejectReason.WrongBase: return "Wrong base";
+                default: return "Can't do that";
             }
         }
 
@@ -214,17 +197,17 @@ namespace Rts.Client.Ui
             switch (result)
             {
                 case ClanResult.Done: return null;
-                case ClanResult.NotAllowed: return "That isn't possible in this match.";
-                case ClanResult.AlreadyInClan: return "You are in a clan already. Leave it first.";
-                case ClanResult.NotInClan: return "You are not in a clan.";
-                case ClanResult.NotLeader: return "Only the leader can do that.";
-                case ClanResult.NoSuchClan: return "That clan no longer exists.";
-                case ClanResult.NoSuchPlayer: return "That player is no longer available.";
-                case ClanResult.PlayerHasClan: return "That player joined another clan.";
-                case ClanResult.ClanFull: return "The clan is full.";
-                case ClanResult.BadName: return "Use 3 to 24 letters for the name and 2 to 4 letters or digits for the tag.";
-                case ClanResult.NameTaken: return "Another clan has this name or tag.";
-                case ClanResult.TooSoon: return "You just left a clan. Wait a minute before joining another.";
+                case ClanResult.NotAllowed: return "Not in this match.";
+                case ClanResult.AlreadyInClan: return "Leave your clan first.";
+                case ClanResult.NotInClan: return "No clan.";
+                case ClanResult.NotLeader: return "Leader only.";
+                case ClanResult.NoSuchClan: return "Clan gone.";
+                case ClanResult.NoSuchPlayer: return "Player gone.";
+                case ClanResult.PlayerHasClan: return "Already in a clan.";
+                case ClanResult.ClanFull: return "Clan full.";
+                case ClanResult.BadName: return "Name 3-24, tag 2-4 letters.";
+                case ClanResult.NameTaken: return "Name or tag taken.";
+                case ClanResult.TooSoon: return "Wait a minute.";
                 default: return "That didn't work.";
             }
         }
