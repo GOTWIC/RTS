@@ -184,7 +184,7 @@ namespace Rts.Client.Ui
             Selection s = hud.Selection;
             bool one = s.BaseIndex < 0 && s.Units.Count == 1, many = s.Units.Count > 1, station = s.BaseIndex >= 0 && s.BaseIndex < hud.Bases.Length;
             selection.style.visibility = one || many || station ? Visibility.Visible : Visibility.Hidden;
-            if (!station) { selection.RemoveFromClassList("selection--compact"); selection.RemoveFromClassList("selection--base"); }
+            if (!station) { selection.RemoveFromClassList("selection--compact"); selection.RemoveFromClassList("selection--base"); selection.RemoveFromClassList("selection--home"); }
             selection.EnableInClassList("selection--ship", one);
             selection.EnableInClassList("selection--fleet", many);
             unitCard.Show(one);

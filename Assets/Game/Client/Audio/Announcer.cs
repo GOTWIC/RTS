@@ -42,7 +42,7 @@ namespace Rts.Client
             switch (e.Type)
             {
                 case SimEventType.Hit:
-                    if (e.Faction == me && e.OtherFaction != me && e.Target.Kind == EntityKind.Turret) { Say("AlertBaseAttack", 25f, true); }
+                    if (e.Faction == me && e.OtherFaction != me && e.Target.Kind != EntityKind.Unit) { Say("AlertBaseAttack", 25f, true); }
                     break;
                 case SimEventType.BaseConquerable: if (e.Faction == me) { Say("AlertBaseAttack", 10f, true); } break;
                 case SimEventType.BaseCaptured:

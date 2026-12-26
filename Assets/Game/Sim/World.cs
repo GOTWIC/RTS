@@ -87,6 +87,8 @@ namespace Rts.Sim
         private float[] _bShield; // Hit points left
         private int[] _bShieldDownUntil; // Tick, 0 while the shield works
         private int[] _bShieldHit; // Tick of the last damage
+        private float[] _bHull; // Hit points left of a home station
+        private int[] _bHullHit; // Tick of the last damage
 
         // Structures, StructureCount per base
         private byte[] _sLevel; // 1-based, 0 when not built

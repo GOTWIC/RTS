@@ -303,7 +303,9 @@ namespace Rts.Client
 
                 Color team = BaseColors.Of(Game, info, ColorOf(info.Owner));
                 bool visible = info.IsVisible;
-                float damage = visible && info.IsConquerable ? 0.55f : 0f;
+                bool strong = visible && info.IsHome && !info.IsSafe;
+                float hull = strong ? Mathf.Clamp01(info.HullHp / Mathf.Max(1f, Data.HomeBaseHp)) : 1f;
+                float damage = visible && info.IsConquerable ? 0.55f : 0.5f * (1f - hull);
                 var whole = new Vector3(0f, 1f, damage);
                 Model station = models.Station(info.Kind, info.Tier, info.Owner), ring = models.RingOf(info.Kind, info.Owner);
                 if (station != null) { drawer.Add(station, place, info.Kind == BaseKind.Standard ? Quaternion.Euler(0f, b * 47f % 360f, 0f) : Quaternion.identity, 1f, team, whole, 0f, time); }
@@ -330,6 +332,7 @@ namespace Rts.Client
                 {
                     for (int slot = 0; slot < view.Turrets.Length; slot++) { DrawTurret(b * 6 + slot, view.Turrets[slot], info, team, selected || hovered, dt); }
                     DrawShield(info, place, selected || hovered, tick);
+                    if (strong && (selected || hovered || hull < 0.9999f)) { DrawHull(place, hull, dt); }
                     float taken = captures[b].Step(info.CapturingFaction, info.CaptureProgress, dt);
                     if (info.CapturingFaction != 0 && info.CaptureProgress > 0f)
                     {
@@ -426,12 +429,12 @@ namespace Rts.Client
         private void DrawShield(in BaseInfo info, Vector3 place, bool attention, int tick)
         {
             StructureLevelDef level = Data.Level(StructureType.Shield, info.LevelOf(StructureType.Shield));
-            bool safe = tick < info.ProtectedUntil && !info.IsHome;
+            bool safe = tick < info.ProtectedUntil;
             float power = level.ShieldHp > 0f ? Mathf.Clamp01(info.ShieldHp / level.ShieldHp) : 0f;
             if (safe) { shields.Draw(info.Id.Value, place, BaseLayout.Bubble(Data, info.Kind), ProtectedColor, 0.5f, 1f, time, World); }
             else if (HasShield(info)) { shields.Draw(info.Id.Value, place, BaseLayout.Bubble(Data, info.Kind), ShieldColor, attention ? 0.55f : 0.2f + 0.16f * level.ShieldReduction, power, time, World); }
 
-            if (info.IsHome || !safe && !attention && power > 0.995f) { return; }
+            if (info.IsSafe || !safe && !attention && power > 0.995f) { return; }
             // Above the station: what is left of the protection or the shield, or how far a broken shield is from coming back
             Vector3 above = place + Vector3.up * 30f + cam.transform.up * (pixel * 14f);
             float width = Mathf.Max(11f, pixel * 34f), height = Mathf.Max(0.7f, pixel * 3f);
@@ -440,14 +443,23 @@ namespace Rts.Client
             else { Markers.Bar(above, width, height, power, ShieldColor); }
         }
 
+        // What is left of a home station, under the bar of its shield
+        private void DrawHull(Vector3 place, float share, float dt)
+        {
+            float width = Mathf.Max(22f, pixel * 68f), height = Mathf.Max(1.1f, pixel * 5f);
+            Markers.Bar(place + Vector3.up * 30f + cam.transform.up * (pixel * 14f - height * 1.6f), width, height, share, HealthColor(share));
+            if (dt > 0f && share < 0.75f && pixel < 0.6f) { effects.Smoulder(place + Vector3.up * 8f, 9f, 1f - share, dt); }
+        }
+
         // The bubble that took the hit lights up where the shot went in
         private void OnShieldHit(EntityId target, int owner, Vector3 from, Vector3 to, float damage)
         {
             Vector3 middle, size;
             uint key;
-            if (target.Kind == EntityKind.Turret)
+            if (target.Kind == EntityKind.Turret || target.Kind == EntityKind.Base)
             {
-                if (!turretSlots.TryGetValue(target.Value, out int slot)) { return; }
+                int slot = target.Index * 6;
+                if (target.Kind == EntityKind.Turret && !turretSlots.TryGetValue(target.Value, out slot) || slot / 6 >= Game.Bases.Length) { return; }
                 BaseInfo info = Game.Bases[slot / 6].Info;
                 middle = new Vector3(info.Position.X, 0f, info.Position.Z);
                 size = BaseLayout.Bubble(Data, info.Kind);
@@ -505,7 +517,7 @@ namespace Rts.Client
             if (turret.State == TurretState.Building) { Markers.Arc(place, 4.6f, 0.14f, new Color(1f, 0.8f, 0.4f, 0.9f), turret.Progress); }
             if (turret.State != TurretState.Active) { return; }
             if (dt > 0f && health < 0.6f && pixel < 0.5f) { effects.Smoulder(place + Vector3.up * 3f, 2.2f, 1f - health, dt); }
-            if (health < 0.995f || showBar && !info.IsHome)
+            if (health < 0.995f || showBar && !info.IsSafe)
             {
                 Markers.Bar(place + Vector3.up * 6.5f + cam.transform.up * (pixel * 4f), Mathf.Max(2.8f, pixel * 11f), Mathf.Max(0.35f, pixel * 2.4f), health, HealthColor(health));
             }

@@ -86,7 +86,7 @@ namespace Rts.Sim
         {
             if (withUnits)
             {
-                _bHome[b] = 1;
+                MakeHome(b);
                 RecomputeTotals(faction);
             }
             for (int s = 0; s < TurretSlots; s++) ClearTurret(b * TurretSlots + s);
@@ -232,7 +232,7 @@ namespace Rts.Sim
                 if (_bOwner[b] != faction) continue;
                 BaseTierDef tier = _data.BaseTiers[_bTier[b]];
                 totals.Bases++;
-                if (IsSafeHome(b)) totals.Homes++;
+                if (IsHome(b)) totals.Homes++;
                 for (int s = 0; s < StructureCount; s++)
                 {
                     StructureLevelDef level = LevelOf(b, (StructureType)s);
@@ -334,8 +334,8 @@ namespace Rts.Sim
                 UpdateDomination();
                 return;
             }
-            // Everyone keeps a home base, so being the last one with a base is out of the question.
-            if (!_data.SafeHomeBases || !opponents) return;
+            // Home bases hold out for long or for ever, so the match is decided before the last one falls.
+            if (!_data.SafeHomeBases && _data.HomeBaseHp <= 0f || !opponents) return;
             int winner = LeaderWith(_config.Match.ConquestShare);
             if (winner != 0) EndMatch(winner);
         }

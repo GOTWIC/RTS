@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace Rts.Sim.Tests
@@ -45,6 +46,78 @@ namespace Rts.Sim.Tests
             world.Run(world.Data.CaptureTime + 5f);
             Assert.AreEqual(2, world.Base(1).Owner);
             Assert.IsFalse(world.Base(1).IsConquerable);
+        }
+
+        private static World StrongHome(float hp, out EntityId[] guns)
+        {
+            WorldConfig config = TestWorld.Config();
+            config.Data.HomeBaseHp = hp;
+            var world = new World(config);
+            guns = world.SpawnBlock(UnitType.Frigate, 1, 25, TestWorld.HomeTwo + new Vec2(-190f, 0f), 9f);
+            return world;
+        }
+
+        [Test]
+        public void AHomeBaseFallsOnceItsHitPointsAreGone()
+        {
+            World world = StrongHome(20000f, out EntityId[] guns);
+            Assert.IsTrue(world.Base(1).IsHome);
+            Assert.IsFalse(world.Base(1).IsSafe);
+            EntityId turret = world.AddTurret(1, 0, TurretType.Laser);
+            world.Run(1f);
+            world.Accept(1, Command.Attack(guns, guns.Length, EntityId.ForBase(1)));
+            world.RunUntil(() => !world.TryGetTurret(World.ServerView, turret, out _), 120f, "the turret to fall first");
+            Assert.Greater(world.Base(1).HullHp, 10000f);
+            Assert.IsFalse(world.Base(1).IsConquerable);
+            EntityId taker = world.Spawn(UnitType.Conqueror, 1, TestWorld.HomeTwo.X - 90f, TestWorld.HomeTwo.Z);
+            world.Run(world.Data.CaptureTime + 2f);
+            Assert.AreEqual(2, world.Base(1).Owner, "taken while it stands");
+            bool told = false;
+            world.RunUntil(() => { told |= world.Events.ToArray().Any(e => e.Type == SimEventType.BaseConquerable); return world.Base(1).HullHp <= 0f; }, 200f, "the station to fall");
+            world.RunUntil(() => world.Base(1).Owner == 1, 30f, "the capture");
+            Assert.IsTrue(told);
+            Assert.IsFalse(world.IsAlive(taker));
+            Assert.IsFalse(world.Base(1).IsHome);
+            Assert.AreEqual(0f, world.Base(1).HullHp);
+            world.TryGetFaction(2, out FactionInfo loser);
+            Assert.AreEqual(FactionState.Eliminated, loser.State);
+        }
+
+        [Test]
+        public void AHomeBaseRepairsItselfWhenLeftAlone()
+        {
+            World world = StrongHome(20000f, out EntityId[] guns);
+            world.Run(1f);
+            world.Accept(1, Command.Attack(guns, guns.Length, EntityId.ForBase(1)));
+            world.RunUntil(() => world.Base(1).HullHp < 15000f, 120f, "damage");
+            foreach (EntityId gun in guns) world.KillUnit(gun);
+            world.Run(3f);
+            float left = world.Base(1).HullHp;
+            world.Run(world.Data.HomeBaseQuietTime - 5f);
+            Assert.AreEqual(left, world.Base(1).HullHp);
+            byte[] save = world.Save();
+            WorldConfig config = TestWorld.Config();
+            config.Data.HomeBaseHp = 20000f;
+            Assert.IsTrue(World.TryLoad(save, config, out World loaded, out _));
+            Assert.AreEqual(left, loaded.Base(1).HullHp);
+            StateStream old = world.WriteSave(5);
+            Assert.IsTrue(World.TryLoad(old.Buffer.Take(old.Position).ToArray(), config, out loaded, out _));
+            Assert.AreEqual(20000f, loaded.Base(1).HullHp, "older saves have no damage");
+            world.Run(30f);
+            Assert.AreEqual(20000f, world.Base(1).HullHp);
+        }
+
+        [Test]
+        public void OnlyIdleShipsShootAtAHomeBaseByThemselves()
+        {
+            World world = StrongHome(20000f, out EntityId[] guns);
+            Vec2 there = TestWorld.HomeTwo + new Vec2(-110f, 0f);
+            world.Accept(1, Command.AttackMove(guns, guns.Length, there + new Vec2(0f, -300f)));
+            world.Run(4f);
+            Assert.AreEqual(20000f, world.Base(1).HullHp, "on the way to somewhere else");
+            world.Accept(1, Command.AttackMove(guns, guns.Length, there));
+            world.Run(25f);
+            Assert.Less(world.Base(1).HullHp, 20000f);
         }
 
         [Test]

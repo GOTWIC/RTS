@@ -162,8 +162,11 @@ All numbers are in `GameData`.
   count, because a capture uses the Conqueror up. Any hostile unit in the circle contests: progress decays. A turret
   finished in time cancels the capture. The new owner gets one free turret; queue, upgrade and rally point are cleared
   without a refund.
-- **Home bases** (`GameData.SafeHomeBases`) can't be damaged or captured, so nobody is wiped out. They don't count for
-  Domination or Conquest, which are decided by the bases in between.
+- **Home bases** have `HomeBaseHp` hit points of their own besides turrets and shield, and can be taken once all of that
+  is gone. Ships with an Attack order on the base shoot the turrets first, then the station; by themselves only idle
+  ones shoot at it. It repairs itself after `HomeBaseQuietTime`, or `HomeBaseDownTime` once it is down. Who takes it
+  gets an ordinary base. With `SafeHomeBases` nothing can hurt or take them. Either way they don't count for Domination
+  or Conquest, which are decided by the bases in between.
 - **Protection.** For `CaptureProtection` seconds after a capture no turret of the base can be hurt. Turrets built in
   that time share what is left of it; they don't extend it.
 - **Turret slots.** After a turret was destroyed its slot stays empty for `TurretRebuildDelay` (`NotReady`), also for

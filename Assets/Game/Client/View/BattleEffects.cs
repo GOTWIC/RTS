@@ -188,6 +188,19 @@ namespace Rts.Client
             return Ground(fallback) + Vector3.up * (id.Kind == EntityKind.Turret ? 2.5f : UnitLayout.Height(0, id.Value));
         }
 
+        // A station is too large to be hit in the middle: every shooter has its own spot on the side that faces it
+        private static Vector3 SpotOn(EntityId station, EntityId shooter, Vector3 middle, Vector3 from)
+        {
+            if (station.Kind != EntityKind.Base) { return middle; }
+            uint h = shooter.Value * 2654435761u;
+            h = (h ^ h >> 15) * 3266489917u;
+            float turn = ((h & 1023) / 1023f - 0.5f) * 170f, reach = Mathf.Lerp(9f, 43f, (h >> 10 & 1023) / 1023f), height = Mathf.Lerp(2f, 9f, (h >> 20 & 1023) / 1023f);
+            Vector3 side = from - middle;
+            side.y = 0f;
+            middle.y = 0f;
+            return middle + Quaternion.Euler(0f, turn, 0f) * (side.sqrMagnitude > 1f ? side.normalized : Vector3.forward) * reach + Vector3.up * height;
+        }
+
         private void Fire(in SimEvent e)
         {
             int weapon = e.Item, unitTypes = data.Units.Length;
@@ -202,6 +215,7 @@ namespace Rts.Client
 
             Vector3 goal = PlaceOf(e.Target, e.TargetPosition);
             Vector3 center = PlaceOf(e.Source, e.Position);
+            goal = SpotOn(e.Target, e.Source, goal, center);
             // The target is hidden: shoot past the edge of sight
             Vector3 direction = goal - center;
             if (direction.sqrMagnitude < 1f)
@@ -364,6 +378,8 @@ namespace Rts.Client
             if (!missile && !siege) { return; }
             s.TrailTimer += deltaTime;
             float interval = missile ? 0.013f : s.Look == Look.HeavyShell ? 0.03f : 0.016f;
+            // Many trails side by side would hide the fight
+            interval *= Mathf.Clamp(shots.Count / 40f, 1f, 3.5f);
             while (s.TrailTimer > interval)
             {
                 s.TrailTimer -= interval;
@@ -381,6 +397,7 @@ namespace Rts.Client
         {
             Vector3 place = PlaceOf(e.Target, e.Position);
             Vector3 from = PlaceOf(e.Source, e.Position);
+            place = SpotOn(e.Target, e.Source, place, from);
             Vector3 back = (from - place).sqrMagnitude > 1f ? (from - place).normalized : Vector3.up;
             if (e.Item > 0)
             {

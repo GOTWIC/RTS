@@ -257,6 +257,7 @@
 .selection--ship { height: 134px; width: 446px; padding: 10px 12px; }
 .selection--fleet { height: auto; width: auto; padding: 8px 6px 4px 12px; }
 .selection--base { height: 298px; width: 848px; }
+.selection--home { height: auto; min-height: 206px; }
 
 .unitcard { flex-direction: row; flex-grow: 1; }
 .portrait { background-color: var(--well); border-width: 1px; border-color: var(--line); overflow: hidden; align-items: center; justify-content: center; flex-shrink: 0; }

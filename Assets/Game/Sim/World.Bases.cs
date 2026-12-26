@@ -38,6 +38,8 @@ namespace Rts.Sim
             _bShield = new float[count];
             _bShieldDownUntil = new int[count];
             _bShieldHit = new int[count];
+            _bHull = new float[count];
+            _bHullHit = new int[count];
             _sLevel = new byte[count * StructureCount];
             _sUpgrade = new float[count * StructureCount];
             for (int s = 0; s < _sLevel.Length; s++)
@@ -171,13 +173,14 @@ namespace Rts.Sim
             _fStats[killer].TurretsDestroyed++;
             ClearTurret(t);
             _tBlockedUntil[t] = _tick + (int)MathF.Round(_data.TurretRebuildDelay * _config.TickRate);
-            if (!wasActive || _bActiveTurrets[b] > 0) return;
-            Emit(new SimEvent
-            {
-                Type = SimEventType.BaseConquerable, Faction = (ushort)owner, OtherFaction = (ushort)killer,
-                Source = EntityId.ForBase(b), Position = _bPos[b]
-            });
+            if (wasActive && IsConquerable(b)) EmitConquerable(b, killer);
         }
+
+        private void EmitConquerable(int b, int attacker) => Emit(new SimEvent
+        {
+            Type = SimEventType.BaseConquerable, Faction = _bOwner[b], OtherFaction = (ushort)attacker,
+            Source = EntityId.ForBase(b), Position = _bPos[b]
+        });
 
         // ------------------------------------------------------------------ Tick
 
@@ -192,6 +195,7 @@ namespace Rts.Sim
                 for (int s = 0; s < StructureCount; s++)
                     if (_sUpgrade[b * StructureCount + s] >= 0f) UpdateStructure(b, s);
                 UpdateShield(b);
+                UpdateHull(b);
             }
             // Another base is served first every tick, so none starves when money is short
             for (int k = 0; k < _baseCount; k++)
@@ -288,6 +292,30 @@ namespace Rts.Sim
         private bool IsUntouchable(int b) => IsSafeHome(b) || _tick < _bProtectedUntil[b];
 
         private bool IsSafeHome(int b) => _bHome[b] != 0 && _data.SafeHomeBases;
+
+        // Safe or not, it stands out from the bases that change hands all the time.
+        private bool IsHome(int b) => _bHome[b] != 0 && (_data.SafeHomeBases || _data.HomeBaseHp > 0f);
+
+        private bool HasHull(int b) => _bHome[b] != 0 && !_data.SafeHomeBases && _bHull[b] > 0f;
+
+        private bool IsConquerable(int b) => _bActiveTurrets[b] == 0 && !IsSafeHome(b) && !HasHull(b);
+
+        private float HullRadius(int b) => _obstacleRadius[b] * 0.7f;
+
+        private void MakeHome(int b)
+        {
+            _bHome[b] = 1;
+            _bHull[b] = _data.HomeBaseHp;
+            _bHullHit[b] = 0;
+        }
+
+        private void UpdateHull(int b)
+        {
+            if (_bHome[b] == 0 || _data.SafeHomeBases || _bHull[b] >= _data.HomeBaseHp || _bCapture[b] > 0f) return;
+            float quiet = _bHull[b] > 0f ? _data.HomeBaseQuietTime : _data.HomeBaseDownTime;
+            if (_tick - _bHullHit[b] < quiet * _config.TickRate) return;
+            _bHull[b] = MathF.Min(_data.HomeBaseHp, _bHull[b] + _data.HomeBaseRepair * _dt);
+        }
 
         private void RestoreShield(int b)
         {
@@ -419,7 +447,7 @@ namespace Rts.Sim
         {
             for (int b = 0; b < _baseCount; b++)
             {
-                if (_bActiveTurrets[b] == 0 && !IsSafeHome(b))
+                if (IsConquerable(b))
                 {
                     UpdateCapture(b);
                     continue;
@@ -505,6 +533,8 @@ namespace Rts.Sim
             _bUpgrade[b] = -1f;
             for (int s = b * StructureCount; s < (b + 1) * StructureCount; s++) _sUpgrade[s] = -1f;
             _bHome[b] = 0;
+            _bHull[b] = 0f;
+            _bHullHit[b] = 0;
             _bProtectedUntil[b] = 0;
             RestoreShield(b);
             _bHasRally[b] = 0;

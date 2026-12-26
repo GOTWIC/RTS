@@ -82,8 +82,10 @@ namespace Rts.Sim
         public bool IsVisible;
         public int Owner;
         public int Tier;
-        /// <summary>Where its owner started. Nobody else can take it or hurt its turrets.</summary>
+        /// <summary>Where its owner started.</summary>
         public bool IsHome;
+        /// <summary>Nobody else can take it or hurt its turrets.</summary>
+        public bool IsSafe;
         /// <summary>Levels of all structures, packed. See <see cref="LevelOf"/>.</summary>
         public uint Levels;
 
@@ -91,6 +93,8 @@ namespace Rts.Sim
         /// <summary>Tick until which the turrets cannot be hurt after a capture, or 0.</summary>
         public int ProtectedUntil;
         public float ShieldHp;
+        /// <summary>What is left of a home station that can be defeated, up to <see cref="GameData.HomeBaseHp"/>.</summary>
+        public float HullHp;
         /// <summary>Tick at which a broken shield comes back, or 0 while it works.</summary>
         public int ShieldDownUntil;
         public bool IsConquerable;
@@ -127,8 +131,8 @@ namespace Rts.Sim
 
         public bool IsUpgradingStructure(StructureType type) => (StructuresUpgrading >> (int)type & 1) != 0;
 
-        /// <summary>True while nothing can hurt the turrets: a home base, or one that was just captured.</summary>
-        public bool IsUntouchable(int tick) => IsHome || tick < ProtectedUntil;
+        /// <summary>True while nothing can hurt the turrets: a safe home base, or one that was just captured.</summary>
+        public bool IsUntouchable(int tick) => IsSafe || tick < ProtectedUntil;
     }
 
     /// <summary>0 to 1 for each structure.</summary>

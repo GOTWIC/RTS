@@ -30,6 +30,7 @@ namespace Rts.Session
             w.WriteVar((uint)Info.Owner);
             w.Write((uint)Info.Tier, 4);
             w.WriteBool(Info.IsHome);
+            if (Info.IsHome) { w.WriteBool(Info.IsSafe); }
             w.Write(Info.Levels, World.StructureCount * BaseInfo.LevelBits);
 
             if (Info.IsVisible)
@@ -42,6 +43,7 @@ namespace Rts.Session
                 WriteTime(w, Info.ProtectedUntil);
                 WriteTime(w, Info.ShieldDownUntil);
                 w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.ShieldHp)));
+                if (Info.IsHome) { w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.HullHp))); }
                 w.WriteBool(Info.IsBuilding);
                 if (Info.IsBuilding)
                 {
@@ -109,6 +111,7 @@ namespace Rts.Session
                 info.Owner = (int)r.ReadVar();
                 info.Tier = (int)r.Read(4);
                 info.IsHome = r.ReadBool();
+                info.IsSafe = info.IsHome && r.ReadBool();
                 info.Levels = r.Read(World.StructureCount * BaseInfo.LevelBits);
                 if (info.IsVisible)
                 {
@@ -119,6 +122,7 @@ namespace Rts.Session
                     info.ProtectedUntil = ReadTime(ref r);
                     info.ShieldDownUntil = ReadTime(ref r);
                     info.ShieldHp = r.ReadVar();
+                    if (info.IsHome) { info.HullHp = r.ReadVar(); }
                     info.IsBuilding = r.ReadBool();
                     if (info.IsBuilding)
                     {

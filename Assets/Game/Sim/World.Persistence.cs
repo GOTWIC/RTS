@@ -7,8 +7,8 @@ namespace Rts.Sim
     public sealed partial class World
     {
         private const uint SaveMagic = 0x53545252; // "RRTS"
-        private const int SaveVersion = 5;
-        private const int OldestSaveVersion = 4; // Without blocked turret slots
+        private const int SaveVersion = 6;
+        private const int OldestSaveVersion = 4; // 4 has no blocked turret slots, 5 no hit points of home stations
         private const int HeaderSize = 4 + 4 + 8 + 8; // Magic, version, payload length, checksum
 
         private StateStream _hashStream;
@@ -200,6 +200,11 @@ namespace Rts.Sim
             s.Sync(_bShield, count);
             s.Sync(_bShieldDownUntil, count);
             s.Sync(_bShieldHit, count);
+            if (s.Version >= 6)
+            {
+                s.Sync(_bHull, count);
+                s.Sync(_bHullHit, count);
+            }
             s.Sync(_sLevel, count * StructureCount);
             s.Sync(_sUpgrade, count * StructureCount);
             for (int k = 0; k < count * StructureCount && !s.IsWriting; k++)
@@ -215,6 +220,8 @@ namespace Rts.Sim
                 s.Check(IsInsideMap(_bPos[b]) && IsInsideMap(_bRally[b]) && _bRallyCount[b] >= 0);
                 s.Check(_bHome[b] <= 1 && _bProtectedUntil[b] >= 0 && _bShieldDownUntil[b] >= 0 && _bShieldHit[b] >= 0 && IsAmount(_bShield[b]));
                 _bShield[b] = MathF.Min(_bShield[b], LevelOf(b, StructureType.Shield).ShieldHp);
+                s.Check(IsAmount(_bHull[b]) && _bHullHit[b] >= 0);
+                _bHull[b] = _bHome[b] == 0 ? 0f : s.Version < 6 ? _data.HomeBaseHp : MathF.Min(_bHull[b], _data.HomeBaseHp);
                 s.Check(_bKind[b] < BaseKindCount);
                 s.Check(_bOwner[b] <= _factionCapacity && _bCapturer[b] <= _factionCapacity);
                 s.Check(_bOwner[b] == Neutral || IsAliveFaction(_bOwner[b]));

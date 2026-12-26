@@ -57,8 +57,8 @@ namespace Rts.Sim
     public enum MatchMode : byte
     {
         /// <summary>
-        /// Wins who is the last one with a base. With <see cref="GameData.SafeHomeBases"/>, where everyone keeps
-        /// one, wins who holds <see cref="MatchRules.ConquestShare"/> of all other bases.
+        /// Wins who is the last one with a base. Where home bases are safe or very strong, also who
+        /// holds <see cref="MatchRules.ConquestShare"/> of all other bases.
         /// </summary>
         LastStanding, Domination, Endless
     }

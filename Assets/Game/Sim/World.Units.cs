@@ -147,12 +147,13 @@ namespace Rts.Sim
                 // The nearest turret comes into sight before the middle of the base does
                 if (IsVisible(faction, _bPos[b]) || t >= 0 && IsVisible(faction, _tPos[t]))
                 {
-                    if (t < 0)
+                    // Behind its turrets a home station has hit points of its own
+                    if (t < 0 && (!HasHull(b) || IsUntouchable(b)))
                     {
                         FinishOrder(i);
                         return;
                     }
-                    target = TurretId(t);
+                    target = t >= 0 ? TurretId(t) : order.Target;
                 }
             }
 
@@ -378,6 +379,14 @@ namespace Rts.Sim
         }
 
         private EntityId Acquire(int i, in UnitRuntime stats, float range)
+        {
+            EntityId found = AcquireLiving(i, stats, range);
+            if (!found.IsNone || !stats.HasWeapon && stats.HangarSize <= 0) return found;
+            OrderType order = _uOrder[i].Type;
+            return order == OrderType.Idle || order == OrderType.HoldPosition ? AcquireHull(_uFaction[i], _uPos[i], range) : EntityId.None;
+        }
+
+        private EntityId AcquireLiving(int i, in UnitRuntime stats, float range)
         {
             if (stats.HasWeapon)
                 return AcquireEnemy(_uFaction[i], _uPos[i], range, stats.MinRange, _uType[i], _uFacing[i], _weapons[_uType[i]].ArcCos);

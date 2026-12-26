@@ -293,9 +293,9 @@ namespace Rts.Client.Ui
             {
                 case SimEventType.Hit:
                     if (e.Faction != me) { return; }
-                    if (e.Target.Kind == EntityKind.Turret)
+                    if (e.Target.Kind != EntityKind.Unit)
                     {
-                        int index = e.Target.Index / World.TurretSlots;
+                        int index = e.Target.Kind == EntityKind.Base ? e.Target.Index : e.Target.Index / World.TurretSlots;
                         if (index >= hud.Bases.Length) { return; }
                         Vector3 at = HudState.ToWorld(hud.Bases[index].Info.Position);
                         Add(AlertKind.BaseAttacked, index, Words.BaseName(index) + " under attack", at);

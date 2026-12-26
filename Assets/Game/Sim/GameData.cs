@@ -251,7 +251,18 @@ namespace Rts.Sim
         /// Nobody can take the base a faction started on, or hurt its turrets. So nobody is ever wiped out, and
         /// matches are decided by the bases in between.
         /// </summary>
-        public bool SafeHomeBases = true;
+        public bool SafeHomeBases = false;
+        /// <summary>
+        /// Without <see cref="SafeHomeBases"/>: hit points of the station a faction started on. It can only be taken
+        /// once they and its turrets are gone. 0 makes it a base like any other.
+        /// </summary>
+        public float HomeBaseHp = 500000f;
+        /// <summary>Hit points a damaged home station gets back per second.</summary>
+        public float HomeBaseRepair = 500f;
+        /// <summary>Seconds without damage until that starts.</summary>
+        public float HomeBaseQuietTime = 30f;
+        /// <summary>The same once all hit points are gone, so there is time to take it.</summary>
+        public float HomeBaseDownTime = 300f;
         /// <summary>Seconds after a capture in which no turret of the base can be hurt, however new it is.</summary>
         public float CaptureProtection = 300f;
         /// <summary>Seconds after a turret was destroyed in which nothing can be built in its slot.</summary>
@@ -824,6 +835,10 @@ namespace Rts.Sim
             NotNegative(CaptureProtection, nameof(CaptureProtection));
             NotNegative(ShieldDownTime, nameof(ShieldDownTime));
             NotNegative(TurretRebuildDelay, nameof(TurretRebuildDelay));
+            NotNegative(HomeBaseHp, nameof(HomeBaseHp));
+            NotNegative(HomeBaseRepair, nameof(HomeBaseRepair));
+            NotNegative(HomeBaseQuietTime, nameof(HomeBaseQuietTime));
+            NotNegative(HomeBaseDownTime, nameof(HomeBaseDownTime));
             NotNegative(ShieldQuietTime, nameof(ShieldQuietTime));
             NotNegative(ShieldRestartShare, nameof(ShieldRestartShare));
             Require(ShieldRestartShare <= 1f, "ShieldRestartShare is above 1");

@@ -332,6 +332,41 @@ namespace Rts.Client.Editor
                 if (shots == 31 && Elapsed > 6) { shots = 32; Shot("play_siege_2"); }
                 return Elapsed > 9 && Shot("play_siege_3");
             });
+            Do("an enemy home base can be shot down", 60, () =>
+            {
+                int me = Match.Game.Faction;
+                if (shots < 40)
+                {
+                    shots = 40;
+                    app.Host.Post(game =>
+                    {
+                        int b = 0;
+                        while (!game.World.TryGetBase(World.ServerView, b, out BaseInfo info) || !info.IsHome || info.Owner == me) { b++; }
+                        besieged = b;
+                        game.World.TryGetBase(World.ServerView, b, out BaseInfo target);
+                        for (int s = 0; s < World.TurretSlots; s++) { game.World.RemoveTurret(b, s); }
+                        for (int i = 0; i < 150; i++) { game.World.SpawnUnit(i % 4 == 0 ? UnitType.Dreadnought : UnitType.Stealth, me, target.Position + new Vec2(-190f + i % 15 * 18f, -130f - i / 15 * 26f)); }
+                    });
+                }
+                if (besieged < 0) { return false; }
+                BaseInfo home = Match.Game.Bases[besieged].Info;
+                Look(new Vector3(home.Position.X, 0, home.Position.Z - 25), 190);
+                if (shots == 40 && Elapsed > 1.5)
+                {
+                    shots = 41;
+                    Match.Selection.SelectBase(besieged);
+                    app.Host.Post(game =>
+                    {
+                        var all = new EntityId[2048];
+                        int count = game.World.GetFactionUnits(me, all);
+                        EntityId[] near = all.Take(count).Where(id => game.World.TryGetUnit(me, id, out UnitInfo u) && Vec2.Distance(u.Position, home.Position) < 500f).ToArray();
+                        game.World.Submit(me, Command.Attack(near, near.Length, EntityId.ForBase(besieged)));
+                    });
+                }
+                if (shots == 41 && home.HullHp > 0f && home.HullHp < 440000f) { shots = 42; Shot("play_home_1"); }
+                if (shots == 42 && home.HullHp > 0f && home.HullHp < 150000f) { shots = 43; Shot("play_home_2"); }
+                return shots == 43 && home.IsConquerable && Shot("play_home_3");
+            });
             Do("zoomed out", 6, () => { Look(HomeBase(), 900); return Elapsed > 3 && Shot("play_zoomed_out"); });
             Do("station panel", 6, () => { Match.Selection.SelectBase(Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Index); return Elapsed > 2 && Shot("play_station"); });
             Do("fleet panel", 6, () => { Match.Selection.Set(Match.Units.Units.Where(u => u.Owner == Match.Game.Faction).Select(u => u.Id)); return Elapsed > 2 && Shot("play_fleet"); });
@@ -385,6 +420,8 @@ namespace Rts.Client.Editor
                 world.Submit(faction, Command.AttackMove(new[] { ship }, 1, at + ahead * 60f + side * ((i % 3 - 1) * 42f)));
             }
         }
+
+        private static int besieged = -1;
 
         private static Vector3 HomeBase()
         {

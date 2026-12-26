@@ -204,18 +204,21 @@ namespace Rts.Sim
                 info.Owner = _knownOwner[known];
                 info.Tier = _knownTier[known] + 1;
                 info.Levels = _knownLevels[known];
-                info.IsHome = info.Owner == owner && IsSafeHome(b);
+                info.IsHome = info.Owner == owner && IsHome(b);
+                info.IsSafe = info.IsHome && _data.SafeHomeBases;
                 return true;
             }
             info.IsExplored = true;
             info.Owner = owner;
             info.Tier = _bTier[b] + 1;
             info.Levels = PackedLevels(b);
-            info.IsHome = IsSafeHome(b);
+            info.IsHome = IsHome(b);
+            info.IsSafe = IsSafeHome(b);
+            info.HullHp = HasHull(b) ? _bHull[b] : 0f;
             info.ProtectedUntil = _tick < _bProtectedUntil[b] ? _bProtectedUntil[b] : 0;
             info.ShieldHp = _bShield[b];
             info.ShieldDownUntil = IsShieldDown(b) ? _bShieldDownUntil[b] : 0;
-            info.IsConquerable = _bActiveTurrets[b] == 0 && !info.IsHome;
+            info.IsConquerable = IsConquerable(b);
             info.CapturingFaction = _bCapturer[b];
             info.CaptureProgress = MathF.Min(1f, _bCapture[b]);
             info.IsContested = _bContested[b] != 0;

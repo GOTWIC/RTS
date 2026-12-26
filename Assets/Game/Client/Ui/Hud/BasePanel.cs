@@ -150,9 +150,11 @@ namespace Rts.Client.Ui
         private readonly VisualElement pips, statusRow, production, facts;
         private readonly VisualElement productionLine = Ui.Box("divider");
         private readonly VisualElement voidBox;
-        private readonly Bar statusBar = new Bar("base__bar"), shieldBar = new Bar("base__bar");
+        private readonly Bar statusBar = new Bar("base__bar"), shieldBar = new Bar("base__bar"), hullBar = new Bar("base__bar");
         private readonly Label shield = Ui.Text("", "base__status"), shieldNumber = Ui.Text("", "number base__percent");
-        private readonly VisualElement shieldRow;
+        private readonly Label hullNumber = Ui.Text("", "number base__percent");
+        private readonly VisualElement shieldRow, hullRow;
+        private int shownHull = -1;
         private readonly StructureRow structures;
         private readonly StructureLevels levels;
         private int shownShield = -1, shownShieldNumber = -1;
@@ -189,6 +191,7 @@ namespace Rts.Client.Ui
             for (int i = 0; i < hud.Data.BaseTiers.Length; i++) { pips.Add(Ui.Box("pip")); }
             facts = Ui.Box("base__facts").With(Ui.Box("base__tierrow").With(pips, tier),
                 Ui.Box("base__incomes").With(Ui.Box("amount metal").With(new IconView(Icon.Metal), metal), Ui.Box("amount energy").With(new IconView(Icon.Energy), energy), voidBox));
+            hullRow = Ui.Box("base__statusrow").With(Ui.Box("base__statushead").With(Ui.Text("Health", "base__status"), Ui.Box("grow"), hullNumber), hullBar);
             shieldRow = Ui.Box("base__statusrow").With(Ui.Box("base__statushead").With(shield, Ui.Box("grow"), shieldNumber), shieldBar);
             structures = new StructureRow(hud);
             levels = new StructureLevels(hud);
@@ -227,7 +230,7 @@ namespace Rts.Client.Ui
                 row);
 
             this.With(
-                Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, kind), facts, levels, Ui.Box("grow"), shieldRow, statusRow),
+                Ui.Box("base__info").With(title, Ui.Box("base__ownerrow").With(mark, owner, kind), facts, levels, Ui.Box("grow"), hullRow, shieldRow, statusRow),
                 Ui.Box("divider"),
                 Ui.Box("base__main").With(Ui.Box("base__top").With(ring, productionLine, production), structures));
 
@@ -253,7 +256,7 @@ namespace Rts.Client.Ui
             {
                 shownBase = index;
                 shownHome = home;
-                shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = shownShield = shownShieldNumber = -1;
+                shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = shownShield = shownShieldNumber = shownHull = -1;
                 title.text = Words.BaseName(index);
                 BaseKind type = view.Info.Kind;
                 kind.text = home ? "Home base" : Words.Name(type);
@@ -269,6 +272,7 @@ namespace Rts.Client.Ui
             captured = capture.Step(info.Index * 100000L + info.CapturingFaction, info.CaptureProgress, Time.unscaledDeltaTime);
             ShowTier(info, own);
             ShowShield(info);
+            ShowHull(info);
             ShowStatus(info, own);
             structures.Show(own);
             levels.Show(!own && info.IsExplored);
@@ -318,6 +322,21 @@ namespace Rts.Client.Ui
             hud.Text.Clear().Add('+').AddShort(reactor.VoidPerSecond, 1).To(voidEnergy);
         }
 
+        private void ShowHull(in BaseInfo info)
+        {
+            bool any = info.IsVisible && info.IsHome && !info.IsSafe;
+            hullRow.Show(any);
+            parent.EnableInClassList("selection--home", any && !hud.OwnsSelectedBase(out _));
+            if (!any) { return; }
+            float share = info.HullHp / Mathf.Max(1f, hud.Data.HomeBaseHp);
+            hullBar.Value = share;
+            int number = Mathf.CeilToInt(info.HullHp);
+            if (number == shownHull) { return; }
+            shownHull = number;
+            hullBar.Tone = Bar.HealthTone(share);
+            hud.Text.Clear().Add(number).To(hullNumber);
+        }
+
         private void ShowShield(in BaseInfo info)
         {
             StructureLevelDef def = hud.LevelOf(view, StructureType.Shield);
@@ -353,7 +372,7 @@ namespace Rts.Client.Ui
             else if (!info.IsVisible) { state = 2; }
             else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = captured; }
             else if (info.IsUpgrading) { state = 5; progress = info.UpgradeProgress; }
-            else if (info.IsHome) { state = 11; }
+            else if (info.IsSafe) { state = 11; }
             else if (safe > 0) { state = 10; progress = safe / hud.Data.CaptureProtection; }
             else if (info.IsConquerable) { state = own || hud.RelationTo(info.Owner) == Relation.Ally ? 6 : hud.IsWatching ? 9 : 7; }
             else { state = 0; }

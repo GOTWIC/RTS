@@ -29,6 +29,10 @@ namespace Rts.Sim
                    _tGeneration[t] == id.Generation && _tHp[t] > 0f ? t : -1;
         }
 
+        /// <summary>Index of a home station that still has hit points, or -1.</summary>
+        private int ResolveHull(EntityId id) =>
+            id.Kind == EntityKind.Base && IsBaseIndex(id.Index) && HasHull(id.Index) ? id.Index : -1;
+
         private EntityId TurretId(int t) => new EntityId(EntityKind.Turret, t, _tGeneration[t]);
 
         private int NearestTurret(int b, Vec2 from)
@@ -58,6 +62,13 @@ namespace Rts.Sim
                 radius = _unitRadius[_uType[i]];
                 return true;
             }
+            int b = ResolveHull(id);
+            if (b >= 0)
+            {
+                position = _bPos[b];
+                radius = HullRadius(b);
+                return true;
+            }
             int t = ResolveTurret(id);
             position = t >= 0 ? _tPos[t] : default;
             radius = _data.TurretRadius;
@@ -68,11 +79,13 @@ namespace Rts.Sim
         {
             int i = ResolveUnit(id);
             if (i >= 0) return _uFaction[i];
+            int b = ResolveHull(id);
+            if (b >= 0) return _bOwner[b];
             int t = ResolveTurret(id);
             return t >= 0 ? _bOwner[t / TurretSlots] : -1;
         }
 
-        /// <summary>True if the id is a living enemy unit or turret that the faction can see right now.</summary>
+        /// <summary>True if the id is a living enemy unit, turret or home station that the faction can see right now.</summary>
         private bool IsHostileVisible(int faction, EntityId id, out Vec2 position, out float radius)
         {
             position = default;
@@ -81,6 +94,7 @@ namespace Rts.Sim
             int owner = FactionOf(id);
             if (owner < 0 || AreAllied(faction, owner)) return false;
             if (id.Kind == EntityKind.Turret && IsUntouchable(id.Index / TurretSlots)) return false;
+            if (id.Kind == EntityKind.Base && IsUntouchable(id.Index)) return false;
             GetTargetPosition(id, out position, out radius);
             if (id.Kind == EntityKind.Unit && IsCloaked(id.Index)) return false;
             return IsVisible(faction, position);
@@ -171,6 +185,25 @@ namespace Rts.Sim
             }
             if (bestTurret >= 0) return TurretId(bestTurret);
             return bestUnit >= 0 ? _units.IdOf(bestUnit) : EntityId.None;
+        }
+
+        /// <summary>
+        /// The nearest enemy home station in range. Nobody goes for one by itself while it passes: it takes an army
+        /// minutes. So only ships that have nothing else to do ask for it.
+        /// </summary>
+        private EntityId AcquireHull(int faction, Vec2 center, float range)
+        {
+            int cell = _baseGrid.CellOf(center), best = -1;
+            float nearest = range;
+            for (int n = _baseGrid.Start[cell]; n < _baseGrid.Start[cell + 1]; n++)
+            {
+                int b = _baseGrid.Items[n];
+                float distance = Vec2.Distance(_bPos[b], center) - HullRadius(b);
+                if (distance > nearest || !IsHostileVisible(faction, EntityId.ForBase(b), out _, out _)) continue;
+                nearest = distance;
+                best = b;
+            }
+            return best >= 0 ? EntityId.ForBase(best) : EntityId.None;
         }
 
         // Whether a point lies in a cone, from its distance squared and its length along the cone's axis.
@@ -305,9 +338,10 @@ namespace Rts.Sim
         private void Detonate(int weaponIndex, int faction, EntityId source, Vec2 point, EntityId direct)
         {
             ref readonly WeaponRuntime weapon = ref _weapons[weaponIndex];
-            int directUnit = ResolveUnit(direct), directTurret = ResolveTurret(direct);
+            int directUnit = ResolveUnit(direct), directTurret = ResolveTurret(direct), directHull = ResolveHull(direct);
             if (directUnit >= 0) DamageUnit(directUnit, weapon.Damage, weapon, faction, source);
             if (directTurret >= 0) DamageTurret(directTurret, weapon.Damage, weapon, faction, source);
+            if (directHull >= 0) DamageHull(directHull, weapon.Damage, weapon, faction, source);
             if (weapon.Splash <= 0f) return;
 
             Emit(new SimEvent
@@ -328,6 +362,8 @@ namespace Rts.Sim
             {
                 int b = _baseGrid.Items[n];
                 if (AreAllied(faction, _bOwner[b])) continue;
+                float beyond = Vec2.Distance(_bPos[b], point) - HullRadius(b);
+                if (b != directHull && beyond <= weapon.Splash) DamageHull(b, weapon.Damage * SplashShare(beyond, weapon.Splash), weapon, faction, source);
                 for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
                 {
                     if (t == directTurret || _tState[t] == (byte)TurretState.Empty) continue;
@@ -372,6 +408,20 @@ namespace Rts.Sim
             if (_tHp[t] > 0f) return;
             _dyingTurrets[_dyingTurretCount] = t;
             _dyingTurretsBy[_dyingTurretCount++] = (ushort)attacker;
+        }
+
+        private void DamageHull(int b, float damage, in WeaponRuntime weapon, int attacker, EntityId source)
+        {
+            int victim = _bOwner[b];
+            if (!HasHull(b) || AreAllied(attacker, victim) || IsUntouchable(b)) return;
+            damage *= _damageTable[weapon.DamageRow + (int)ArmourClass.Structure];
+            float whole = damage;
+            if (!weapon.IgnoresShields) damage = AbsorbDamage(b, damage, attacker);
+            float absorbed = whole - damage, dealt = MathF.Min(damage, _bHull[b]);
+            _bHull[b] -= dealt;
+            _bHullHit[b] = _tick;
+            RecordHit(EntityId.ForBase(b), _bPos[b], victim, attacker, source, dealt, absorbed);
+            if (IsConquerable(b)) EmitConquerable(b, attacker);
         }
 
         private void RecordHit(EntityId target, Vec2 position, int victim, int attacker, EntityId source, float dealt, float absorbed)

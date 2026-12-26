@@ -86,6 +86,10 @@ namespace Rts.Ai
         private bool hasWish;
         // Void ships without void energy can't fire
         private float voidPower = 1f;
+        /// <summary>Damage per second of the whole fleet against stations.</summary>
+        private float firepower;
+        /// <summary>A home base is worth a siege if the fleet can shoot it down in this time.</summary>
+        private const float SiegeSeconds = 240f;
 
         public string Name => style.Name;
         public Personality Style => style;
@@ -137,12 +141,15 @@ namespace Rts.Ai
         {
             units.Clear();
             busy.Clear();
+            firepower = 0f;
             int count = world.GetFactionUnits(faction, buffer);
             for (int i = 0; i < count; i++)
             {
                 if (!world.TryGetUnit(faction, buffer[i], out UnitInfo u)) { continue; }
                 // Craft follow their carrier and take no orders
                 if (world.Data.Units[(int)u.Type].IsCraft) { continue; }
+                WeaponDef weapon = world.Data.Units[(int)u.Type].Weapon;
+                if (weapon != null) { firepower += weapon.Damage / weapon.Cooldown * world.Data.DamageTable[(int)weapon.DamageType, (int)ArmourClass.Structure]; }
                 units.Add(new Unit
                 {
                     Id = u.Id, Type = u.Type, Position = u.Position, HpShare = u.Hp / u.MaxHp, Order = u.Order,
@@ -175,12 +182,16 @@ namespace Rts.Ai
         }
 
         /// <summary>
-        /// Whether attacking this base is pointless: nobody can take a home base, and one that was just captured
-        /// cannot be hurt for longer than it takes to get there.
+        /// Whether attacking this base is pointless: a home base is safe or takes this fleet too long, and one that was
+        /// just captured cannot be hurt for longer than it takes to get there.
         /// </summary>
         private bool IsUntouchable(in BaseInfo info, float distance)
         {
-            if (info.IsExplored && info.IsHome) { return true; }
+            if (info.IsExplored && info.IsHome)
+            {
+                float left = info.IsVisible ? info.HullHp : world.Data.HomeBaseHp;
+                if (info.IsSafe || left > firepower * SiegeSeconds) { return true; }
+            }
             float travel = distance / 25f * world.TickRate;
             return known.TryGetValue(info.Index, out Known k) && k.ProtectedUntil > world.Tick + travel;
         }
@@ -415,7 +426,8 @@ namespace Rts.Ai
                 front.Target = choice;
                 front.Attacking = true;
                 front.StartedAt = lastAttack = world.Tick;
-                front.GivesUpAt = world.Tick + (int)((400f + 1.6f * Vec2.Distance(center, PositionOf(choice)) / slowest) * world.TickRate);
+                world.TryGetBase(faction, choice, out BaseInfo target);
+                front.GivesUpAt = world.Tick + (int)((400f + (target.IsHome ? 2f * SiegeSeconds : 0f) + 1.6f * Vec2.Distance(center, PositionOf(choice)) / slowest) * world.TickRate);
                 Advance(front, PositionOf(choice));
                 return;
             }
@@ -477,6 +489,7 @@ namespace Rts.Ai
                 float score = distance * (0.4f + MathF.Min(risk, 6f)) / (0.8f + 0.2f * tier);
                 if (info.IsExplored && info.Owner != 0) { score *= 1.1f - 0.5f * style.Aggression; }
                 // Special bases build what nobody else has
+                if (info.IsExplored && info.IsHome) { score *= 2f; }
                 if (info.Kind != BaseKind.Standard) { score *= info.Kind == BaseKind.Support ? 0.8f : 0.6f; }
                 if (score >= bestScore) { continue; }
                 // Marching past other turrets costs as much as attacking them
@@ -542,10 +555,11 @@ namespace Rts.Ai
             bool waited = world.Tick - front.StartedAt > 120 * world.TickRate;
             if (distance > 435f && spread > 60f && !waited || distance > (waited ? 495f : 395f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
 
-            if (skill.FocusesFire && info.IsVisible && !open && distance < 345f && EnemyValue(center, 200f, true) < 60f)
+            bool station = info.HullHp > 0f && !AnyTurret(front.Target);
+            if ((skill.FocusesFire || station) && info.IsVisible && !open && distance < 345f && EnemyValue(center, 200f, true) < 60f)
             {
                 // No defenders left: put everything on the weakest turret
-                EntityId weakest = EntityId.None;
+                EntityId weakest = station ? EntityId.ForBase(front.Target) : EntityId.None;
                 float hp = float.MaxValue;
                 for (int slot = 0; slot < World.TurretSlots; slot++)
                 {
@@ -564,6 +578,12 @@ namespace Rts.Ai
                 }
             }
             Send(front, Command.AttackMove, target, 60f, false);
+        }
+
+        private bool AnyTurret(int b)
+        {
+            for (int slot = 0; slot < World.TurretSlots; slot++) { if (world.TryGetTurret(faction, b, slot, out _)) { return true; } }
+            return false;
         }
 
         private Vec2 CenterOf(Front front)
@@ -1031,7 +1051,7 @@ namespace Rts.Ai
                         case StructureType.Reactor: worth = 2f * (next.EnergyPerSecond - now.EnergyPerSecond); grown = false; break;
                         case StructureType.Storage: worth = overflowing ? 6f : 0f; break;
                         case StructureType.Shipyard: worth = flush ? (next.BuildSpeed - now.BuildSpeed) * 25f : 0f; break;
-                        case StructureType.Shield: worth = info.IsHome || !flush ? 0f : 4f + 4f * style.Defence; break;
+                        case StructureType.Shield: worth = info.IsSafe || !flush ? 0f : 4f + 4f * style.Defence; break;
                         default: worth = flush ? 1.5f : 0f; break; // Radar
                     }
                     Consider(Command.UpgradeStructure(b, type), now.UpgradeCost, worth / MathF.Max(1f, price), metal, energy);
