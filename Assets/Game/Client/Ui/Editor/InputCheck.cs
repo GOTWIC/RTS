@@ -217,8 +217,15 @@ namespace Rts.Client.Ui.Editor
             Do("remove a turret", () => { for (int s = 0; s < 6; s++) { match.World.RemoveTurret(home, s); } Settle(); });
             Click("empty slot opens the choice", () => Find("slot--empty"), () => Shown("picker"));
             Click("choose a turret", () => Find("picker__option", 1), () => match.Game.Bases[home].Turrets[0].State == TurretState.Building, () => match.Game.Bases[home].Turrets[0].State.ToString());
-            Click("rally button", () => Find("order", 7), () => match.PendingOrder == OrderMode.Rally, () => match.PendingOrder.ToString());
+            Click("rally button", () => hud.Root.Root.Q("rally"), () => match.PendingOrder == OrderMode.Rally, () => match.PendingOrder.ToString());
             Tap("Esc cancels the order first", Key.Escape, () => match.PendingOrder == OrderMode.Default && !hud.PauseScreen.IsOpen);
+
+            Do("select a capital base", () => { Special(BaseKind.Capital); match.Autopilot = false; ClearQueue(match.Selection.BaseIndex); match.Trim(1, 20); match.World.SetResources(1, 9000, 4000); Settle(); });
+            Tap("A builds a dreadnought", Key.A, () => match.Game.Bases[match.Selection.BaseIndex].Info.QueueLength == 1 && match.Game.Bases[match.Selection.BaseIndex].Queue[0] == UnitType.Dreadnought,
+                () => match.Game.Bases[match.Selection.BaseIndex].Info.QueueLength + " in the queue");
+            Do("select a wormhole ship", () => { match.Selection.Set(One(UnitType.Wormhole)); match.Autopilot = false; match.World.SetVoid(1, 600); Settle(); });
+            Click("the button aims a wormhole", () => hud.Root.Root.Q("wormhole"), () => match.PendingOrder == OrderMode.Wormhole, () => match.PendingOrder.ToString());
+            Tap("Esc cancels it", Key.Escape, () => match.PendingOrder == OrderMode.Default && !hud.PauseScreen.IsOpen);
 
             uint[] ids = null;
             Do("select ships", () => { ids = match.Spawn(UnitType.Fighter, 1, 6, match.Game.Bases[home].Info.Position + new Vec2(120, 0)); match.Spawn(UnitType.Frigate, 1, 1, match.Game.Bases[home].Info.Position + new Vec2(180, 0)); Settle(); var all = new List<uint>(); foreach (UnitView u in match.Units.Units) { if (u.Owner == 1) { all.Add(u.Id); } } match.Selection.Set(all); }, () => Shown("fleet"));

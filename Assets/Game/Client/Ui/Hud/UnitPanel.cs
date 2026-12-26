@@ -228,7 +228,7 @@ namespace Rts.Client.Ui
             else
             {
                 extraBar.Value = UnitBits.Readiness(unit.Extra);
-                hud.Text.AddClock(Mathf.CeilToInt((1f - extraBar.Value) * hud.Data.WormholeCooldown));
+                if (extraBar.Value < 1f) { hud.Text.AddClock(Mathf.CeilToInt((1f - extraBar.Value) * hud.Data.WormholeCooldown)); }
             }
             hud.Text.To(extra);
         }

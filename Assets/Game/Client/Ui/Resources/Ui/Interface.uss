@@ -145,7 +145,7 @@
 
 .badge { position: absolute; right: -6px; top: -5px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 12px; -unity-text-align: middle-center; background-color: var(--accent); color: rgb(10, 16, 22); border-radius: 9px; }
 
-.resource { width: 218px; height: 100%; margin-right: 22px; justify-content: center; }
+.resource { width: 192px; height: 100%; margin-right: 20px; justify-content: center; }
 .resource__row { flex-direction: row; align-items: center; height: 26px; }
 .resource__row .icon { width: 19px; height: 19px; margin-right: 8px; }
 .resource__stored { font-size: 19px; }

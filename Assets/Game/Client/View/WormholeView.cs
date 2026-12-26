@@ -105,7 +105,7 @@ namespace Rts.Client
             int n = 0;
             for (int y = 0; y <= rings; y++)
             {
-                float r = Mathf.Lerp(1.45f, 0.04f, (float)y / rings);
+                float r = Mathf.Lerp(1.45f, 0.001f, (float)y / rings);
                 float fall = Mathf.Clamp01((1.05f - r) / 1.05f), deep = -0.85f * fall * fall * (0.35f + 0.65f * fall);
                 for (int x = 0; x <= around; x++)
                 {

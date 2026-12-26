@@ -62,7 +62,7 @@ for (int k = 0; k < n; k++)
 
 Build commands with the static methods of `Command`: `Move`, `AttackMove`, `Patrol`, `Attack`, `Stop`, `HoldPosition`,
 `Capture`, `Follow`, `Train`, `CancelTraining`, `SetRally`, `ClearRally`, `BuildTurret`, `CancelTurret`, `UpgradeBase`,
-`CancelUpgrade`. The `Units` array is not kept, so reuse it.
+`CancelUpgrade`, `UpgradeStructure`, `CancelStructure`, `OpenWormhole`. The `Units` array is not kept, so reuse it.
 
 - All fields may be garbage from a hostile client. When decoding, cap the array length you allocate yourself.
 - Units in the list that are dead or not the sender's are skipped. `NoValidUnits` if none remain.
@@ -197,3 +197,13 @@ hashing then all follow.
 - `MapGenerator.Generate(MapSettings settings, float mapHalfSize, int factionCount, GameData data, ulong seed)`:
   returns a `MapDefinition`. *Allocates.*
 - `UnitInfo`, `ProjectileInfo`, `BaseInfo`, `TurretInfo`, `FactionInfo`, `FactionStats`, `MatchInfo`: plain structs.
+- **Kinds of bases.** `GameData.BaseKinds`: every base builds the standard ships, a capital, void or support base also
+  those with that `BuiltAt`. They start neutral, away from home bases; the map has at least one of each.
+- **Carriers** launch craft at what comes into `Hangar.Range` and rebuild lost ones. Craft take no orders, cost no
+  population and fall apart soon after their carrier is lost.
+- **Void energy** is made and stored by void bases only. Void weapons use it up, pass shields and disable ships for
+  `DisableSeconds`, but not turrets.
+- **Wormholes** cost `WormholeShare` of what one void base stores and stay open for `WormholeTime`. Moving to an end means
+  going through (`OrderType.Enter`). Anyone may use them, in both directions, except extra large ships.
+- **Jammers** hide everything around them from enemies that are not very close, radar or not.
+- **Cloaked ships** are hidden from enemies until they fire, and again `CloakDelay` seconds after the last shot.

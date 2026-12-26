@@ -122,3 +122,15 @@ Trust and performance
 - [x] Shields with five levels
 - [x] Structures that are upgraded one by one: refinery, reactor, storage, shield, shipyard, and a radar to build
 - [x] Ships are built in the open on a pad, as an outline that fills in, then fly out
+
+## Special bases and larger ships
+
+- [x] Ship classes from light aircraft (S) to capital (XL)
+- [x] Neutral capital, void and support bases away from home bases: 1 in 30, 1 in 30, 1 in 10, at least one of each. Capital and void ones have all six turrets
+- [x] Capital base: dreadnought, super dreadnought, two carriers that rebuild their craft
+- [x] Void base: void energy, wormholes, three void warships that pass shields and disable ships
+- [x] Support base: jammer, radar, shield, stealth and repair ships
+- [x] Shields are faint bubbles that light up where they are hit
+- [x] Interface shows names, pictures and numbers instead of sentences
+- [x] Computer players conquer special bases and use their ships
+- [ ] Own models for the 14 new ships and three stations

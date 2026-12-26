@@ -815,7 +815,7 @@ namespace Rts.Ai
             foreach (Unit unit in units) { if (Fights(unit.Type)) { fighting++; } }
 
             bool full = population >= info.PopulationCap - 1;
-            Special(info, counts, total, fighting, seconds, ref population, ref metal, ref energy);
+            Special(info, counts, total, fighting, conquerors + queuedConquerors == 0, seconds, ref population, ref metal, ref energy);
             TryUpgrade(ref metal, ref energy, full);
             BuildTurrets(ref metal, ref energy, full);
 
@@ -839,7 +839,9 @@ namespace Rts.Ai
                     cost = world.Data.Units[(int)type].Cost;
                     if (metal < cost.Metal * 2) { break; }
                 }
-                if (population + world.Data.Units[(int)type].Population > info.PopulationCap) { continue; }
+                // A full fleet without a conqueror could never take another base and make room
+                int kept = type == UnitType.Conqueror || conquerors + queuedConquerors > 0 ? 0 : world.Data.Units[(int)UnitType.Conqueror].Population;
+                if (population + world.Data.Units[(int)type].Population + kept > info.PopulationCap) { continue; }
                 if (world.Submit(faction, Command.Train(b, type)) != RejectReason.None) { continue; }
                 population += world.Data.Units[(int)type].Population;
                 metal -= cost.Metal;
@@ -864,7 +866,7 @@ namespace Rts.Ai
         /// Orders what only special bases build. Puts part of the income aside for the next large ship, as long as
         /// there is an army that can protect the empire meanwhile.
         /// </summary>
-        private void Special(in FactionInfo info, float[] counts, float total, int fighting, float seconds, ref int population, ref float metal, ref float energy)
+        private void Special(in FactionInfo info, float[] counts, float total, int fighting, bool needsConqueror, float seconds, ref int population, ref float metal, ref float energy)
         {
             int capitals = 0, voids = 0, supports = 0, cap = info.PopulationCap;
             foreach (int b in ownBases)
@@ -909,10 +911,10 @@ namespace Rts.Ai
             }
             if (!hasWish) { return; }
             UnitDef big = world.Data.Units[(int)wish];
-            float share = EnemyValue(home, 400f, false) > 0f ? 0f : 0.35f + 0.25f * style.Growth;
+            float share = EnemyValue(home, 400f, false) > 0f ? 0f : (0.35f + 0.25f * style.Growth) * skill.Efficiency;
             savedMetal = MathF.Min(MathF.Min(savedMetal + info.MetalPerSecond * seconds * share, big.Cost.Metal), metal);
             savedEnergy = MathF.Min(MathF.Min(savedEnergy + info.EnergyPerSecond * seconds * share, big.Cost.Energy), energy);
-            if (metal >= big.Cost.Metal && energy >= big.Cost.Energy)
+            if (!needsConqueror && metal >= big.Cost.Metal && energy >= big.Cost.Energy)
             {
                 foreach (int b in ByFront())
                 {
@@ -923,6 +925,8 @@ namespace Rts.Ai
                     return;
                 }
             }
+            // Without a conqueror the fleet stands still
+            if (needsConqueror) { return; }
             metal -= savedMetal;
             energy -= savedEnergy;
 

@@ -86,6 +86,37 @@ namespace Rts.Client.Ui.Editor
             menu.Open(page);
         }
 
+        private static int Take(BaseKind kind)
+        {
+            for (int i = 0; i < match.Game.Bases.Length; i++)
+            {
+                if (match.Game.Bases[i].Info.Kind != kind) { continue; }
+                match.World.SetBaseOwner(i, 1);
+                return i;
+            }
+            return -1;
+        }
+
+        private static void Special(BaseKind kind)
+        {
+            InMatch();
+            int b = Take(kind);
+            match.World.SetResources(1, 9000, 4000);
+            LookAt(b, kind == BaseKind.Capital ? 420f : 230f);
+            match.Selection.SelectBase(b);
+            Settle();
+        }
+
+        private static uint[] One(UnitType type)
+        {
+            InMatch();
+            int b = Take(BaseKind.Void);
+            uint[] ids = match.Spawn(type, 1, 1, match.Game.Bases[b].Info.Position + new Vec2(110, 0));
+            LookAt(b, 230f);
+            Settle();
+            return ids;
+        }
+
         private static void AddShots()
         {
             Vec2 home = match.Game.Bases[match.BaseOf(1)].Info.Position;
@@ -133,6 +164,20 @@ namespace Rts.Client.Ui.Editor
                 InMatch();
                 for (int i = 0; i < match.Game.Bases.Length; i++) { if (!match.Game.Bases[i].Info.IsExplored) { LookAt(i, 230f); match.Selection.SelectBase(i); return; } }
             });
+
+            // Special bases and their ships
+            foreach (BaseKind kind in new[] { BaseKind.Capital, BaseKind.Void, BaseKind.Support })
+            {
+                BaseKind k = kind;
+                Shot("base-special-" + k.ToString().ToLowerInvariant(), () => Special(k));
+                Shot("tip-special-" + k.ToString().ToLowerInvariant(), () => Special(k), then: () => PointTo(Find("order", 6)));
+            }
+            foreach (UnitType type in new[] { UnitType.Carrier, UnitType.Dreadnought, UnitType.ShieldShip, UnitType.Wormhole })
+            {
+                UnitType t = type;
+                Shot("unit-" + t.ToString().ToLowerInvariant(), () => { match.Selection.Set(One(t)); }, 40);
+            }
+            Shot("tip-wormhole", () => { match.Selection.Set(One(UnitType.Wormhole)); }, then: () => PointTo(Find("order", 5)));
 
             // Talking and news
             Shot("chat-open", () => { InMatch(); hud.Chat.Open(); Talk(); });

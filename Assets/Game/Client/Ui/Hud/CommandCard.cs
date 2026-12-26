@@ -67,6 +67,7 @@ namespace Rts.Client.Ui
             hold = Order(Icon.Hold, "Hold", Key.H, () => hud.Context.HoldSelected());
             capture = Mode(Icon.Capture, "Capture", Key.C, OrderMode.Capture);
             wormhole = Order(Icon.Wormhole, "Wormhole", Key.W, () => Toggle(OrderMode.Wormhole));
+            wormhole.name = "wormhole";
             wormhole.Add(wormholeBar);
             wormhole.Tip(FillWormhole);
             orders = Ui.Box("commands__grid").With(move, attack, patrol, stop, hold, capture, wormhole);
@@ -104,7 +105,7 @@ namespace Rts.Client.Ui
             upgrade.Add(upgradeBar);
             upgrade.Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.ToggleUpgrade(view); } };
             upgrade.Tip(FillUpgrade);
-            rally = new OrderButton(Icon.Rally, "");
+            rally = new OrderButton(Icon.Rally, "") { name = "rally" };
             rally.Clicked += c => { if (!c.Right) { Toggle(OrderMode.Rally); } };
             rally.Tip("Rally point");
             clearRally = new OrderButton(Icon.ClearRally, "");
