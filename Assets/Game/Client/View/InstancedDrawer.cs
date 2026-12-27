@@ -80,7 +80,7 @@ namespace Rts.Client
 
         /// <param name="state">Hit flash (below 0 for a disabled ship), built share, damage.</param>
         /// <param name="aim">World yaw of parts that follow the weapon, in degrees.</param>
-        /// <param name="cloak">0 to 1: how much of it is hidden behind a cloak. Only for ships of the player's own side.</param>
+        /// <param name="cloak">0 to 1: how much of it is hidden behind a cloak. Only for ships of the player's own side. Below 0 it is grey and dim, for a base out of sight.</param>
         public void Add(Model model, Vector3 position, Quaternion rotation, float scale, Color team, Vector3 state, float aim, float time, float cloak = 0f)
         {
             float radius = model.Radius * scale;

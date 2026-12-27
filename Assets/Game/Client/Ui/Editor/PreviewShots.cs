@@ -162,11 +162,17 @@ namespace Rts.Client.Ui.Editor
             Shot("base-picker", () => Busy(home), then: () => hud.PressSlot(4));
             Shot("base-enemy", () => Visit(match.BaseOf(3)));
             Shot("base-neutral", () => Visit(match.BaseOf(0)));
-            Shot("base-unknown", () =>
+            // In the fog of war, one of each kind
+            for (int i = 0; i < 4; i++)
             {
-                InMatch();
-                for (int i = 0; i < match.Game.Bases.Length; i++) { if (!match.Game.Bases[i].Info.IsExplored) { LookAt(i, 230f); match.Selection.SelectBase(i); return; } }
-            });
+                var kind = (BaseKind)i;
+                Shot("base-unknown" + (i == 0 ? "" : "-" + kind.ToString().ToLowerInvariant()), () =>
+                {
+                    InMatch();
+                    int b = Array.FindIndex(match.Game.Bases, v => !v.Info.IsVisible && v.Info.Kind == kind);
+                    if (b >= 0) { LookAt(b, 230f); match.Selection.SelectBase(b); }
+                });
+            }
 
             // Special bases and their ships
             foreach (BaseKind kind in new[] { BaseKind.Capital, BaseKind.Void, BaseKind.Support })

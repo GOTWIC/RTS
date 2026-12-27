@@ -366,7 +366,7 @@ namespace Rts.Client
             if (HoveredBase >= 0)
             {
                 BaseInfo info = Game.Bases[HoveredBase].Info;
-                if (info.IsExplored && !Game.AreAllied(info.Owner, Game.Faction) || !info.IsExplored) { AttackBase(HoveredBase, count, queue); return; }
+                if (!info.IsVisible || !Game.AreAllied(info.Owner, Game.Faction)) { AttackBase(HoveredBase, count, queue); return; }
             }
             match.Send(Command.Move(ids, count, place, queue));
             Confirm(ground, MoveColor, "OrderMove");

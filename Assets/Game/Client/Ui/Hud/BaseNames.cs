@@ -52,7 +52,7 @@ namespace Rts.Client.Ui
             {
                 BaseInfo info = hud.Bases[i].Info;
                 Tag tag = tags[i];
-                bool shown = info.IsExplored && info.Owner != 0;
+                bool shown = info.IsVisible && info.Owner != 0;
                 Vector3 at = default;
                 if (shown)
                 {

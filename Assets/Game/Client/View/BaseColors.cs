@@ -21,6 +21,14 @@ namespace Rts.Client
             return owner == game.Faction ? Own : game.AreAllied(owner, game.Faction) ? Clan : Enemy;
         }
 
+        /// <summary>The ring around a base in the fog of war. Only its kind is known.</summary>
+        public static void HiddenRing(MapMarkers markers, BaseKind kind, Vector3 place, float radius, float thick, bool hovered)
+        {
+            Color color = kind == BaseKind.Standard ? new Color(0.6f, 0.66f, 0.72f) : Color.Lerp(BaseLayout.ColorOf(kind), new Color(0.5f, 0.55f, 0.6f), 0.35f);
+            color.a = hovered ? 0.75f : kind == BaseKind.Standard ? 0.35f : 0.5f;
+            markers.Ring(place, radius, thick, color);
+        }
+
         /// <summary>The ring around a base, two of them around a home base.</summary>
         public static void Rings(MapMarkers markers, in BaseInfo info, Vector3 place, float radius, float thick, Color team, float alpha)
         {

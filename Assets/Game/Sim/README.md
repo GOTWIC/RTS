@@ -92,7 +92,7 @@ With ServerView every filter acts as `All`.
 
 | Member | Meaning |
 |---|---|
-| `bool TryGetBase(int viewer, int baseIndex, out BaseInfo info)` | False only for a bad index. Position is always set; owner and tier are the last seen ones; see `IsExplored`, `IsVisible`, `HasPrivateInfo` |
+| `bool TryGetBase(int viewer, int baseIndex, out BaseInfo info)` | False only for a bad index. Position is always set; owner and tier are the last seen ones; see `IsExplored`, `IsVisible`, `HasPrivateInfo`. Computer players use what they last saw; people are sent only the kind of a base they do not see now (`BaseView`) |
 | `bool TryGetTurret(int viewer, int baseIndex, int slot, out TurretInfo info)` | False if the slot is empty or the turret is hidden. Slots 0..5 (`World.TurretSlots`) |
 | `bool TryGetTurret(int viewer, EntityId id, out TurretInfo info)` | Same by id |
 | `int GetProductionQueue(int viewer, int baseIndex, Span<QueueEntry> results)` | Types with their numbers; the first is in production. 0 entries unless the viewer owns the base |

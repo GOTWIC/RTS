@@ -103,7 +103,7 @@ namespace Rts.Client.Ui
             bases.Clear();
             foreach (BaseView view in hud.Bases)
             {
-                if (!view.Info.IsExplored || view.Info.Owner == 0) { continue; }
+                if (!view.Info.IsVisible || view.Info.Owner == 0) { continue; }
                 bases.TryGetValue(view.Info.Owner, out int n);
                 bases[view.Info.Owner] = n + 1;
             }

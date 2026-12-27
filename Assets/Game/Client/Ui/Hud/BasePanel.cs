@@ -167,7 +167,7 @@ namespace Rts.Client.Ui
         private readonly TurretPicker picker;
         private readonly SmoothShare capture = new SmoothShare();
         private float captured;
-        private bool shownHome;
+        private bool shownHome, shownSeen;
         private int shownBase = -1, shownTier = -1, shownStatus = -1, shownPercent = -1, shownSeconds = -1, shownOwner = -1, shownNames = -1, shownTotal = -1;
         private BaseView view;
 
@@ -251,16 +251,18 @@ namespace Rts.Client.Ui
         public void Refresh(int index)
         {
             view = hud.Bases[index];
-            bool home = view.Info.IsExplored && view.Info.IsHome;
-            if (index != shownBase || home != shownHome)
+            bool seen = view.Info.IsVisible, home = seen && view.Info.IsHome;
+            if (index != shownBase || home != shownHome || seen != shownSeen)
             {
                 shownBase = index;
                 shownHome = home;
+                shownSeen = seen;
                 shownTier = shownStatus = shownPercent = shownSeconds = shownOwner = shownShield = shownShieldNumber = shownHull = -1;
                 title.text = Words.BaseName(index);
                 BaseKind type = view.Info.Kind;
-                kind.text = home ? "Home base" : Words.Name(type);
-                kind.Show(home || type != BaseKind.Standard);
+                // In the fog of war the kind is all there is to tell
+                kind.text = home ? "Home base" : type == BaseKind.Standard ? "Standard base" : Words.Name(type);
+                kind.Show(home || !seen || type != BaseKind.Standard);
                 kind.style.color = home ? HudState.Readable(hud.ColorOf(view.Info)) : HudState.Readable(BaseLayout.ColorOf(type));
                 core.Icon = Icons.Of(type);
                 voidBox.Show(type == BaseKind.Void);
@@ -275,11 +277,11 @@ namespace Rts.Client.Ui
             ShowHull(info);
             ShowStatus(info, own);
             structures.Show(own);
-            levels.Show(!own && info.IsExplored);
+            levels.Show(!own && info.IsVisible);
             if (own) { structures.Refresh(view); } else { levels.Set(info); }
 
             Color by = info.CapturingFaction > 0 ? hud.TextColorOf(info.CapturingFaction) : Color.white;
-            core.Set(info.IsExplored ? hud.ColorOf(info) : new Color(0.4f, 0.44f, 0.48f), info.IsVisible ? captured : 0f, by);
+            core.Set(info.IsVisible ? hud.ColorOf(info) : new Color(0.4f, 0.44f, 0.48f), info.IsVisible ? captured : 0f, by);
             EnableInClassList("base--unseen", !info.IsVisible);
             for (int i = 0; i < slots.Length; i++) { slots[i].Set(hud, view.Turrets[i], info.Owner, own, info.IsVisible); }
             if (picker.IsShown())
@@ -296,24 +298,24 @@ namespace Rts.Client.Ui
 
         private void ShowOwner(in BaseInfo info)
         {
-            int key = info.IsExplored ? info.Owner : -2;
-            Relation side = info.IsExplored ? hud.RelationTo(info.Owner) : Relation.Neutral;
+            int key = info.IsVisible ? info.Owner : -2;
+            Relation side = info.IsVisible ? hud.RelationTo(info.Owner) : Relation.Neutral;
             key = (key * 8 + (int)side) * 2 + (info.IsHome ? 1 : 0);
             if (key == shownOwner && shownNames == hud.NamesVersion) { return; }
             shownOwner = key;
             shownNames = hud.NamesVersion;
-            mark.Set(side, info.IsExplored ? hud.ColorOf(info) : HudState.NeutralColor);
-            owner.text = !info.IsExplored ? "Unknown" : side == Relation.Neutral ? "Neutral" : hud.TaggedNameOf(info.Owner);
+            mark.Set(side, info.IsVisible ? hud.ColorOf(info) : HudState.NeutralColor);
+            owner.text = !info.IsVisible ? "Unknown" : side == Relation.Neutral ? "Neutral" : hud.TaggedNameOf(info.Owner);
         }
 
         private void ShowTier(in BaseInfo info, bool own)
         {
-            int key = info.IsExplored ? info.Tier * 2 + (own ? 1 : 0) : 0;
+            int key = info.IsVisible ? info.Tier * 2 + (own ? 1 : 0) : 0;
             if (key == shownTier && info.Levels == shownLevels) { return; }
             shownTier = key;
             shownLevels = info.Levels;
-            facts.Show(info.IsExplored);
-            if (!info.IsExplored) { return; }
+            facts.Show(info.IsVisible);
+            if (!info.IsVisible) { return; }
             for (int i = 0; i < pips.childCount; i++) { pips[i].EnableInClassList("pip--on", i < info.Tier); }
             hud.Text.Clear().Add("Level ").Add(info.Tier).To(tier);
             StructureLevelDef reactor = hud.LevelOf(view, StructureType.Reactor);
@@ -340,7 +342,7 @@ namespace Rts.Client.Ui
         private void ShowShield(in BaseInfo info)
         {
             StructureLevelDef def = hud.LevelOf(view, StructureType.Shield);
-            bool any = info.IsExplored && def.ShieldHp > 0f;
+            bool any = info.IsVisible && def.ShieldHp > 0f;
             shieldRow.Show(any);
             if (!any) { return; }
             int down = hud.SecondsUntil(info.ShieldDownUntil);
@@ -368,8 +370,7 @@ namespace Rts.Client.Ui
             int state;
             float progress = 0f;
             int safe = hud.SecondsUntil(info.ProtectedUntil);
-            if (!info.IsExplored) { state = 1; }
-            else if (!info.IsVisible) { state = 2; }
+            if (!info.IsVisible) { state = 0; }
             else if (info.CaptureProgress > 0f) { state = info.IsContested ? 4 : 3; progress = captured; }
             else if (info.IsUpgrading) { state = 5; progress = info.UpgradeProgress; }
             else if (info.IsSafe) { state = 11; }
@@ -384,8 +385,6 @@ namespace Rts.Client.Ui
                 shownPercent = -1;
                 switch (state)
                 {
-                    case 1: status.text = "Unexplored"; break;
-                    case 2: status.text = "Last seen"; break;
                     case 3: status.text = info.CapturingFaction == hud.Faction ? "Capturing" : hud.NameOf(info.CapturingFaction); break;
                     case 4: status.text = "Contested"; break;
                     case 5: status.text = "Level " + (info.Tier + 1); break;

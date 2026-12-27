@@ -368,6 +368,14 @@ namespace Rts.Client.Editor
                 return shots == 43 && home.IsConquerable && Shot("play_home_3");
             });
             Do("zoomed out", 6, () => { Look(HomeBase(), 900); return Elapsed > 3 && Shot("play_zoomed_out"); });
+            Do("bases in the fog show only their kind", 10, () =>
+            {
+                Vec2 home = Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Position;
+                BaseInfo hidden = Match.Game.Bases.Where(b => !b.Info.IsVisible).OrderBy(b => (b.Info.Position - home).Length).First().Info;
+                Look(new Vector3(hidden.Position.X, 0f, hidden.Position.Z), 330);
+                Match.Selection.SelectBase(hidden.Index);
+                return Elapsed > 3 && hidden.Owner == 0 && hidden.Tier == 0 && hidden.Levels == 0 && Shot("play_fog");
+            });
             Do("station panel", 6, () => { Match.Selection.SelectBase(Match.Game.Bases.First(b => b.IsOwnedBy(Match.Game.Faction)).Info.Index); return Elapsed > 2 && Shot("play_station"); });
             Do("fleet panel", 6, () => { Match.Selection.Set(Match.Units.Units.Where(u => u.Owner == Match.Game.Faction).Select(u => u.Id)); return Elapsed > 2 && Shot("play_fleet"); });
             Do("leaving saves the match", 10, () =>

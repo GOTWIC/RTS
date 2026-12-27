@@ -4,7 +4,10 @@ using Rts.Sim;
 
 namespace Rts.Session
 {
-    /// <summary>All a player knows about one base, including its turrets and (for the owner) its queue.</summary>
+    /// <summary>
+    /// All a player knows about one base, including its turrets and (for the owner) its queue. In the fog of war that is
+    /// only where it stands and of what kind it is: the rest never leaves the server, so nobody can look it up.
+    /// </summary>
     public sealed class BaseView
     {
         public BaseInfo Info;
@@ -27,42 +30,39 @@ namespace Rts.Session
             w.WriteBool(Info.IsExplored);
             if (!Info.IsExplored) { return; }
             w.WriteBool(Info.IsVisible);
+            if (!Info.IsVisible) { return; }
             w.WriteVar((uint)Info.Owner);
             w.Write((uint)Info.Tier, 4);
             w.WriteBool(Info.IsHome);
             if (Info.IsHome) { w.WriteBool(Info.IsSafe); }
             w.Write(Info.Levels, World.StructureCount * BaseInfo.LevelBits);
-
-            if (Info.IsVisible)
+            w.WriteBool(Info.IsConquerable);
+            w.WriteBool(Info.IsContested);
+            w.WriteVar((uint)Info.CapturingFaction);
+            w.Write(Quantizer.Fraction(Info.CaptureProgress), 8);
+            // Times as the tick they end at: a countdown would make the base change every tick
+            WriteTime(w, Info.ProtectedUntil);
+            WriteTime(w, Info.ShieldDownUntil);
+            w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.ShieldHp)));
+            if (Info.IsHome) { w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.HullHp))); }
+            w.WriteBool(Info.IsBuilding);
+            if (Info.IsBuilding)
             {
-                w.WriteBool(Info.IsConquerable);
-                w.WriteBool(Info.IsContested);
-                w.WriteVar((uint)Info.CapturingFaction);
-                w.Write(Quantizer.Fraction(Info.CaptureProgress), 8);
-                // Times as the tick they end at: a countdown would make the base change every tick
-                WriteTime(w, Info.ProtectedUntil);
-                WriteTime(w, Info.ShieldDownUntil);
-                w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.ShieldHp)));
-                if (Info.IsHome) { w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, Info.HullHp))); }
-                w.WriteBool(Info.IsBuilding);
-                if (Info.IsBuilding)
-                {
-                    w.Write((uint)Info.Building, 6);
-                    w.Write(Quantizer.Fraction(Info.ProductionProgress), 8);
-                }
-                for (int i = 0; i < Turrets.Length; i++)
-                {
-                    ref TurretInfo t = ref Turrets[i];
-                    w.Write((uint)t.State, 2);
-                    if (t.State == TurretState.Empty) { WriteTime(w, t.BlockedUntil); continue; }
-                    w.Write(t.Id.Value, 32);
-                    w.Write((uint)t.Type, 6);
-                    WirePosition(w, q, t.Position);
-                    w.Write(Quantizer.Angle(MathF.Atan2(t.Facing.X, t.Facing.Z)), 8);
-                    w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, t.Hp)));
-                    w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, t.MaxHp)));
-                    w.Write(Quantizer.Fraction(t.Progress), 8);
-                }
+                w.Write((uint)Info.Building, 6);
+                w.Write(Quantizer.Fraction(Info.ProductionProgress), 8);
+            }
+            for (int i = 0; i < Turrets.Length; i++)
+            {
+                ref TurretInfo t = ref Turrets[i];
+                w.Write((uint)t.State, 2);
+                if (t.State == TurretState.Empty) { WriteTime(w, t.BlockedUntil); continue; }
+                w.Write(t.Id.Value, 32);
+                w.Write((uint)t.Type, 6);
+                WirePosition(w, q, t.Position);
+                w.Write(Quantizer.Angle(MathF.Atan2(t.Facing.X, t.Facing.Z)), 8);
+                w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, t.Hp)));
+                w.WriteVar((uint)MathF.Ceiling(MathF.Max(0, t.MaxHp)));
+                w.Write(Quantizer.Fraction(t.Progress), 8);
             }
 
             w.WriteBool(Info.HasPrivateInfo);
@@ -105,49 +105,46 @@ namespace Rts.Session
             };
 
             Array.Clear(view.Turrets, 0, view.Turrets.Length);
-            if (info.IsExplored)
+            info.IsVisible = info.IsExplored && r.ReadBool();
+            if (info.IsVisible)
             {
-                info.IsVisible = r.ReadBool();
                 info.Owner = (int)r.ReadVar();
                 info.Tier = (int)r.Read(4);
                 info.IsHome = r.ReadBool();
                 info.IsSafe = info.IsHome && r.ReadBool();
                 info.Levels = r.Read(World.StructureCount * BaseInfo.LevelBits);
-                if (info.IsVisible)
+                info.IsConquerable = r.ReadBool();
+                info.IsContested = r.ReadBool();
+                info.CapturingFaction = (int)r.ReadVar();
+                info.CaptureProgress = Quantizer.Fraction((byte)r.Read(8));
+                info.ProtectedUntil = ReadTime(ref r);
+                info.ShieldDownUntil = ReadTime(ref r);
+                info.ShieldHp = r.ReadVar();
+                if (info.IsHome) { info.HullHp = r.ReadVar(); }
+                info.IsBuilding = r.ReadBool();
+                if (info.IsBuilding)
                 {
-                    info.IsConquerable = r.ReadBool();
-                    info.IsContested = r.ReadBool();
-                    info.CapturingFaction = (int)r.ReadVar();
-                    info.CaptureProgress = Quantizer.Fraction((byte)r.Read(8));
-                    info.ProtectedUntil = ReadTime(ref r);
-                    info.ShieldDownUntil = ReadTime(ref r);
-                    info.ShieldHp = r.ReadVar();
-                    if (info.IsHome) { info.HullHp = r.ReadVar(); }
-                    info.IsBuilding = r.ReadBool();
-                    if (info.IsBuilding)
+                    info.Building = (UnitType)r.Read(6);
+                    info.ProductionProgress = Quantizer.Fraction((byte)r.Read(8));
+                }
+                for (int i = 0; i < view.Turrets.Length; i++)
+                {
+                    var state = (TurretState)r.Read(2);
+                    if (state == TurretState.Empty) { view.Turrets[i] = new TurretInfo { BlockedUntil = ReadTime(ref r) }; continue; }
+                    var t = new TurretInfo
                     {
-                        info.Building = (UnitType)r.Read(6);
-                        info.ProductionProgress = Quantizer.Fraction((byte)r.Read(8));
-                    }
-                    for (int i = 0; i < view.Turrets.Length; i++)
-                    {
-                        var state = (TurretState)r.Read(2);
-                        if (state == TurretState.Empty) { view.Turrets[i] = new TurretInfo { BlockedUntil = ReadTime(ref r) }; continue; }
-                        var t = new TurretInfo
-                        {
-                            State = state,
-                            Id = new EntityId(r.Read(32)),
-                            Type = (TurretType)r.Read(6),
-                            Position = Wire.ReadPosition(ref r, q)
-                        };
-                        float yaw = Quantizer.Angle((byte)r.Read(8));
-                        t.Facing = new Vec2(MathF.Sin(yaw), MathF.Cos(yaw));
-                        t.Hp = r.ReadVar();
-                        t.MaxHp = r.ReadVar();
-                        t.Progress = Quantizer.Fraction((byte)r.Read(8));
-                        view.Turrets[i] = t;
-                        info.TurretCount++;
-                    }
+                        State = state,
+                        Id = new EntityId(r.Read(32)),
+                        Type = (TurretType)r.Read(6),
+                        Position = Wire.ReadPosition(ref r, q)
+                    };
+                    float yaw = Quantizer.Angle((byte)r.Read(8));
+                    t.Facing = new Vec2(MathF.Sin(yaw), MathF.Cos(yaw));
+                    t.Hp = r.ReadVar();
+                    t.MaxHp = r.ReadVar();
+                    t.Progress = Quantizer.Fraction((byte)r.Read(8));
+                    view.Turrets[i] = t;
+                    info.TurretCount++;
                 }
 
                 info.HasPrivateInfo = r.ReadBool();

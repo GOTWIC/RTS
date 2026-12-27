@@ -106,6 +106,41 @@ namespace Rts.Session.Tests
         }
 
         [Test]
+        public void BasesInTheFogTellOnlyWhatKindTheyAre()
+        {
+            WorldConfig config = Loopback.Config();
+            config.MapHalfSize = 1200f;
+            config.Map = new MapDefinition
+            {
+                Bases = new[] { new BaseSpawn(new Vec2(-800f, -800f), 1, 1), new BaseSpawn(new Vec2(800f, 800f), 1, 2), new BaseSpawn(Vec2.Zero, 2, 0, BaseKind.Void) }
+            };
+            var net = new Loopback(null, config);
+            ClientGame a = net.Join("Ann", "token-ann-1", out _), b = net.Join("Bob", "token-bob-1", out _);
+            World world = net.Server.World;
+            void Hidden(bool explored)
+            {
+                BaseInfo info = a.Bases[2].Info;
+                Assert.AreEqual(BaseKind.Void, info.Kind);
+                Assert.AreEqual(explored, info.IsExplored);
+                Assert.IsFalse(info.IsVisible || info.IsHome || info.HasPrivateInfo);
+                Assert.AreEqual((0, 0, 0u, 0), (info.Owner, info.Tier, info.Levels, info.TurretCount));
+                Assert.IsTrue(a.Bases[2].Turrets.All(t => t.State == TurretState.Empty));
+            }
+            net.Run(10);
+            Hidden(false);
+            world.SetBaseOwner(2, a.Faction);
+            net.Run(10);
+            Assert.AreEqual((a.Faction, 2), (a.Bases[2].Info.Owner, a.Bases[2].Info.Tier));
+            Assert.IsTrue(a.Bases[2].Info.IsVisible);
+            // Lost, and nothing of it is remembered
+            world.SetBaseOwner(2, b.Faction);
+            net.Run(10);
+            Hidden(true);
+            Assert.IsTrue(b.Bases[2].IsOwnedBy(b.Faction));
+            Assert.AreEqual(0, a.BadMessages);
+        }
+
+        [Test]
         public void OrdersMoveUnitsAndTrainMore()
         {
             var net = new Loopback();

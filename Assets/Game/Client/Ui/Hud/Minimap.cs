@@ -212,13 +212,12 @@ namespace Rts.Client.Ui
                 foreach (BaseView view in hud.Bases)
                 {
                     BaseInfo info = view.Info;
-                    Relation side = info.IsExplored ? hud.RelationTo(info.Owner) : Relation.Neutral;
+                    Relation side = info.IsVisible ? hud.RelationTo(info.Owner) : Relation.Neutral;
                     int layer = side == Relation.Neutral ? 0 : side == Relation.Own ? 2 : 1;
                     if (layer != pass) { continue; }
                     Vector2 at = MapSpace.ToMap(info.Position.X, info.Position.Z, Half, r);
-                    if (!info.IsExplored) { Square(p, at, BaseHalf, new Color(0.62f, 0.68f, 0.74f, 0.35f)); continue; }
+                    if (!info.IsVisible) { Square(p, at, BaseHalf, new Color(0.62f, 0.68f, 0.74f, 0.45f)); continue; }
                     Color color = side == Relation.Neutral ? new Color(0.72f, 0.77f, 0.82f, 0.85f) : hud.ColorOf(info);
-                    if (!info.IsVisible && side != Relation.Neutral) { color = Color.Lerp(color, new Color(0.25f, 0.28f, 0.32f), 0.4f); }
                     Square(p, at, BaseHalf + 0.7f, new Color(0.02f, 0.03f, 0.05f, 0.9f));
                     Square(p, at, BaseHalf, color);
                 }

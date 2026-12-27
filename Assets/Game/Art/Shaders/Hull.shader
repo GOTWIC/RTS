@@ -69,7 +69,7 @@ Shader "RTS/Hull"
         // Set per instance by the unit renderer
         UNITY_INSTANCING_BUFFER_START(Props)
             UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceTeamColor) // a = 1 when set
-            UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceState)     // x = hit flash (below 0: disabled), y = built, z = damage, w = cloak
+            UNITY_DEFINE_INSTANCED_PROP(float4, _InstanceState)     // x = hit flash (below 0: disabled), y = built, z = damage, w = cloak (below 0: out of sight, grey)
         UNITY_INSTANCING_BUFFER_END(Props)
 
         half3 InstanceTeam()
@@ -254,7 +254,10 @@ Shader "RTS/Hull"
                 if (state.w > 0.0) { color += half3(0.45, 0.8, 1.0) * (2.0 * saturate(1.0 - (CloakEdge(input.positionOS) - state.w) * 22.0)); }
                 // Welding glow along the construction edge
                 if (state.y < 1) { color += half3(1.0, 0.6, 0.2) * (3.0 * saturate(1.0 - abs(edge) * 25.0)); }
-                return half4(color * RtsFogLight(input.positionWS.xz), 1);
+                half3 lit = color * RtsFogLight(input.positionWS.xz);
+                // Known to be there but out of sight: grey and dim, the same whether the place was explored or not
+                if (state.w < 0.0) { lit = lerp(lit, min(dot(color, half3(0.3, 0.59, 0.11)), 1.2) * half3(0.36, 0.385, 0.42), -state.w); }
+                return half4(lit, 1);
             }
             ENDHLSL
         }

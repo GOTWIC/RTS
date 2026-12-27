@@ -47,7 +47,17 @@ namespace Rts.Client.Ui.Editor
             {
                 BaseInfo info = match.Game.Bases[b].Info;
                 Vector3 at = HudState.ToWorld(info.Position);
-                if (!info.IsExplored || !drawer.IsVisible(at, 130f)) { continue; }
+                if (!drawer.IsVisible(at, 130f)) { continue; }
+                float pixel = 2f * Vector3.Distance(camera.transform.position, at) * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / 1080f;
+                if (!info.IsVisible)
+                {
+                    Model bare = models.Station(info.Kind, 1, 0), deck = models.RingOf(info.Kind, 0);
+                    if (bare != null) { drawer.Add(bare, at, info.Kind == BaseKind.Standard ? Quaternion.Euler(0f, b * 47f % 360f, 0f) : Quaternion.identity, 1f, Color.grey, new Vector3(0f, 1f, 0f), 0f, 0f, -1f); }
+                    if (deck != null) { drawer.Add(deck, at, Quaternion.identity, 1f, Color.grey, new Vector3(0f, 1f, 0f), 0f, 0f, -1f); }
+                    BaseColors.HiddenRing(markers, info.Kind, at, match.Data.RadiusOf(info.Kind) + 6f, Mathf.Max(0.18f, pixel * 0.9f), false);
+                    if (match.Selection.BaseIndex == b) { markers.Selection(at, match.Data.RadiusOf(info.Kind) + 11f, 0.6f, Color.white); }
+                    continue;
+                }
                 Color team = BaseColors.Of(match.Game, info, match.ColorOf(info.Owner));
                 Model station = models.Station(info.Kind, info.Tier, info.Owner);
                 if (station != null) { drawer.Add(station, at, Quaternion.Euler(0f, b * 47f % 360f, 0f), 1f, team, new Vector3(0f, 1f, 0f), 0f, time); }
@@ -60,7 +70,6 @@ namespace Rts.Client.Ui.Editor
                     Vector3 offset = HudState.ToWorld(Rts.Sim.World.StructureOffset((StructureType)s, match.Data.RingOf(info.Kind)));
                     drawer.Add(structure, at + offset, Quaternion.LookRotation(offset), 1f, team, new Vector3(0f, 1f, 0f), 0f, time);
                 }
-                float pixel = 2f * Vector3.Distance(camera.transform.position, at) * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / 1080f;
                 BaseColors.Rings(markers, info, at, match.Data.RadiusOf(info.Kind) + 6f, Mathf.Max(0.18f, pixel * 0.9f), team, 0.6f);
                 if (match.Selection.BaseIndex == b) { markers.Selection(at, match.Data.RadiusOf(info.Kind) + 11f, 0.6f, Color.white); }
                 foreach (TurretInfo turret in match.Game.Bases[b].Turrets)
