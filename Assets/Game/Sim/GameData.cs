@@ -376,7 +376,7 @@ namespace Rts.Sim
                         Vision = 180f, AcquireRange = 130f, Population = 0, TargetPriority = 0.8f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 80f, Range = 85f,
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 240f, Range = 85f,
                             Cooldown = 0.6f, ProjectileSpeed = 190f, FireArcDegrees = 80f
                         }
                     },
@@ -387,7 +387,7 @@ namespace Rts.Sim
                         Vision = 180f, AcquireRange = 130f, Population = 0, TargetPriority = 0.8f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 9f, Range = 70f,
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Kinetic, Damage = 27f, Range = 70f,
                             Cooldown = 0.15f, FireArcDegrees = 80f
                         }
                     },
@@ -395,42 +395,42 @@ namespace Rts.Sim
                     new UnitDef
                     {
                         Name = "Dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4200, 1700),
-                        BuildTime = 180f, MaxHp = 20000f, Armour = ArmourClass.Heavy, Speed = 14f, Acceleration = 4f,
+                        BuildTime = 180f, MaxHp = 60000f, Armour = ArmourClass.Heavy, Speed = 14f, Acceleration = 4f,
                         TurnRateDegrees = 14f, Radius = 12f, HalfLength = 22f, Vision = 260f, AcquireRange = 200f, Population = 16,
                         TargetPriority = 0.9f, FormationRank = 0,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 90f, Range = 170f,
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 270f, Range = 170f,
                             Cooldown = 0.4f, ProjectileSpeed = 220f, SplashRadius = 5f, FireArcDegrees = 310f
                         },
                         Secondary = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 7f, Range = 115f, Cooldown = 0.1f
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 21f, Range = 115f, Cooldown = 0.1f
                         }
                     },
                     new UnitDef
                     {
                         Name = "Super dreadnought", Class = ShipClass.Dreadnought, BuiltAt = BaseKind.Capital, Cost = new Cost(4500, 2000),
-                        BuildTime = 240f, MaxHp = 16000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
+                        BuildTime = 240f, MaxHp = 48000f, Armour = ArmourClass.Heavy, Speed = 11f, Acceleration = 3f,
                         TurnRateDegrees = 10f, Radius = 12.5f, HalfLength = 24f, Vision = 370f, AcquireRange = 340f, Population = 20,
                         TargetPriority = 1.1f, FormationRank = 4,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Siege, Damage = 5000f, Range = 340f, MinRange = 60f,
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Siege, Damage = 15000f, Range = 340f, MinRange = 60f,
                             Cooldown = 60f, ProjectileSpeed = 420f, SplashRadius = 40f, FireArcDegrees = 20f, SmallestTarget = ShipSize.Large
                         }
                     },
                     new UnitDef
                     {
                         Name = "Carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3400, 1300),
-                        BuildTime = 160f, MaxHp = 22000f, Armour = ArmourClass.Heavy, Speed = 15f, Acceleration = 4f,
+                        BuildTime = 160f, MaxHp = 66000f, Armour = ArmourClass.Heavy, Speed = 15f, Acceleration = 4f,
                         TurnRateDegrees = 13f, Radius = 13f, HalfLength = 25f, Vision = 320f, AcquireRange = 280f, Population = 16, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.Interceptor, Capacity = 12, BuildTime = 30f, LaunchTime = 0.4f, Range = 260f }
                     },
                     new UnitDef
                     {
                         Name = "Heavy carrier", Class = ShipClass.Capital, BuiltAt = BaseKind.Capital, Cost = new Cost(3900, 1600),
-                        BuildTime = 190f, MaxHp = 24000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
+                        BuildTime = 190f, MaxHp = 72000f, Armour = ArmourClass.Heavy, Speed = 13f, Acceleration = 4f,
                         TurnRateDegrees = 12f, Radius = 13f, HalfLength = 24.2f, Vision = 300f, AcquireRange = 280f, Population = 18, FormationRank = 3,
                         Hangar = new HangarDef { Craft = UnitType.HeavyFighter, Capacity = 6, BuildTime = 30f, LaunchTime = 0.8f, Range = 260f, SideLaunch = true }
                     },
