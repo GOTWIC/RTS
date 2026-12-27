@@ -548,7 +548,11 @@ namespace Rts.Sim
             _bBuilding[b] = 0;
             Array.Clear(_bQueue, b * QueueTypes, QueueTypes);
             Array.Clear(_bQueueAmount, b * QueueTypes, QueueTypes);
-            for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++) _tTarget[t] = EntityId.None;
+            for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
+            {
+                _tTarget[t] = EntityId.None;
+                _tBlockedUntil[t] = 0; // Only keeps the defender from replacing what was just shot down
+            }
             RecomputeTotals(old);
             RecomputeTotals(owner);
         }

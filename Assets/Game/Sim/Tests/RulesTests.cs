@@ -277,6 +277,25 @@ namespace Rts.Sim.Tests
         }
 
         [Test]
+        public void WhoTakesABaseCanBuildTurretsAtOnce()
+        {
+            World world = Shielded(1, out _);
+            for (int slot = 1; slot < 3; slot++) world.AddTurret(2, slot, TurretType.Laser);
+            for (int slot = 0; slot < 3; slot++) Assert.IsTrue(world.RemoveTurret(2, slot));
+            world.SetResources(2, 5000f, 5000f);
+            world.Reject(2, Command.BuildTurret(2, 1, TurretType.Flak), RejectReason.NotReady);
+            world.Spawn(UnitType.Conqueror, 1, 0f, -60f);
+            world.RunUntil(() => world.Base(2).Owner == 1, 30f, "the capture");
+            world.SetResources(1, 5000f, 5000f);
+            for (int slot = 1; slot < 3; slot++)
+            {
+                world.TryGetTurret(1, 2, slot, out TurretInfo info);
+                Assert.AreEqual(0, info.BlockedUntil);
+                world.Accept(1, Command.BuildTurret(2, slot, TurretType.Laser));
+            }
+        }
+
+        [Test]
         public void AShieldWorksWhileItIsUpgraded()
         {
             World world = Shielded(1, out _, data =>
