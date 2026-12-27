@@ -185,7 +185,7 @@ namespace Rts.Client.Ui
             voidBox = Ui.Box("amount void").With(new IconView(Icon.VoidEnergy), voidEnergy);
             status = Ui.Text("", "base__status");
             statusNumber = Ui.Text("", "number base__percent");
-            cancelUpgrade = UiButton.WithIcon(Icon.Close, "base__cancel", () => { if (view != null && view.Info.IsUpgrading) { hud.ToggleUpgrade(view); } });
+            cancelUpgrade = UiButton.WithIcon(Icon.Close, "base__cancel", () => { if (view != null) { hud.CancelUpgrade(view); } });
             cancelUpgrade.Tip("Cancel upgrade");
             pips = Ui.Box("pips");
             for (int i = 0; i < hud.Data.BaseTiers.Length; i++) { pips.Add(Ui.Box("pip")); }

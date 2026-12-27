@@ -243,6 +243,20 @@ namespace Rts.Client.Ui.Editor
             Do("remove a turret", () => { ClearQueue(home); match.World.SetResources(1, 3000, 1500); for (int s = 0; s < 6; s++) { match.World.RemoveTurret(home, s, true); } Settle(); });
             Click("empty slot opens the choice", () => Find("slot--empty"), () => Shown("picker"));
             Click("choose a turret", () => Find("picker__option", 1), () => match.Game.Bases[home].Turrets[0].State == TurretState.Building, () => match.Game.Bases[home].Turrets[0].State.ToString());
+            int low = -1;
+            Do("a base that can be upgraded", () =>
+            {
+                low = Array.FindIndex(match.Game.Bases, v => v.IsOwnedBy(1) && v.Info.Tier < match.Data.BaseTiers.Length);
+                match.Selection.SelectBase(low);
+                match.World.Submit(1, Command.CancelUpgrade(low));
+                match.World.SetResources(1, 9000, 9000);
+                Settle();
+            }, () => low >= 0 && !match.Game.Bases[low].Info.IsUpgrading, () => "base " + low);
+            Click("upgrade button", () => hud.Root.Root.Q("upgrade"), () => match.Game.Bases[low].Info.IsUpgrading);
+            Click("a second click leaves the upgrade alone", () => hud.Root.Root.Q("upgrade"), () => match.Game.Bases[low].Info.IsUpgrading);
+            Tap("and so does U", Key.U, () => match.Game.Bases[low].Info.IsUpgrading);
+            Click("right-click cancels the upgrade", () => hud.Root.Root.Q("upgrade"), () => !match.Game.Bases[low].Info.IsUpgrading, null, MouseButton.Right);
+            Do("back to the first base", () => match.Selection.SelectBase(home));
             Click("rally button", () => hud.Root.Root.Q("rally"), () => match.PendingOrder == OrderMode.Rally, () => match.PendingOrder.ToString());
             Tap("Esc cancels the order first", Key.Escape, () => match.PendingOrder == OrderMode.Default && !hud.PauseScreen.IsOpen);
 

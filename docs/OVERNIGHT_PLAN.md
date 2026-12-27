@@ -150,6 +150,8 @@ Trust and performance
 - [x] Home bases can be defeated: 500,000 hit points behind turrets and shield, then a conqueror takes them
 - [x] Population cap 2,000, large ships need a little less of it, void shots cost half
 - [x] One minute before a new turret can stand where one was destroyed, unless the base is captured
+- [x] Much stronger base shields at high levels: 5,000 to 210,000 hit points
+- [x] A station upgrade is cancelled with a right click only
 - [x] Minimap with squares of one size for bases and small dots for ships, in the colours of the bases
 - [x] Every base shows in the fog of war, grey and dim, and tells only its kind; the server keeps the rest to itself
 - [x] Bases 50% further apart, homes at least three bases apart, and at least eight bases per player, so more players get a larger map

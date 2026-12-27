@@ -202,9 +202,15 @@ namespace Rts.Client.Ui
             if (view.Queued(type) > 0) { Context.Send(Command.CancelTraining(view.Info.Index, type, count)); }
         }
 
-        public void ToggleUpgrade(BaseView view)
+        public void CancelUpgrade(BaseView view)
         {
-            if (view.Info.IsUpgrading) { Context.Send(Command.CancelUpgrade(view.Info.Index)); return; }
+            if (view.Info.IsUpgrading) { Context.Send(Command.CancelUpgrade(view.Info.Index)); }
+        }
+
+        /// <summary>Does nothing while one is under way, so a second click never throws minutes of work away.</summary>
+        public void Upgrade(BaseView view)
+        {
+            if (view.Info.IsUpgrading) { return; }
             string problem = WhyNotUpgrade(view);
             if (problem != null) { Refuse(problem); return; }
             Context.Send(Command.UpgradeBase(view.Info.Index));

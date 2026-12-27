@@ -581,11 +581,11 @@ namespace Rts.Sim
                     {
                         Name = "Shield generator", Levels = new[]
                         {
-                            new StructureLevelDef { ShieldReduction = 0.2f, ShieldHp = 1500f, ShieldRecharge = 5f, UpgradeCost = new Cost(700, 450), UpgradeTime = 120f },
-                            new StructureLevelDef { ShieldReduction = 0.4f, ShieldHp = 4200f, ShieldRecharge = 12f, UpgradeCost = new Cost(1500, 1000), UpgradeTime = 240f },
-                            new StructureLevelDef { ShieldReduction = 0.6f, ShieldHp = 9000f, ShieldRecharge = 24f, UpgradeCost = new Cost(3000, 2000), UpgradeTime = 480f },
-                            new StructureLevelDef { ShieldReduction = 0.8f, ShieldHp = 16500f, ShieldRecharge = 42f, UpgradeCost = new Cost(6000, 4000), UpgradeTime = 900f },
-                            new StructureLevelDef { ShieldReduction = 1f, ShieldHp = 27000f, ShieldRecharge = 70f }
+                            new StructureLevelDef { ShieldReduction = 0.2f, ShieldHp = 5000f, ShieldRecharge = 5f, UpgradeCost = new Cost(700, 450), UpgradeTime = 120f },
+                            new StructureLevelDef { ShieldReduction = 0.4f, ShieldHp = 20000f, ShieldRecharge = 12f, UpgradeCost = new Cost(1500, 1000), UpgradeTime = 240f },
+                            new StructureLevelDef { ShieldReduction = 0.6f, ShieldHp = 60000f, ShieldRecharge = 24f, UpgradeCost = new Cost(3000, 2000), UpgradeTime = 480f },
+                            new StructureLevelDef { ShieldReduction = 0.8f, ShieldHp = 120000f, ShieldRecharge = 42f, UpgradeCost = new Cost(6000, 4000), UpgradeTime = 900f },
+                            new StructureLevelDef { ShieldReduction = 1f, ShieldHp = 210000f, ShieldRecharge = 70f }
                         }
                     },
                     new StructureDef

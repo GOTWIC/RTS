@@ -127,9 +127,13 @@ namespace Rts.Client.Ui
                 builder.Add(train[i]);
             }
 
-            upgrade = new OrderButton(Icon.Upgrade, KeyName(Key.U), hud.Data.BaseTiers[0].UpgradeCost);
+            upgrade = new OrderButton(Icon.Upgrade, KeyName(Key.U), hud.Data.BaseTiers[0].UpgradeCost) { name = "upgrade" };
             upgrade.Add(upgradeBar);
-            upgrade.Clicked += c => { if (!c.Right && hud.OwnsSelectedBase(out BaseView view)) { hud.ToggleUpgrade(view); } };
+            upgrade.Clicked += c =>
+            {
+                if (!hud.OwnsSelectedBase(out BaseView view)) { return; }
+                if (c.Right) { hud.CancelUpgrade(view); } else { hud.Upgrade(view); }
+            };
             upgrade.Tip(FillUpgrade);
             rally = new OrderButton(Icon.Rally, "") { name = "rally" };
             rally.Clicked += c => { if (!c.Right) { Toggle(OrderMode.Rally); } };
@@ -238,8 +242,8 @@ namespace Rts.Client.Ui
             BaseTierDef now = hud.TierOf(view);
             if (view.Info.IsUpgrading)
             {
-                t.Title = "Cancel upgrade";
-                t.Key = KeyName(Key.U);
+                t.Title = "Station level " + (view.Info.Tier + 1);
+                t.Body = "Right-click: cancel";
                 return;
             }
             if (view.Info.Tier >= hud.Data.BaseTiers.Length) { t.Title = "Highest level"; return; }

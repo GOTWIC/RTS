@@ -190,6 +190,8 @@ namespace Rts.Ai
             if (info.IsExplored && info.IsHome)
             {
                 float left = info.IsVisible ? info.HullHp : world.Data.HomeBaseHp;
+                StructureLevelDef shield = world.Data.Level(StructureType.Shield, info.LevelOf(StructureType.Shield));
+                left += Soaked(shield, info.IsVisible ? info.ShieldHp : shield.ShieldHp, left);
                 if (info.IsSafe || left > firepower * SiegeSeconds) { return true; }
             }
             float travel = distance / 25f * world.TickRate;
@@ -202,10 +204,12 @@ namespace Rts.Ai
         /// </summary>
         private static float ShieldFactor(StructureLevelDef shield, float shieldHp, float turretHp)
         {
-            if (turretHp <= 0f || shield.ShieldReduction <= 0f) { return 1f; }
-            float most = shield.ShieldReduction >= 1f ? shieldHp : turretHp * shield.ShieldReduction / (1f - shield.ShieldReduction);
-            return MathF.Sqrt(1f + MathF.Min(shieldHp, most) / turretHp);
+            return turretHp <= 0f ? 1f : MathF.Sqrt(1f + Soaked(shield, shieldHp, turretHp) / turretHp);
         }
+
+        /// <summary>The damage a shield takes before what stands behind it, with that many hit points, is gone.</summary>
+        private static float Soaked(StructureLevelDef shield, float shieldHp, float hp) =>
+            shield.ShieldReduction <= 0f ? 0f : shield.ShieldReduction >= 1f ? shieldHp : MathF.Min(shieldHp, hp * shield.ShieldReduction / (1f - shield.ShieldReduction));
 
         private float TurretValue(int b)
         {
