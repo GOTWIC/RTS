@@ -53,7 +53,6 @@ namespace Rts.Sim
             public float MinRange;
             public float RepairPerTick;
             public float Priority;
-            public int Armour;
             public int Population;
             public int FormationRank;
             public int Size;
@@ -77,16 +76,15 @@ namespace Rts.Sim
             public float MaxHp;
             public float TurnCos;
             public float TurnSin;
-            public int Armour;
             public int Weapon;
         }
 
         private struct WeaponRuntime
         {
             public ProjectileKind Kind;
-            public int DamageRow; // Start of its row in _damageTable
             public int CooldownTicks;
             public float Damage;
+            public float TurretDamage;
             public float Range;
             public float MinRange;
             public float Speed;
@@ -123,7 +121,6 @@ namespace Rts.Sim
         private readonly float[] _noRadius = new float[256];
         private TurretRuntime[] _turretStats;
         private WeaponRuntime[] _weapons; // Unit types, then turret types, then the second weapons of unit types
-        private float[] _damageTable; // damage type * ArmourClassCount + armour
         private Vec2[] _turretDirections;
         private float _largestUnitRadius;
         private float[] _unitBeyond; // How far bow and stern stick out of the circle
@@ -162,7 +159,6 @@ namespace Rts.Sim
                     MinRange = armed ? def.Weapon.MinRange : 0f,
                     RepairPerTick = repairs ? def.RepairPerSecond * _dt : 0f,
                     Priority = def.TargetPriority,
-                    Armour = (int)def.Armour,
                     Population = def.Population,
                     FormationRank = def.FormationRank,
                     Size = (int)def.Size,
@@ -201,16 +197,11 @@ namespace Rts.Sim
                 _turretStats[t] = new TurretRuntime
                 {
                     MaxHp = def.MaxHp, TurnCos = MathF.Cos(turn), TurnSin = MathF.Sin(turn),
-                    Armour = (int)def.Armour, Weapon = unitTypes + t
+                    Weapon = unitTypes + t
                 };
                 _weapons[unitTypes + t] = ToRuntime(def.Weapon);
                 longestReach = MathF.Max(longestReach, def.Weapon.SplashRadius);
             }
-
-            _damageTable = new float[GameData.DamageTypeCount * GameData.ArmourClassCount];
-            for (int d = 0; d < GameData.DamageTypeCount; d++)
-                for (int a = 0; a < GameData.ArmourClassCount; a++)
-                    _damageTable[d * GameData.ArmourClassCount + a] = _data.DamageTable[d, a];
 
             _turretDirections = new Vec2[TurretSlots];
             for (int s = 0; s < TurretSlots; s++)
@@ -231,9 +222,9 @@ namespace Rts.Sim
         private WeaponRuntime ToRuntime(WeaponDef def) => new WeaponRuntime
         {
             Kind = def.Kind,
-            DamageRow = (int)def.DamageType * GameData.ArmourClassCount,
             CooldownTicks = Math.Max(1, (int)MathF.Round(def.Cooldown * _config.TickRate)),
             Damage = def.Damage,
+            TurretDamage = def.TurretDamage,
             Range = def.Range,
             MinRange = def.MinRange,
             Speed = def.ProjectileSpeed,

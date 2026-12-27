@@ -16,7 +16,6 @@ namespace Rts.Ai
         public int MaxFronts;
         public bool Retreats;
         public bool FocusesFire;
-        public bool CountersEnemyMix;
         /// <summary>0 builds what it likes to 1 builds what wins: artillery to break bases, few idle turrets.</summary>
         public float Knowledge;
 
@@ -26,8 +25,8 @@ namespace Rts.Ai
             {
                 case Difficulty.Easy: return new Skill { ReactionTime = 4f, Efficiency = 0.3f, Caution = 2.2f, MaxFronts = 1, Knowledge = 0.1f };
                 case Difficulty.Normal: return new Skill { ReactionTime = 2f, Efficiency = 0.48f, Caution = 1.6f, MaxFronts = 1, Retreats = true, Knowledge = 0.4f };
-                case Difficulty.Hard: return new Skill { ReactionTime = 1f, Efficiency = 0.7f, Caution = 1.35f, MaxFronts = 1, Retreats = true, FocusesFire = true, CountersEnemyMix = true, Knowledge = 0.75f };
-                default: return new Skill { ReactionTime = 0.5f, Efficiency = 1f, Caution = 1.35f, MaxFronts = 1, Retreats = true, FocusesFire = true, CountersEnemyMix = true, Knowledge = 1f };
+                case Difficulty.Hard: return new Skill { ReactionTime = 1f, Efficiency = 0.7f, Caution = 1.35f, MaxFronts = 1, Retreats = true, FocusesFire = true, Knowledge = 0.75f };
+                default: return new Skill { ReactionTime = 0.5f, Efficiency = 1f, Caution = 1.35f, MaxFronts = 1, Retreats = true, FocusesFire = true, Knowledge = 1f };
             }
         }
     }

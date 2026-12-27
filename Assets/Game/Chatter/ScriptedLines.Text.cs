@@ -1426,7 +1426,7 @@ don't fly fighters into turrets, bring artillery
 C:mix them, flak alone won't save you
 V:Artillery from a distance, everything else stays back until they are gone
 H:missile turrets reach furthest, but artillery still outranges them
-H:artillery does double damage to turrets
+H:artillery does five times the damage to turrets
 Q:artillery"),
 
             (Topic.TipResources, @"
@@ -1453,20 +1453,20 @@ H:scouts have the best vision in the game, build one first
 Q:build a scout"),
 
             (Topic.TipFighter, @"
-fighters are good against artillery, bad against frigates
-frigates shred fighters
-C:fighters are cheap and fast, just don't send them at frigates
-V:Fighters hunt artillery very well. Keep them away from frigates
-H:fighters beat artillery, frigates beat fighters
-Q:frigates beat them"),
+fighters are the best value, just keep them away from turrets
+enough fighters beat frigates for the same money
+C:fighters are cheap and fast, just don't send them at turrets
+V:Fighters hunt artillery very well once they are close. Keep them away from turrets
+H:for the same money fighters beat frigates and artillery up close, turrets beat fighters
+Q:good, but not at turrets"),
 
             (Topic.TipFrigate, @"
-artillery beats frigates
-frigates are great against fighters, artillery kills them though
-C:frigates are solid, just watch out for artillery
-V:Use artillery against frigates, they are slow enough to hit
-H:frigates counter fighters, artillery counters frigates
-Q:artillery"),
+fighters, more of them for the same money
+frigates are tough, but a swarm of fighters is cheaper
+C:frigates are solid, just swarm them
+V:Use many fighters against frigates, they cost less than half
+H:fighters win for the same money, frigates just take longer to die
+Q:fighters"),
 
             (Topic.TipSupport, @"
 support ships repair, keep one or two behind the fleet
@@ -1500,12 +1500,12 @@ H:upgrade the shield, laser and flak up close, missiles for range
 Q:turrets"),
 
             (Topic.TipGeneral, @"
-frigates beat fighters, fighters beat artillery, artillery beats frigates
-mix your units, one type alone always loses
+artillery for turrets, frigates and fighters for everything that flies
+mix your units, artillery needs somebody in front of it
 C:more bases, more ships, that's the whole secret
 T:step one, don't be next to me
 V:Scout, expand, and never fight under enemy turrets
-H:fighters beat artillery, artillery beats frigates and turrets, frigates beat fighters
+H:artillery breaks turrets, frigates and fighters break artillery once they are close
 Q:more bases
 J:have more ships than the other guy"),
 
@@ -1523,7 +1523,7 @@ V:I would use {unit} against {target}
 N:I think {unit}?
 N:someone told me {unit}
 Q:{unit}
-H:{unit}, best damage against {target}
+H:{unit}, most for your money against {target}
 H:{unit} for {target}, always
 J:{unit}. or insults, but mostly {unit}"),
 
@@ -1538,7 +1538,7 @@ V:Use {unit} against {target}
 V:Best against {target}
 N:I think against {target}?
 Q:{target}
-H:best damage is against {target}
+H:best value is against {target}
 H:send {unit} at {target}
 J:{target}, and my nerves"),
 
@@ -1551,7 +1551,7 @@ T:yes. shocking, I know
 V:Yes, {unit} against {target} is a good choice
 N:I think so, yeah
 Q:yes
-H:yes, extra damage against {target}
+H:yes, you win that for the same money
 J:yes, ask my last fleet of {target}"),
 
             (Topic.TipNo, @"

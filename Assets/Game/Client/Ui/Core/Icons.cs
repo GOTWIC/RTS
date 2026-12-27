@@ -18,7 +18,7 @@ namespace Rts.Client.Ui
         // Orders
         Move, AttackMove, Patrol, Stop, Hold, Capture, Upgrade, Rally, ClearRally,
         // Statistics
-        Damage, Range, Speed, Armour, Vision, Repair, Target,
+        Damage, Range, Speed, Vision, Repair, Target,
         // Interface
         Menu, Players, Chat, Close, Warning, Check, Info, ChevronRight, ChevronDown, ChevronLeft, Plus, Minus,
         Play, Resume, Host, Join, Watch, Settings, Quit, Credits, Pause, Shuffle, Skull, Send, Lock, Trophy, Help, Clan,
@@ -149,7 +149,6 @@ namespace Rts.Client.Ui
                 case Icon.Damage: return "f:M12 1.6 L14.2 8.2 L20.4 5 L17 11 L22.4 13.4 L16.4 15 L18.4 21.4 L12.8 17.6 L8.6 22.4 L8.4 16.2 L1.8 16.6 L6.8 12.2 L3 6.6 L9.4 8.6 Z";
                 case Icon.Range: return "s:M3 20.6 L20.4 3.4|s:M3.2 14.4 V20.6 H9.4|s:M14.4 3.4 H20.6 V9.6";
                 case Icon.Speed: return "s:M4 5 L10.6 12 L4 19|s:M12.6 5 L19.2 12 L12.6 19";
-                case Icon.Armour: return "s:M12 2.8 L19.8 5.6 V11.4 C19.8 16.2 16.8 19.6 12 21.4 C7.2 19.6 4.2 16.2 4.2 11.4 V5.6 Z";
                 case Icon.Vision:
                 case Icon.Watch: return "s:M2 12 C5 7.4 8.4 5.4 12 5.4 C15.6 5.4 19 7.4 22 12 C19 16.6 15.6 18.6 12 18.6 C8.4 18.6 5 16.6 2 12 Z|f:O 12 12 3";
                 case Icon.Repair: return "f:M9.8 3.4 H14.2 V9.8 H20.6 V14.2 H14.2 V20.6 H9.8 V14.2 H3.4 V9.8 H9.8 Z";

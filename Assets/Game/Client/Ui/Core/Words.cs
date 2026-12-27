@@ -57,8 +57,7 @@ namespace Rts.Client.Ui
             switch (type)
             {
                 case UnitType.Scout: return "Sees far";
-                case UnitType.Frigate: return "Beats light ships";
-                case UnitType.Artillery: return "Outranges turrets";
+                case UnitType.Artillery: return "Outranges turrets, 5x damage to them";
                 case UnitType.Conqueror: return "Takes bases without turrets";
                 case UnitType.Support: return "Repairs";
                 case UnitType.SuperDreadnought: return "One great shot a minute";
@@ -107,17 +106,6 @@ namespace Rts.Client.Ui
                 case StructureType.Shield: return text.Add((int)(level.ShieldReduction * 100f + 0.5f)).Add("%, ").Add((int)level.ShieldHp).Add(" hp").ToString();
                 case StructureType.Shipyard: return text.Add((int)(level.BuildSpeed * 100f + 0.5f)).Add("% speed").ToString();
                 default: return text.Add("Range ").AddShort(System.Math.Max(level.Vision, tier.Vision), 0).ToString();
-            }
-        }
-
-        public static string Name(ArmourClass armour)
-        {
-            switch (armour)
-            {
-                case ArmourClass.Light: return "Light";
-                case ArmourClass.Medium: return "Medium";
-                case ArmourClass.Heavy: return "Heavy";
-                default: return "Structure";
             }
         }
 

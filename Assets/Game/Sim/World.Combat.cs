@@ -110,7 +110,7 @@ namespace Rts.Sim
         private EntityId AcquireEnemy(int faction, Vec2 center, float range, float minRange, int weaponIndex,
             Vec2 facing = default, float arcCos = -2f)
         {
-            int damageRow = _weapons[weaponIndex].DamageRow, smallest = _weapons[weaponIndex].SmallestTarget;
+            int smallest = _weapons[weaponIndex].SmallestTarget;
             bool disables = _weapons[weaponIndex].DisableTicks > 0;
             float best = 0f;
             int bestUnit = -1;
@@ -150,7 +150,7 @@ namespace Rts.Sim
                         if (hp <= 0f) continue;
                         ref readonly UnitRuntime stats = ref _unitStats[_uType[j]];
                         if (stats.Size < smallest || IsCloaked(j)) continue;
-                        float score = _damageTable[damageRow + stats.Armour] * stats.Priority *
+                        float score = stats.Priority *
                                       (1.5f - 0.5f * hp / stats.MaxHp) / (0.3f + d2 * inverseRange2);
                         if (arcCos > -1f && !InArc(dx * facing.X + dz * facing.Z, d2, arcCos)) score *= OutOfArcPriority;
                         if (disables && IsDisabled(j)) score *= DisabledPriority;
@@ -175,7 +175,7 @@ namespace Rts.Sim
                     if (d2 > reach * reach || (min2 > 0f && d2 < near * near)) continue;
                     ref readonly TurretRuntime stats = ref _turretStats[_tType[t]];
                     float priority = _tState[t] == (byte)TurretState.Active ? TurretPriority : BuildingTurretPriority;
-                    float score = _damageTable[damageRow + stats.Armour] * priority *
+                    float score = _weapons[weaponIndex].TurretDamage * priority *
                                   (1.5f - 0.5f * _tHp[t] / stats.MaxHp) / (0.3f + d2 * inverseRange2);
                     if (arcCos > -1f && !InArc(Vec2.Dot(_tPos[t] - center, facing), d2, arcCos)) score *= OutOfArcPriority;
                     if (score <= best || !IsVisible(faction, _tPos[t])) continue;
@@ -381,7 +381,6 @@ namespace Rts.Sim
         {
             int victim = _uFaction[j];
             if (_uHp[j] <= 0f || AreAllied(attacker, victim)) return;
-            damage *= _damageTable[weapon.DamageRow + _unitStats[_uType[j]].Armour];
             float whole = damage;
             if (!weapon.IgnoresShields) damage = AbsorbWithCover(j, damage, attacker);
             float absorbed = whole - damage;
@@ -398,7 +397,7 @@ namespace Rts.Sim
         {
             int b = t / TurretSlots, victim = _bOwner[b];
             if (_tHp[t] <= 0f || AreAllied(attacker, victim) || IsUntouchable(b)) return;
-            damage *= _damageTable[weapon.DamageRow + _turretStats[_tType[t]].Armour];
+            damage *= weapon.TurretDamage;
             float whole = damage;
             if (!weapon.IgnoresShields) damage = AbsorbDamage(b, damage, attacker);
             float absorbed = whole - damage;
@@ -414,7 +413,6 @@ namespace Rts.Sim
         {
             int victim = _bOwner[b];
             if (!HasHull(b) || AreAllied(attacker, victim) || IsUntouchable(b)) return;
-            damage *= _damageTable[weapon.DamageRow + (int)ArmourClass.Structure];
             float whole = damage;
             if (!weapon.IgnoresShields) damage = AbsorbDamage(b, damage, attacker);
             float absorbed = whole - damage, dealt = MathF.Min(damage, _bHull[b]);

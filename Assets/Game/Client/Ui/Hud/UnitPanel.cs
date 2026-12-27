@@ -84,7 +84,7 @@ namespace Rts.Client.Ui
         private readonly Label title, role, health, order;
         private readonly Bar bar = new Bar("bar--health");
         private readonly RelationMark mark = new RelationMark();
-        private readonly Stat damage, range, speed, armour, vision, population;
+        private readonly Stat damage, range, speed, vision, population;
         // What only some ships have: craft aboard, a shield, the wormhole
         private readonly Label extra = Ui.Text("", "number unitcard__health");
         private readonly Bar extraBar = new Bar("bar--health");
@@ -104,7 +104,6 @@ namespace Rts.Client.Ui
             damage = new Stat(Icon.Damage);
             range = new Stat(Icon.Range);
             speed = new Stat(Icon.Speed);
-            armour = new Stat(Icon.Armour);
             vision = new Stat(Icon.Vision);
             population = new Stat(Icon.Population);
             damage.Tip(FillDamage);
@@ -118,7 +117,6 @@ namespace Rts.Client.Ui
                 t.Body = text.ToString();
             });
             speed.Tip("Speed");
-            armour.Tip(FillArmour);
             vision.Tip("Vision");
             population.Tip("Population");
 
@@ -128,7 +126,7 @@ namespace Rts.Client.Ui
                     Ui.Box("unitcard__hull").With(bar, health),
                     extraRow,
                     Ui.Box("grow"),
-                    Ui.Box("unitcard__facts").With(damage, range, speed, armour, vision, population)));
+                    Ui.Box("unitcard__facts").With(damage, range, speed, vision, population)));
         }
 
         private UnitDef Unit => hud.Data.Units[shownType];
@@ -188,24 +186,8 @@ namespace Rts.Client.Ui
             }
             else if (range.IsShown()) { text.Clear().AddShort(unit.Shield != null ? unit.Shield.Radius : unit.JamRadius, 0).To(range.Value); }
             text.Clear().AddShort(unit.Speed, 0).To(speed.Value);
-            armour.Value.text = Words.Name(unit.Armour);
             text.Clear().AddShort(unit.Vision, 0).To(vision.Value);
             text.Clear().Add(unit.Population).To(population.Value);
-        }
-
-        // Read from the damage table, so it stays true when the balance changes
-        private string Against(UnitDef unit, bool good)
-        {
-            string result = "";
-            if (unit.Weapon == null) { return result; }
-            for (int a = 0; a < GameData.ArmourClassCount; a++)
-            {
-                float multiplier = hud.Data.DamageTable[(int)unit.Weapon.DamageType, a];
-                if (good ? multiplier < 1.2f : multiplier > 0.65f) { continue; }
-                string name = Words.Name((ArmourClass)a);
-                result += result.Length == 0 ? name : ", " + name.ToLowerInvariant();
-            }
-            return result;
         }
 
         private void ShowExtra(in UnitView unit)
@@ -240,15 +222,10 @@ namespace Rts.Client.Ui
             t.Title = "Damage";
             TextBuffer text = hud.Text.Clear().AddShort(weapon.Damage, 1).Add(" every ").AddShort(weapon.Cooldown, 2).Add(" s");
             if (weapon.SplashRadius > 0f) { text.Add(", splash ").AddShort(weapon.SplashRadius, 0); }
-            string good = Against(Unit, true), bad = Against(Unit, false);
-            t.Body = text.ToString() + (good.Length > 0 ? "\n+ " + good : "") + (bad.Length > 0 ? "\n- " + bad : "");
+            if (weapon.TurretDamage != 1f) { text.Add("\n").AddShort(weapon.TurretDamage, 1).Add("x against turrets"); }
+            t.Body = text.ToString();
         }
 
-        private void FillArmour(Tip t)
-        {
-            if (shownType < 0) { return; }
-            t.Title = Words.Name(Unit.Armour) + " armour";
-        }
     }
 
     /// <summary>A mixed fleet: one tile per ship type.</summary>

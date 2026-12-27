@@ -7,7 +7,7 @@ namespace Rts.Sim.Tests
     public class CombatTests
     {
         [Test]
-        public void DamageUsesTheArmourTableAndIsReported()
+        public void DamageIsTheSameForEveryShipAndIsReported()
         {
             World world = TestWorld.Create();
             world.Spawn(UnitType.Fighter, 1, 0f, 0f);
@@ -15,8 +15,7 @@ namespace Rts.Sim.Tests
             world.Accept(2, Command.HoldPosition(new[] { target }, 1));
             List<SimEvent> events = world.Record(1f);
             SimEvent hit = events.Find(e => e.Type == SimEventType.Hit && e.Target == target);
-            float expected = world.Data.Units[(int)UnitType.Fighter].Weapon.Damage *
-                             world.Data.DamageTable[(int)DamageType.Kinetic, (int)ArmourClass.Heavy];
+            float expected = world.Data.Units[(int)UnitType.Fighter].Weapon.Damage;
             Assert.AreEqual(expected, hit.Value, 1e-3f);
             Assert.AreEqual(2, hit.Faction);
             Assert.AreEqual(1, hit.OtherFaction);
@@ -127,11 +126,11 @@ namespace Rts.Sim.Tests
             Assert.Less(world.IsAlive(target) ? world.Unit(target).Hp : 0f, 450f);
         }
 
-        [TestCase(UnitType.Frigate, 14, UnitType.Fighter, 36)]
+        [TestCase(UnitType.Fighter, 32, UnitType.Frigate, 12)]
         [TestCase(UnitType.Fighter, 34, UnitType.Artillery, 9)]
-        [TestCase(UnitType.Artillery, 9, UnitType.Frigate, 12)]
+        [TestCase(UnitType.Frigate, 12, UnitType.Artillery, 8)]
         [TestCase(UnitType.Fighter, 6, UnitType.Scout, 9)]
-        public void TheCounterWinsAtEqualCost(UnitType winner, int winners, UnitType loser, int losers)
+        public void TheBetterShipWinsAtEqualCost(UnitType winner, int winners, UnitType loser, int losers)
         {
             WorldConfig config = TestWorld.Config();
             // The same view for both sides, so that this is about weapons and not about scouting.
@@ -147,15 +146,26 @@ namespace Rts.Sim.Tests
             Assert.IsTrue(world.CountUnits(1) > 0 && world.CountUnits(2) == 0, result);
         }
 
-        [Test]
-        public void TargetChoicePrefersWhatTheWeaponCounters()
+        [TestCase(UnitType.Artillery, 5f)]
+        [TestCase(UnitType.VoidArtillery, 5f)]
+        [TestCase(UnitType.Frigate, 1f)]
+        [TestCase(UnitType.Dreadnought, 1f)]
+        public void OnlyArtilleryDoesMoreDamageToTurrets(UnitType type, float times)
         {
-            World world = TestWorld.Create();
-            EntityId frigate = world.Spawn(UnitType.Frigate, 1, 0f, 0f);
-            world.Spawn(UnitType.Frigate, 2, 40f, 60f);
-            EntityId fighter = world.Spawn(UnitType.Fighter, 2, -40f, 60f);
-            world.RunUntil(() => !world.Unit(frigate).Target.IsNone, 1f, "a target");
-            Assert.AreEqual(fighter, world.Unit(frigate).Target);
+            WorldConfig config = TestWorld.Config(2, new BaseSpawn(Vec2.Zero));
+            WeaponDef weapon = config.Data.Units[(int)type].Weapon;
+            // One clean hit, with nothing in between
+            weapon.Scatter = weapon.VoidCost = 0f;
+            foreach (StructureLevelDef level in config.Data.Structures[(int)StructureType.Shield].Levels) level.ShieldReduction = 0f;
+            foreach (TurretDef def in config.Data.Turrets) def.MaxHp = 1e5f;
+            var world = new World(config);
+            world.SetBaseOwner(2, 2);
+            EntityId turret = world.AddTurret(2, 0, TurretType.Flak);
+            Vec2 at = world.GetTurretPosition(2, 0);
+            world.Spawn(type, 1, at.X, at.Z + weapon.Range * 0.8f);
+            world.Spawn(UnitType.Scout, 1, at.X + 20f, at.Z + weapon.Range * 0.8f);
+            SimEvent hit = world.Record(12f).Find(e => e.Type == SimEventType.Hit && e.Target == turret && e.Value > 2f);
+            Assert.AreEqual(weapon.Damage * times, hit.Value, 0.01f);
         }
 
         [Test]

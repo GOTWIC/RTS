@@ -37,8 +37,6 @@ namespace Rts.Sim
 
     public enum DamageType : byte { Kinetic, Flak, Laser, Explosive, Siege, Void }
 
-    public enum ArmourClass : byte { Light, Medium, Heavy, Structure }
-
     public enum ProjectileKind : byte
     {
         /// <summary>Hits in the same tick; no projectile exists.</summary>

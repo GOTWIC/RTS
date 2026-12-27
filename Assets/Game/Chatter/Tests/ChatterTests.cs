@@ -209,21 +209,21 @@ namespace Rts.Chatter.Tests
         [Test]
         public void The_table_says_what_the_balance_is_meant_to_be()
         {
-            Assert.AreEqual(Counters.Frigate, Table.BestShip(Counters.Fighter));
-            Assert.AreEqual(Counters.Fighter, Table.BestShip(Counters.Artillery));
-            Assert.AreEqual(Counters.Artillery, Table.BestShip(Counters.Frigate));
+            // Fighters are the best value, and only artillery is for turrets
+            for (int ship = Counters.Scout; ship <= Counters.Support; ship++) { Assert.AreEqual(Counters.Fighter, Table.BestShip(ship)); }
             Assert.AreEqual(Counters.Artillery, Table.BestShip(Counters.Turret));
-            StringAssert.StartsWith("artillery", Table.GoodAgainst(Counters.Fighter));
-            StringAssert.StartsWith("fighters", Table.GoodAgainst(Counters.Frigate));
-            StringAssert.StartsWith("frigates", Table.GoodAgainst(Counters.Artillery));
+            Assert.AreEqual("frigates and artillery", Table.GoodAgainst(Counters.Fighter));
+            Assert.AreEqual("artillery", Table.GoodAgainst(Counters.Frigate));
+            Assert.AreEqual("turrets", Table.GoodAgainst(Counters.Artillery));
+            Assert.IsNull(Table.GoodAgainst(Counters.Support));
         }
 
         [Test]
         public void The_advice_follows_the_table()
         {
             GameData changed = GameData.CreateDefault();
-            // Siege weapons that shred light ships
-            changed.DamageTable[(int)DamageType.Siege, (int)ArmourClass.Light] = 3f;
+            // Artillery that shreds ships as well
+            changed.Units[(int)UnitType.Artillery].Weapon.Damage *= 20f;
             Assert.AreEqual(Counters.Artillery, new Counters(changed).BestShip(Counters.Fighter));
         }
 
@@ -249,11 +249,11 @@ namespace Rts.Chatter.Tests
         }
 
         [TestCase("are fighters good against artillery?", Counters.Fighter, Counters.Artillery, 1)]
-        [TestCase("do fighters beat frigates?", Counters.Fighter, Counters.Frigate, -1)]
-        [TestCase("can frigates kill fighters", Counters.Frigate, Counters.Fighter, 1)]
+        [TestCase("do fighters beat frigates?", Counters.Fighter, Counters.Frigate, 1)]
+        [TestCase("can frigates kill fighters", Counters.Frigate, Counters.Fighter, -1)]
         [TestCase("is artillery ok vs turrets?", Counters.Artillery, Counters.Turret, 1)]
         [TestCase("should i send frigates against turrets?", Counters.Frigate, Counters.Turret, -1)]
-        [TestCase("i have frigates, are they good against artillery?", Counters.Frigate, Counters.Artillery, -1)]
+        [TestCase("i have frigates, are they good against artillery?", Counters.Frigate, Counters.Artillery, 1)]
         [TestCase("are flak turrets good against fighters?", Counters.Flak, Counters.Fighter, 1)]
         public void Two_ships_are_compared_the_right_way_round(string text, int own, int other, int result)
         {

@@ -9,7 +9,7 @@ namespace Rts.Chatter
     internal enum Matchup : byte { None, Against, With, Versus }
 
     /// <summary>
-    /// Who beats whom, worked out from the damage table, so that advice stays true when the balance changes. Also finds out
+    /// Who beats whom for the same price, worked out from the numbers of the game, so that advice stays true when the balance changes. Also finds out
     /// which way round a question is meant.
     /// </summary>
     internal sealed class Counters
@@ -29,21 +29,31 @@ namespace Rts.Chatter
         private WeaponDef WeaponOf(int thing) =>
             thing < Turret ? data.Units[thing].Weapon : thing == Turret ? null : data.Turrets[thing - Missile].Weapon;
 
-        private ArmourClass ArmourOf(int thing) => thing < Turret ? data.Units[thing].Armour : thing == Turret ? ArmourClass.Structure : data.Turrets[thing - Missile].Armour;
+        private (Cost Cost, float Hp) BodyOf(int thing) =>
+            thing < Turret ? (data.Units[thing].Cost, data.Units[thing].MaxHp) : (data.Turrets[thing - Missile].Cost, data.Turrets[thing - Missile].MaxHp);
 
-        /// <summary>How well the weapon suits the target's armour. 0 without a weapon.</summary>
-        internal float Suits(int attacker, int target)
+        /// <summary>
+        /// How strong a group of these is against the target: damage times hit points, for the square of what one costs,
+        /// because twice as many deal twice the damage and last twice as long. 0 without a weapon.
+        /// </summary>
+        internal float Strength(int attacker, int target)
         {
+            if (attacker == Turret) { attacker = BestTurret(target); }
             WeaponDef weapon = WeaponOf(attacker);
-            return weapon == null ? 0f : data.DamageTable[(int)weapon.DamageType, (int)ArmourOf(target)];
+            if (weapon == null) { return 0f; }
+            (Cost cost, float hp) = BodyOf(attacker);
+            float price = Math.Max(1f, cost.Metal + cost.Energy), damage = weapon.Damage / Math.Max(0.05f, weapon.Cooldown);
+            // Some of what flies arrives too late, at something that is gone
+            if (weapon.Kind != ProjectileKind.Instant) { damage *= 0.7f; }
+            return (target >= Turret ? damage * weapon.TurretDamage : damage) * hp / (price * price);
         }
 
-        private float DamageForMoney(int thing)
+        // Shoots at turrets from where they cannot shoot back
+        private bool Outranges(int attacker, int target)
         {
-            WeaponDef weapon = WeaponOf(thing);
-            if (weapon == null) { return 0f; }
-            float cost = thing < Turret ? data.Units[thing].Cost.Metal : data.Turrets[thing - Missile].Cost.Metal;
-            return weapon.Damage / Math.Max(0.05f, weapon.Cooldown) / Math.Max(1f, cost);
+            if (attacker >= Turret || target < Turret || WeaponOf(attacker) == null) { return false; }
+            foreach (TurretDef turret in data.Turrets) { if (turret.Weapon.Range >= WeaponOf(attacker).Range) { return false; } }
+            return true;
         }
 
         private int Best(int target, int from, int to)
@@ -51,8 +61,8 @@ namespace Rts.Chatter
             int best = from;
             for (int i = from + 1; i <= to; i++)
             {
-                float better = Suits(i, target) - Suits(best, target);
-                if (better > 0.01f || better > -0.01f && DamageForMoney(i) > DamageForMoney(best)) { best = i; }
+                bool far = Outranges(i, target), bestFar = Outranges(best, target);
+                if (far == bestFar ? Strength(i, target) > Strength(best, target) : far) { best = i; }
             }
             return best;
         }
@@ -66,29 +76,22 @@ namespace Rts.Chatter
         /// <summary>1 if the first beats the second, -1 if it is the other way round, 0 if neither.</summary>
         public int Compare(int first, int second)
         {
-            float there = Suits(first, second), back = second == Turret ? 1f : Suits(second, first);
-            if (first == Turret) { there = Suits(BestTurret(second), second); }
-            return there - back > 0.25f ? 1 : back - there > 0.25f || there == 0f ? -1 : 0;
+            if (Outranges(first, second)) { return 1; }
+            if (Outranges(second, first)) { return -1; }
+            float there = Strength(first, second), back = Strength(second, first);
+            return there == 0f || back > there * 1.25f ? -1 : there > back * 1.25f ? 1 : 0;
         }
 
-        /// <summary>What something is made for: everything that nothing else hurts more, or that it hurts badly. Null if it is not made to fight.</summary>
+        /// <summary>What something is made for: up to two of the usual opponents it beats. Null if there are none.</summary>
         public string GoodAgainst(int thing)
         {
             if (thing == Turret) { return null; }
             var found = new List<string>();
-            for (int target = Turret; target >= Scout; target--)
+            foreach (int target in new[] { Fighter, Frigate, Artillery, Turret })
             {
-                if (target != thing && Suits(thing, target) > 1.2f && Compare(thing, target) > 0) { found.Add(Names[target]); }
+                if (target != thing && Compare(thing, target) > 0) { found.Add(Names[target]); }
             }
-            // The usual opponents first, nobody lists five things
-            found.Sort((a, b) => Order(a).CompareTo(Order(b)));
             return found.Count == 0 ? null : found.Count == 1 ? found[0] : found[0] + " and " + found[1];
-        }
-
-        private static int Order(string name)
-        {
-            int i = Array.IndexOf(Names, name);
-            return i == Fighter ? 0 : i == Frigate ? 1 : i == Artillery ? 2 : i == Turret ? 3 : 4 + i;
         }
 
         // The question ---------------------------------------------------------------------------

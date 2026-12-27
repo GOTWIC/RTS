@@ -66,7 +66,6 @@ namespace Rts.Ai
         private int nextScout;
         private readonly HashSet<EntityId> busy = new HashSet<EntityId>();
         private readonly Dictionary<EntityId, int> scouting = new Dictionary<EntityId, int>();
-        private readonly float[] seenEnemyMix = new float[Enum.GetValues(typeof(UnitType)).Length];
         private SimRandom random;
         private float[] unitValue;
         private float[] siegeValue;
@@ -149,7 +148,7 @@ namespace Rts.Ai
                 // Craft follow their carrier and take no orders
                 if (world.Data.Units[(int)u.Type].IsCraft) { continue; }
                 WeaponDef weapon = world.Data.Units[(int)u.Type].Weapon;
-                if (weapon != null) { firepower += weapon.Damage / weapon.Cooldown * world.Data.DamageTable[(int)weapon.DamageType, (int)ArmourClass.Structure]; }
+                if (weapon != null) { firepower += weapon.Damage / weapon.Cooldown; }
                 units.Add(new Unit
                 {
                     Id = u.Id, Type = u.Type, Position = u.Position, HpShare = u.Hp / u.MaxHp, Order = u.Order,
@@ -167,7 +166,7 @@ namespace Rts.Ai
                 if (!info.IsVisible) { continue; }
                 known.TryGetValue(b, out Known k);
                 k.Turrets = TurretValue(b);
-                k.Army = EnemyValue(info.Position, 260f, false);
+                k.Army = EnemyValue(info.Position, 260f);
                 k.SeenAt = world.Tick;
                 k.ProtectedUntil = info.ProtectedUntil;
                 known[b] = k;
@@ -227,7 +226,7 @@ namespace Rts.Ai
             return value * ShieldFactor(world.Data.Level(StructureType.Shield, info.LevelOf(StructureType.Shield)), info.ShieldHp, hp);
         }
 
-        private float EnemyValue(Vec2 center, float radius, bool remember)
+        private float EnemyValue(Vec2 center, float radius)
         {
             float value = 0f;
             int count = world.QueryUnits(faction, center, radius, buffer, QueryFilter.Enemies);
@@ -237,7 +236,6 @@ namespace Rts.Ai
                 // Counted with their carrier
                 if (world.Data.Units[(int)u.Type].IsCraft) { continue; }
                 value += unitValue[(int)u.Type] * (0.3f + 0.7f * u.Hp / u.MaxHp);
-                if (remember) { seenEnemyMix[(int)u.Type] += 1f; }
             }
             return value;
         }
@@ -272,7 +270,7 @@ namespace Rts.Ai
                 }
                 else if (unit.Shield != null) { values[i] = MathF.Sqrt(unit.MaxHp + unit.Shield.Hp) * 3f; }
                 if (!againstTurrets || weapon == null) { continue; }
-                values[i] *= MathF.Sqrt(data.DamageTable[(int)weapon.DamageType, (int)ArmourClass.Structure]);
+                values[i] *= MathF.Sqrt(weapon.TurretDamage);
                 // Can shell turrets without being shot at
                 if (weapon == unit.Weapon && weapon.Range > turretRange) { values[i] *= 1.5f; }
             }
@@ -296,7 +294,7 @@ namespace Rts.Ai
             foreach (int b in ownBases)
             {
                 Vec2 position = PositionOf(b);
-                float threat = EnemyValue(position, 320f, true);
+                float threat = EnemyValue(position, 320f);
                 if (threat <= 0f) { continue; }
 
                 float needed = threat * 1.3f - TurretValue(b);
@@ -401,7 +399,7 @@ namespace Rts.Ai
                 Vec2 target = PositionOf(front.Target);
                 if (skill.Retreats && fighters > 0)
                 {
-                    float enemies = EnemyValue(center, 230f, true);
+                    float enemies = EnemyValue(center, 230f);
                     float turrets = Vec2.Distance(center, target) < TurretReach + Wider(front.Target) ? TurretValue(front.Target) : 0f;
                     if (Risk(turrets, enemies, siege, strength) > 1.3f + 0.5f * style.Aggression)
                     {
@@ -560,7 +558,7 @@ namespace Rts.Ai
             if (distance > 435f && spread > 60f && !waited || distance > (waited ? 495f : 395f)) { Send(front, Command.AttackMove, staging, 90f, false); return; }
 
             bool station = info.HullHp > 0f && !AnyTurret(front.Target);
-            if ((skill.FocusesFire || station) && info.IsVisible && !open && distance < 345f && EnemyValue(center, 200f, true) < 60f)
+            if ((skill.FocusesFire || station) && info.IsVisible && !open && distance < 345f && EnemyValue(center, 200f) < 60f)
             {
                 // No defenders left: put everything on the weakest turret
                 EntityId weakest = station ? EntityId.ForBase(front.Target) : EntityId.None;
@@ -950,7 +948,7 @@ namespace Rts.Ai
             }
             if (!hasWish) { return; }
             UnitDef big = world.Data.Units[(int)wish];
-            float share = EnemyValue(home, 400f, false) > 0f ? 0f : (0.35f + 0.25f * style.Growth) * skill.Efficiency;
+            float share = EnemyValue(home, 400f) > 0f ? 0f : (0.35f + 0.25f * style.Growth) * skill.Efficiency;
             savedMetal = MathF.Min(MathF.Min(savedMetal + info.MetalPerSecond * seconds * share, big.Cost.Metal), metal);
             savedEnergy = MathF.Min(MathF.Min(savedEnergy + info.EnergyPerSecond * seconds * share, big.Cost.Energy), energy);
             if (!needsConqueror && metal >= big.Cost.Metal && energy >= big.Cost.Energy)
@@ -985,30 +983,17 @@ namespace Rts.Ai
         private UnitType ChooseUnit(int b, float[] counts, float total, bool useEnergy)
         {
             world.TryGetBase(faction, b, out BaseInfo at);
-            float seen = 1f;
-            foreach (float s in seenEnemyMix) { seen += s; }
             int best = (int)UnitType.Fighter;
             float bestNeed = float.MinValue;
             for (int i = 0; i < mix.Length; i++)
             {
                 if (mix[i] <= 0f || i == (int)UnitType.Scout || !world.Data.CanBuild(at.Kind, (UnitType)i)) { continue; }
                 float want = mix[i];
-                if (skill.CountersEnemyMix && world.Data.Units[i].Weapon != null)
-                {
-                    // What does well against what the enemy has been seen with
-                    float multiplier = 0f;
-                    for (int e = 0; e < seenEnemyMix.Length; e++)
-                    {
-                        multiplier += seenEnemyMix[e] / seen * world.Data.DamageTable[(int)world.Data.Units[i].Weapon.DamageType, (int)world.Data.Units[e].Armour];
-                    }
-                    want *= 0.5f + multiplier + 1f / seen;
-                }
                 // Idle energy is wasted: lean towards what costs some
                 if (useEnergy) { want *= 0.6f + 3f * world.Data.Units[i].Cost.Energy / (world.Data.Units[i].Cost.Metal + 1f); }
                 float need = want - counts[i] / total + random.Range(-0.04f, 0.04f);
                 if (need > bestNeed) { bestNeed = need; best = i; }
             }
-            for (int e = 0; e < seenEnemyMix.Length; e++) { seenEnemyMix[e] *= 0.98f; }
             return (UnitType)best;
         }
 
@@ -1040,7 +1025,7 @@ namespace Rts.Ai
             foreach (int b in ownBases)
             {
                 world.TryGetBase(faction, b, out BaseInfo info);
-                if (info.IsContested || EnemyValue(info.Position, 350f, false) > 0f) { continue; }
+                if (info.IsContested || EnemyValue(info.Position, 350f) > 0f) { continue; }
                 bool grown = true;
                 for (int s = 0; s < World.StructureCount; s++)
                 {
