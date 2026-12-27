@@ -267,6 +267,8 @@ namespace Rts.Sim
         public float CaptureProtection = 300f;
         /// <summary>Seconds after a turret was destroyed in which nothing can be built in its slot.</summary>
         public float TurretRebuildDelay = 60f;
+        /// <summary>Share of its hit points a finished turret gets back every second, under fire too.</summary>
+        public float TurretRepairShare = 0.01f;
 
         // Shields
         /// <summary>Seconds a shield stays off once it has broken down. It does not recharge during that time.</summary>
@@ -518,7 +520,7 @@ namespace Rts.Sim
                         Name = "Missile", Cost = new Cost(180, 80), BuildTime = 20f, MaxHp = 3600f, TurnRateDegrees = 120f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 18f, Range = 210f,
+                            Kind = ProjectileKind.Homing, DamageType = DamageType.Explosive, Damage = 72f, Range = 210f,
                             Cooldown = 0.8f, ProjectileSpeed = 130f, SplashRadius = 9f, FireArcDegrees = 60f
                         }
                     },
@@ -527,7 +529,7 @@ namespace Rts.Sim
                         Name = "Laser", Cost = new Cost(140, 60), BuildTime = 15f, MaxHp = 3300f, TurnRateDegrees = 240f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Laser, Damage = 5f, Range = 170f,
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Laser, Damage = 20f, Range = 170f,
                             Cooldown = 0.15f, FireArcDegrees = 20f
                         }
                     },
@@ -536,7 +538,7 @@ namespace Rts.Sim
                         Name = "Flak", Cost = new Cost(120, 30), BuildTime = 12f, MaxHp = 3300f, TurnRateDegrees = 300f,
                         Weapon = new WeaponDef
                         {
-                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 3.6f, Range = 140f,
+                            Kind = ProjectileKind.Instant, DamageType = DamageType.Flak, Damage = 14.4f, Range = 140f,
                             Cooldown = 0.1f, FireArcDegrees = 40f
                         }
                     }
@@ -835,6 +837,7 @@ namespace Rts.Sim
             NotNegative(CaptureProtection, nameof(CaptureProtection));
             NotNegative(ShieldDownTime, nameof(ShieldDownTime));
             NotNegative(TurretRebuildDelay, nameof(TurretRebuildDelay));
+            NotNegative(TurretRepairShare, nameof(TurretRepairShare));
             NotNegative(HomeBaseHp, nameof(HomeBaseHp));
             NotNegative(HomeBaseRepair, nameof(HomeBaseRepair));
             NotNegative(HomeBaseQuietTime, nameof(HomeBaseQuietTime));

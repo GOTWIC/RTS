@@ -169,6 +169,7 @@ All numbers are in `GameData`.
   or Conquest, which are decided by the bases in between.
 - **Protection.** For `CaptureProtection` seconds after a capture no turret of the base can be hurt. Turrets built in
   that time share what is left of it; they don't extend it.
+- **Turret repairs.** A finished turret gets `TurretRepairShare` of its hit points back every second, under fire too.
 - **Turret slots.** After a turret was destroyed its slot stays empty for `TurretRebuildDelay` (`NotReady`), so the
   defender cannot replace it at once. Who takes the base can build in every slot right away. Cancelled construction leaves it free, and turrets that come for free ignore it.
 - **Structures.** Every base has a refinery, reactor, storage, shield generator and shipyard at level 1 or higher, and

@@ -7,12 +7,18 @@ namespace Rts.Sim.Tests
     /// <summary>Hostile input, determinism, persistence, limits and map generation.</summary>
     public class RobustnessTests
     {
-        private static WorldConfig BattleConfig(ulong seed = 11) => new WorldConfig
+        private static WorldConfig BattleConfig(ulong seed = 11)
         {
-            Seed = seed, MapHalfSize = 1000f, FactionCount = 6, MaxFactions = 8, MaxUnits = 1024, MaxProjectiles = 512,
-            MapSettings = new MapSettings { BaseCount = 14, AsteroidFields = 8 },
-            Match = new MatchRules { Mode = MatchMode.Endless }
-        };
+            var config = new WorldConfig
+            {
+                Seed = seed, MapHalfSize = 1000f, FactionCount = 6, MaxFactions = 8, MaxUnits = 1024, MaxProjectiles = 512,
+                MapSettings = new MapSettings { BaseCount = 14, AsteroidFields = 8 },
+                Match = new MatchRules { Mode = MatchMode.Endless }
+            };
+            // Random orders send ships into the turrets all the time, and some have to live
+            foreach (TurretDef turret in config.Data.Turrets) turret.Weapon.Damage *= 0.25f;
+            return config;
+        }
 
         // Plays a scripted but messy game: every faction trains, builds, fights and captures.
         private static void Play(World world, int ticks, ulong seed, int from = 0)

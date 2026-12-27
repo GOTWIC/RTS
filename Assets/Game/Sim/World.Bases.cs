@@ -190,7 +190,14 @@ namespace Rts.Sim
             {
                 float work = LevelOf(b, StructureType.Shipyard).BuildSpeed * _dt;
                 for (int t = b * TurretSlots; t < (b + 1) * TurretSlots; t++)
+                {
                     if (_tState[t] == (byte)TurretState.Building) UpdateConstruction(b, t, work);
+                    else if (_tState[t] == (byte)TurretState.Active && _tHp[t] > 0f)
+                    {
+                        float maxHp = _turretStats[_tType[t]].MaxHp;
+                        _tHp[t] = MathF.Min(maxHp, _tHp[t] + maxHp * _data.TurretRepairShare * _dt);
+                    }
+                }
                 if (_bUpgrade[b] >= 0f) UpdateUpgrade(b);
                 for (int s = 0; s < StructureCount; s++)
                     if (_sUpgrade[b * StructureCount + s] >= 0f) UpdateStructure(b, s);

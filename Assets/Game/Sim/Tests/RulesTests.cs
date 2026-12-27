@@ -186,7 +186,7 @@ namespace Rts.Sim.Tests
             // A turret built later is protected as well, but does not make it last longer.
             world.SetResources(1, 1000f, 500f);
             world.Accept(1, Command.BuildTurret(2, 3, TurretType.Flak));
-            EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 2, 6, new Vec2(0f, 235f));
+            EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 2, 24, new Vec2(0f, 235f));
             world.Spawn(UnitType.Scout, 2, 0f, 210f);
             world.Run(20f);
             Assert.AreEqual(until, world.Base(2).ProtectedUntil);
@@ -274,6 +274,25 @@ namespace Rts.Sim.Tests
             world.Reject(2, Command.BuildTurret(2, 0, TurretType.Flak), RejectReason.NotReady);
             world.Run(3f);
             world.Accept(2, Command.BuildTurret(2, 0, TurretType.Flak));
+        }
+
+        [Test]
+        public void TurretsRepairThemselves()
+        {
+            World world = Shielded(1, out EntityId turret);
+            float full = TurretHp(world, 2);
+            EntityId[] guns = world.SpawnBlock(UnitType.Artillery, 1, 10, new Vec2(0f, 270f), 8f);
+            world.Accept(1, Command.HoldPosition(guns, guns.Length));
+            world.RunUntil(() => TurretHp(world, 2) < full * 0.7f, 60f, "damage");
+            foreach (EntityId gun in guns) world.KillUnit(gun);
+            world.Run(3f); // Shells in the air
+            float before = TurretHp(world, 2);
+            Assert.Less(before, full * 0.8f);
+            world.Run(10f);
+            Assert.AreEqual(before + full * 0.1f, TurretHp(world, 2), full * 0.002f);
+            world.Run(100f);
+            Assert.AreEqual(full, TurretHp(world, 2));
+            Assert.IsTrue(world.TryGetTurret(World.ServerView, turret, out _));
         }
 
         [Test]
