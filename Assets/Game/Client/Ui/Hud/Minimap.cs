@@ -200,11 +200,13 @@ namespace Rts.Client.Ui
             p.Stroke();
         }
 
+        private const float BaseHalf = 1.6f;
+
         private void DrawBases(MeshGenerationContext context)
         {
             Rect r = context.visualElement.contentRect;
             Painter2D p = context.painter2D;
-            // Own ones last, so nothing covers them
+            // All the same size, whoever owns them. Own ones last, so nothing covers them
             for (int pass = 0; pass < 3; pass++)
             {
                 foreach (BaseView view in hud.Bases)
@@ -214,11 +216,11 @@ namespace Rts.Client.Ui
                     int layer = side == Relation.Neutral ? 0 : side == Relation.Own ? 2 : 1;
                     if (layer != pass) { continue; }
                     Vector2 at = MapSpace.ToMap(info.Position.X, info.Position.Z, Half, r);
-                    if (!info.IsExplored) { Square(p, at, 1.6f, new Color(0.62f, 0.68f, 0.74f, 0.35f)); continue; }
+                    if (!info.IsExplored) { Square(p, at, BaseHalf, new Color(0.62f, 0.68f, 0.74f, 0.35f)); continue; }
                     Color color = side == Relation.Neutral ? new Color(0.72f, 0.77f, 0.82f, 0.85f) : hud.ColorOf(info);
                     if (!info.IsVisible && side != Relation.Neutral) { color = Color.Lerp(color, new Color(0.25f, 0.28f, 0.32f), 0.4f); }
-                    Square(p, at, 4.4f, new Color(0.02f, 0.03f, 0.05f, 0.9f));
-                    Square(p, at, 3.4f, color);
+                    Square(p, at, BaseHalf + 0.7f, new Color(0.02f, 0.03f, 0.05f, 0.9f));
+                    Square(p, at, BaseHalf, color);
                 }
             }
         }
@@ -257,7 +259,7 @@ namespace Rts.Client.Ui
                 if (unit.Owner != lastOwner) { lastOwner = unit.Owner; color = HudState.Readable(BaseColors.Of(hud.Game, unit.Owner, hud.ColorOf(unit.Owner))); }
                 Vector2 at = MapSpace.ToMap(unit.Position.x, unit.Position.z, half, r);
                 bool selected = hud.Selection.Contains(unit.Id);
-                float size = selected ? 1.9f : 1.4f;
+                float size = selected ? 1.3f : 0.9f;
                 Color32 tint = selected ? new Color32(255, 255, 255, 255) : color;
                 int v = i * DotCorners, t = i * (DotCorners - 2) * 3;
                 for (int k = 0; k < DotCorners; k++)
